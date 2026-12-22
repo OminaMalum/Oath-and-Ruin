@@ -6,7 +6,7 @@ const SIZE := 256
 ## Height above the neck to look at, distance, turn of the body, and how far
 ## the lens stands above that point.
 const FRAME := {
-	"oathwarden": [0.10, 1.08, 24.0, 0.06], "ruinscribe": [0.07, 0.92, 24.0, 0.05], "thornwright": [0.05, 0.92, 24.0, 0.05],
+	"oathwarden": [0.15, 1.30, 24.0, 0.05], "ruinscribe": [0.07, 0.92, 24.0, 0.05], "thornwright": [0.05, 0.92, 24.0, 0.05],
 	"lanternkeeper": [0.08, 1.15, 20.0, -0.16], "ashrunner": [0.05, 1.0, 20.0, 0.04], "chainbound": [0.11, 1.12, 22.0, 0.05],
 }
 

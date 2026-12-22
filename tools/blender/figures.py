@@ -104,7 +104,10 @@ def oathwarden():
     f.loft([(1.53, 0, .005, .100, .120, .02), (1.60, 0, -.002, .110, .130, .03), (1.70, 0, 0, .120, .140, .028), (1.78, 0, .004, .115, .134, .018), (1.85, 0, .012, .088, .106, .010), (1.90, 0, .018, .046, .058), (1.922, 0, .022, .004, .005)],
            "steel", "Head", seg=32, bevel=.004)
     f.loft([(1.522, 0, .005, .108, .128, .018), (1.542, 0, .005, .107, .127, .02)], "gold", "Head", seg=32, bevel=.004)
-    f.box((0, -.128, 1.725), (.165, .05, .024), "void", "Head")
+    def slit(u, v):
+        a = (u * 2 - 1) * .92
+        return (.1235 * math.sin(a), -.1445 * math.cos(a) - .029 * max(0, 1 - abs(a) * 2.4), 1.739 - v * .028)
+    f.plate(slit, "void", "Head", nu=16, nv=1, thick=.003, inner=(0, .05, 1.72))
     def visor(u, v):
         a = (u * 2 - 1) * 1.25; k = 1 - abs(u * 2 - 1)
         z = 1.708 - v * (.150 - .030 * (1 - k))
@@ -112,7 +115,8 @@ def oathwarden():
         return (.121 * r * math.sin(a), -(.143 * r * math.cos(a)) - .036 * max(0, 1 - abs(a) * 2.4) * (1 - v * .4), z)
     f.plate(visor, "darksteel", "Head", nu=20, nv=6, rim="gold", edges="tb", rim_r=.0055, inner=(0, .05, 1.64))
     for s, _ in sides():
-        f.box((s * .044, -.144, 1.726), (.042, .03, .012), "glow", "Head", bevel=0)
+        f.box((0, 0, 0), (.040, .010, .012), "glow", "Head", bevel=0)
+        f.gear[-1].data.transform(Matrix.Translation((s * .046, -.139, 1.7255)) @ Matrix.Rotation(s * .42, 4, "Z") @ Matrix.Rotation(s * -.10, 4, "Y"))
         for i in range(3):
             f.box((s * (.034 + i * .021), -.160 + i * .0085, 1.633 - i * .002), (.0065, .03, .044 - i * .007), "void", "Head", bevel=0)
         # A heavy brow that sweeps back to the visor's hinge.
@@ -282,7 +286,7 @@ def ruinscribe():
     arm, body = bring(OUTFIT + "Outfits/Female_Peasant.gltf")
     def ink(c):
         g = c.mean(1, keepdims=True); warm = (c[:, :1] - c[:, 2:3])
-        out = np.where(warm > .13, np.concatenate([g * .52, g * .34, g * .78], 1), np.concatenate([g * .95, g * .88, g * .80], 1))
+        out = np.where(warm > .13, np.concatenate([g * .52, g * .34, g * .78], 1), np.concatenate([g * .30, g * .22, g * .44], 1))
         return np.where(g < .16, c * .9, out)
     recolor("Peasant_BaseColor", ink)
     a2, head = bring(BODY + "Superhero_Female_FullBody.gltf")
@@ -516,7 +520,7 @@ def ashrunner():
     f.ball((0, H.y - .02, 1.635), .098, "void", "Head", scale=(.9, .98, 1.15), sub=3)
     f.loft([(1.50, 0, .01, .105, .112), (1.58, 0, .0, .108, .122), (1.66, 0, -.005, .114, .134), (1.73, 0, .004, .106, .128), (1.782, 0, .02, .078, .096), (1.806, 0, .04, .012, .014)], "cloth", "Head", seg=26, arc=(-52, 232), thick=.012, caps=False, color=coal)
     f.tube([(0, .05, 1.755), (0, .14, 1.755), (0, .22, 1.70), (0, .27, 1.62)], [.07, .05, .028, .003], "cloth", "Head", seg=10, color=coal)
-    f.loft([(1.535, 0, -.03, .030, .092), (1.58, 0, -.03, .062, .100), (1.64, 0, -.028, .080, .104), (1.70, 0, -.024, .080, .106), (1.745, 0, -.016, .062, .098)], "bone", "Head", seg=20, arc=(200, 340), thick=.01, caps=False, bevel=.003)
+    f.loft([(1.535, 0, -.03, .030, .092), (1.58, 0, -.03, .062, .100), (1.64, 0, -.028, .080, .104), (1.70, 0, -.024, .080, .106), (1.745, 0, -.016, .066, .100), (1.785, 0, .004, .040, .080)], "bone", "Head", seg=20, arc=(200, 340), thick=.01, caps=False, bevel=.003)
     for s, _ in sides():
         f.prism([(-.028, .009), (.012, .006), (.026, -.007), (-.010, -.006)] if s < 0 else [(-.026, -.007), (-.012, .006), (.028, .009), (.010, -.006)], .012, "glow", "Head", M=Matrix.Translation((s * .036, -.135, 1.672)))
         f.prism([(-.006, .03), (.006, .03), (.0, -.05)], .008, "team", "Head", M=Matrix.Translation((s * .038, -.132, 1.625)))
