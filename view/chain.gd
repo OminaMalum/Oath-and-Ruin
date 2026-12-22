@@ -3,7 +3,7 @@ extends Node3D
 ## Real iron links strung between two moving points. The ends are read every
 ## frame, so the chain follows a hand, a flying hook or a body being hauled.
 
-const PITCH := 0.17  ## Distance from one link to the next.
+const PITCH := 0.21  ## Distance from one link to the next.
 const MOST := 160
 
 var from: Callable  ## -> Vector3
@@ -59,8 +59,8 @@ static func _torus() -> ArrayMesh:
 	if _link:
 		return _link
 	var t := TorusMesh.new()
-	t.inner_radius = 0.038
-	t.outer_radius = 0.078
+	t.inner_radius = 0.048
+	t.outer_radius = 0.1
 	t.rings = 10
 	t.ring_segments = 5
 	var st := SurfaceTool.new()

@@ -86,6 +86,5 @@ func _draw() -> void:
 			var s := f.orthogonal()
 			draw_colored_polygon(PackedVector2Array([p + f * 15, p - f * 9 + s * 10, p - f * 4, p - f * 9 - s * 10]), Color.WHITE)
 		else:
-			draw_circle(p, 9.5, Look.INK)
-			draw_circle(p, 7.5, Look.side(u.team))
-			Look.text(self, Look.bold, p + Vector2(0, 5), u.label[0], 14, Look.INK, 1, false)
+			draw_circle(p, 15.5, Look.INK)
+			Look.face(self, Rect2(p - Vector2(13, 13), Vector2(26, 26)), u.key, u.team, Look.side(u.team), Color.WHITE, -1.0, 2.5)

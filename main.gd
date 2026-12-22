@@ -305,20 +305,19 @@ func _card(key: String) -> void:
 		row.add_child(words)
 		rows.add_child(row)
 	col.add_child(box)
-	var picks := GridContainer.new()
-	picks.columns = 3
-	picks.add_theme_constant_override("h_separation", 12)
-	picks.add_theme_constant_override("v_separation", 10)
+	var picks := HBoxContainer.new()
+	picks.add_theme_constant_override("separation", 12)
 	for k in LINEUP:
-		var b := _button(Kits.CHAMPIONS[k].title, choose.bind(k), 192, 60)
-		b.add_theme_font_size_override("font_size", 25)
+		var b := _button("", choose.bind(k), 90, 90)
+		b.tooltip_text = Kits.CHAMPIONS[k].title
 		b.toggle_mode = true
 		b.button_pressed = k == key
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-			var s: StyleBoxFlat = _page.theme.get_stylebox(state, "Button").duplicate()
-			s.content_margin_left = 6
-			s.content_margin_right = 6
-			b.add_theme_stylebox_override(state, s)
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.draw.connect(func() -> void:
+			var on := b.button_pressed
+			var near := b.is_hovered() or b.has_focus()
+			Look.face(b, Rect2(Vector2(3, 3), b.size - Vector2(6, 6)), k, 0, Look.GOLD if on or near else Color(Look.GOLD, 0.35), Color.WHITE if on or near else Color(0.62, 0.62, 0.66), 10.0, 4.0 if on else 2.0))
 		picks.add_child(b)
 	col.add_child(picks)
 	_page.add_child(col)

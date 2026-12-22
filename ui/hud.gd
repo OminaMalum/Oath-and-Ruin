@@ -231,6 +231,8 @@ func _paint() -> void:
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "%s Oathstone is broken" % _side(1 - w.winner) if battle.watcher else ("The enemy Oathstone is broken" if won else "Our Oathstone is broken"), 34, Color(Look.IVORY, k), 1)
 		return
 	_score(s)
+	if not w.practice:
+		_teams(s)
 	_feed_lines(s)
 	_goal(s)
 	_bar(s)
@@ -255,8 +257,10 @@ func _paint() -> void:
 		Look.plate(_face, Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58), Look.INK, Look.GOLD, 10, 2.0)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y - 222), tip, 28, Look.IVORY, 1, false)
 	if not battle.me.alive:
-		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 300), 0.6)
+		_band(Rect2(s.x / 2 - 860, s.y * 0.40 - 84, 1720, 300), 0.66)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "%s has fallen" % battle.me.label if battle.watcher else "You have fallen", 76, Look.IVORY, 1)
+		if Kits.CHAMPIONS.has(_killer.to_lower()):
+			Look.face(_face, Rect2(s.x / 2 - 730, s.y * 0.40 - 30, 190, 190), _killer.to_lower(), 1 - battle.me.team, Look.side(1 - battle.me.team), Color.WHITE, 14.0, 3.0)
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer if _killer else "", 28, Look.IVORY, 1)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40 + 130), str(ceili(battle.me.respawn)), 84, Look.GOLD, 1)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.40 + 186), "" if battle.watcher else _tip, 30, Look.IVORY, 1)
@@ -285,21 +289,49 @@ func _score(s: Vector2) -> void:
 			_face.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -12), p + Vector2(8, 0), p + Vector2(0, 12), p + Vector2(-8, 0)]), Look.side(t) if up else Color(1, 1, 1, 0.14))
 
 
+## Everyone's face beside the score: who stands, how hurt, who is coming back.
+func _teams(s: Vector2) -> void:
+	var a := 0 if battle.watcher else battle.me.team
+	var seen := [0, 0]
+	for u in battle.world.champions:
+		var ours := u.team == a
+		var i: int = seen[u.team]
+		seen[u.team] += 1
+		var x := s.x / 2 + (-1.0 if ours else 1.0) * (278.0 + i * 76.0) - 32.0
+		var r := Rect2(x, 16, 64, 64)
+		Look.face(_face, r, u.key, u.team, Look.GOLD if u == battle.me else Color(Look.side(u.team), 0.9), Color.WHITE if u.alive else Color(0.30, 0.31, 0.34), 7.0, 3.0 if u == battle.me else 2.0)
+		if u.alive:
+			if ours or battle.watcher:
+				var bar := Rect2(x, 84, 64, 8)
+				_face.draw_rect(bar.grow(1.5), Look.INK)
+				_face.draw_rect(Rect2(bar.position, Vector2(64 * clampf(u.hp / u.max_hp, 0.0, 1.0), 8)), Look.side(u.team) if u.hp > u.max_hp * 0.3 else Look.PRICE)
+		else:
+			Look.text(_face, Look.title, Vector2(x + 32, 63), str(ceili(u.respawn)), 40, Look.IVORY, 1)
+
+
 func _feed_lines(s: Vector2) -> void:
-	var y := 34.0
+	var y := 122.0
 	for f in _feed:
 		var k := clampf((6.5 - float(f.t)) * 2.0, 0.0, 1.0) * clampf(float(f.t) * 6.0, 0.0, 1.0)
 		var wa := Look.width(Look.bold, f.by, 24)
 		var wb := Look.width(Look.bold, f.who, 24)
+		var by_key := String(f.by).to_lower()
+		var who_key := String(f.who).to_lower()
+		var fa := 44.0 if Kits.CHAMPIONS.has(by_key) else 0.0
+		var fb := 44.0 if Kits.CHAMPIONS.has(who_key) else 0.0
 		var gap := 56.0 if f.team >= 0 else 14.0
-		var total := wa + wb + 36 + gap
+		var total := wa + wb + 36 + gap + fa + fb
 		var r := Rect2(s.x - 26 - total, y - 14, total, 42)
 		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.8 * k), Color(Look.GOLD, (0.95 if f.me else 0.0) * k), 8)
-		Look.text(_face, Look.bold, r.position + Vector2(18, 30), f.by, 24, Color(Look.side(f.by_team), k), 0, false)
-		var m := r.position + Vector2(18 + wa + 28, 21)
+		if fa > 0.0:
+			Look.face(_face, Rect2(r.position + Vector2(12, 3), Vector2(36, 36)), by_key, f.by_team, Color(Look.GOLD, 0.0), Color(1, 1, 1, k), 5.0, 1.0)
+		if fb > 0.0:
+			Look.face(_face, Rect2(r.end - Vector2(48, 39), Vector2(36, 36)), who_key, f.team, Color(Look.GOLD, 0.0), Color(0.55, 0.55, 0.58, k), 5.0, 1.0)
+		Look.text(_face, Look.bold, r.position + Vector2(18 + fa, 30), f.by, 24, Color(Look.side(f.by_team), k), 0, false)
+		var m := r.position + Vector2(18 + fa + wa + 28, 21)
 		for e: Vector2 in ([Vector2(1, 1), Vector2(1, -1)] if f.team >= 0 else []):
 			_face.draw_line(m - e * 9, m + e * 9, Color(Look.IVORY, 0.85 * k), 3.0, true)
-		Look.text(_face, Look.bold, r.position + Vector2(18 + wa + gap, 30), f.who, 24, Color(Look.side(f.team) if f.team >= 0 else Look.IVORY, k), 0, false)
+		Look.text(_face, Look.bold, r.position + Vector2(18 + fa + wa + gap, 30), f.who, 24, Color(Look.side(f.team) if f.team >= 0 else Look.IVORY, k), 0, false)
 		y += 50
 
 
@@ -336,10 +368,10 @@ func _goal(_s: Vector2) -> void:
 	if battle.watcher:
 		line = "%s, %s" % [battle.me.label, "Oath" if battle.me.team == 0 else "Ruin"]
 	var width := Look.width(Look.body, line, 25) + 66
-	Look.plate(_face, Rect2(26, 20, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
-	var p := Vector2(50, 44)
+	Look.plate(_face, Rect2(26, 108, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
+	var p := Vector2(50, 132)
 	_face.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 9), p + Vector2(-7, 0)]), Look.GOLD)
-	Look.text(_face, Look.body, Vector2(70, 53), line, 25, Look.IVORY, 0, false)
+	Look.text(_face, Look.body, Vector2(70, 141), line, 25, Look.IVORY, 0, false)
 
 
 func _bar(s: Vector2) -> void:
@@ -477,9 +509,10 @@ static func board(ci: CanvasItem, mid: Vector2, w: World, me: Unit) -> void:
 				continue
 			var ry := y + 18 + row * 62
 			ci.draw_rect(Rect2(r.position.x + 24, ry, 1072, 56), Color(Look.GOLD, 0.16) if u == me else Color(1, 1, 1, 0.045))
-			Look.text(ci, Look.bold, Vector2(r.position.x + 42, ry + 38), u.label + ("  (you)" if u == me and not u.is_bot else ""), 28, Look.IVORY if u.alive else Look.DIM, 0, false)
+			Look.text(ci, Look.bold, Vector2(r.position.x + 98, ry + 38), u.label, 28, (Look.GOLD if u == me else Look.IVORY) if u.alive else Look.DIM, 0, false)
+			Look.face(ci, Rect2(r.position.x + 32, ry + 3, 50, 50), u.key, u.team, Color(Look.side(u.team), 0.8), Color.WHITE if u.alive else Color(0.4, 0.41, 0.44), 6.0)
 			for v in u.vows.size():
-				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 322 + v * 40, ry + 12, 32, 32), false, Look.GOLD)
+				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 346 + v * 40, ry + 12, 32, 32), false, Look.GOLD)
 			var cells := [str(u.level), str(u.kills), str(u.deaths), str(u.assists), "%.1fk" % (u.dealt / 1000.0), "%.1fk" % (u.healed / 1000.0) if u.healed > 0.0 else "0"]
 			for i in 6:
 				Look.text(ci, Look.bold, Vector2(r.position.x + 510 + i * 108, ry + 38), cells[i], 28, Look.IVORY, 1, false)

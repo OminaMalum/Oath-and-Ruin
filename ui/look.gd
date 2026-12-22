@@ -30,6 +30,28 @@ static func icon(id: String) -> Texture2D:
 	return _icons[id]
 
 
+## A champion's face, in the colours of their side.
+static func portrait(key: String, team: int) -> Texture2D:
+	var id := "%s_%d" % [key, team]
+	if not _icons.has(id):
+		_icons[id] = load("res://assets/ui/portraits/%s.png" % id)
+	return _icons[id]
+
+
+## The face cut to a shape: a plate with cut corners, or a disc when `cut` is below zero.
+static func face(ci: CanvasItem, r: Rect2, key: String, team: int, line := GOLD, shade := Color.WHITE, cut := 7.0, thick := 2.0) -> void:
+	var p := cut_box(r, cut) if cut >= 0.0 else PackedVector2Array()
+	if cut < 0.0:
+		for i in 28:
+			p.append(r.get_center() + Vector2.from_angle(i * TAU / 28.0) * r.size.x * 0.5)
+	var uv := PackedVector2Array()
+	for q in p:
+		uv.append((q - r.position) / r.size)
+	ci.draw_polygon(p, PackedColorArray([shade]), uv, portrait(key, team))
+	p.append(p[0])
+	ci.draw_polyline(p, line, thick, true)
+
+
 ## Text with a soft dark edge, so it reads over any scene. align: 0 left, 1 centre, 2 right.
 static func text(ci: CanvasItem, font: Font, at: Vector2, s: String, size: int, c := IVORY, align := 0, edge := true) -> void:
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
