@@ -45,7 +45,7 @@ const CHAMPIONS := {
 	"ashrunner": {
 		"title": "Ashrunner", "name": "Neris Vale", "role": "Duelist",
 		"line": "She burned the archive. The debts did not burn with it.",
-		"hp": 920.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
+		"hp": 980.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
 		"passive": "Exposed Seam",
 		"passive_text": "Her blows from behind deal 35% more to champions.",
 		"beat": "Turn to face her and stay near your friends. She breaks if she is held.",
