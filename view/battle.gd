@@ -28,6 +28,8 @@ var aiming := -1
 var locked := true
 ## The shots before the match. The world waits until they end.
 var opening: Opening
+## Set when a person watches bots play instead of playing.
+var watcher: Watcher
 
 var _order := Unit.Command.new()
 var _taps := 0
@@ -83,6 +85,9 @@ func _ready() -> void:
 	sounds.loop("amb_wind", -20.0)
 	_leaves()
 	fx.warm()
+	if watcher:
+		watcher.battle = self
+		add_child(watcher)
 	_frame_camera(1.0, 0.0)
 	if opening:
 		opening.battle = self
@@ -277,6 +282,18 @@ func _process(delta: float) -> void:
 			finished.emit(world.winner == me.team)
 
 
+## Moves the camera and the screen to another champion.
+func follow(u: Unit) -> void:
+	if u == me:
+		return
+	views[me.id].mine = false
+	views[me.id].figure.visible = true
+	me = u
+	views[me.id].mine = true
+	hud.followed()
+	_settle()
+
+
 ## Sets the camera straight behind the player after a jump across the map.
 func _settle() -> void:
 	_yaw = me.yaw
@@ -335,7 +352,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var k := _shake * _shake
 	camera.position = pos
-	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
+	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
 	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 	v.figure.visible = _arm > 0.95
@@ -362,7 +379,7 @@ func _in_tower(p: Vector3) -> bool:
 func shake(amount: float, at := Vector3.INF) -> void:
 	if at != Vector3.INF:
 		amount *= clampf(1.4 - at.distance_to(camera.position) / 22.0, 0.0, 1.0)
-	_shake = clampf(_shake + amount, 0.0, 1.0)
+	_shake = clampf(_shake + amount * Settings.shake, 0.0, 1.0)
 	if Keys.pad and amount > 0.05 and not autoplay:
 		for id in Input.get_connected_joypads():
 			Input.start_joy_vibration(id, minf(amount, 0.7), minf(amount * 0.8, 0.6), 0.16)

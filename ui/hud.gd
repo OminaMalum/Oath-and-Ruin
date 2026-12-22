@@ -164,7 +164,7 @@ func on_event(what: String, d: Dictionary) -> void:
 					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8)
 		"tower_down":
 			var ours: bool = d.unit.team == me.team
-			announce("%s %s has fallen" % ["Our" if ours else "Enemy", d.unit.label.to_lower()], "The Oathstone is open" if battle.world.core_open(d.unit.team) else "", Look.side(1 - d.unit.team))
+			announce("%s %s has fallen" % [_side(d.unit.team), d.unit.label.to_lower()], "The Oathstone is open" if battle.world.core_open(d.unit.team) else "", Look.side(1 - d.unit.team))
 		"colossus":
 			announce("The Bound Colossus wakes", "Break it in the court to the %s and it marches for you" % ("right" if me.team == 0 else "left"), Look.WILD, 4.0)
 		"bound":
@@ -213,8 +213,8 @@ func _paint() -> void:
 		var won := w.winner == battle.me.team
 		var k := clampf((battle._over - 1.0) * 1.2, 0.0, 1.0)
 		_band(Rect2(0, s.y * 0.24 - 160, s.x, 260), 0.78 * k)
-		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1, false)
-		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "The enemy Oathstone is broken" if won else "Our Oathstone is broken", 34, Color(Look.IVORY, k), 1)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), ("OATH WINS" if w.winner == 0 else "RUIN WINS") if battle.watcher else ("VICTORY" if won else "DEFEAT"), 170, Color(Look.GOLD if won else Look.RUIN, k), 1, false)
+		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "%s Oathstone is broken" % _side(1 - w.winner) if battle.watcher else ("The enemy Oathstone is broken" if won else "Our Oathstone is broken"), 34, Color(Look.IVORY, k), 1)
 		return
 	_score(s)
 	_feed_lines(s)
@@ -237,10 +237,10 @@ func _paint() -> void:
 		Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 40), line, 30, Look.IVORY, 1, false)
 	if not battle.me.alive:
 		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 300), 0.6)
-		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "You have fallen", 76, Look.IVORY, 1)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "%s has fallen" % battle.me.label if battle.watcher else "You have fallen", 76, Look.IVORY, 1)
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer if _killer else "", 28, Look.IVORY, 1)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40 + 130), str(ceili(battle.me.respawn)), 84, Look.GOLD, 1)
-		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.40 + 186), _tip, 30, Look.IVORY, 1)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.40 + 186), "" if battle.watcher else _tip, 30, Look.IVORY, 1)
 	if battle.me.recall_t > 0.0:
 		var r := Rect2(s.x / 2 - 150, s.y * 0.66, 300, 12)
 		_face.draw_rect(r.grow(3), Look.PANEL)
@@ -283,6 +283,19 @@ func _feed_lines(s: Vector2) -> void:
 		y += 50
 
 
+func _side(team: int) -> String:
+	if battle.watcher:
+		return "Oath" if team == 0 else "Ruin"
+	return "Our" if team == battle.me.team else "Enemy"
+
+
+## Forgets what the last champion on screen was feeling.
+func followed() -> void:
+	_hurt = 0.0
+	for i in _ready_t.size():
+		_ready_t[i] = 9.0
+
+
 ## One line that always says what to do next.
 func _goal(_s: Vector2) -> void:
 	var w := battle.world
@@ -298,6 +311,8 @@ func _goal(_s: Vector2) -> void:
 		line = "The Bound Colossus is awake in the court"
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
+	if battle.watcher:
+		line = battle.watcher.line()
 	var width := Look.width(Look.body, line, 25) + 66
 	Look.plate(_face, Rect2(26, 20, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
 	var p := Vector2(50, 44)
@@ -440,7 +455,7 @@ static func board(ci: CanvasItem, mid: Vector2, w: World, me: Unit) -> void:
 				continue
 			var ry := y + 18 + row * 62
 			ci.draw_rect(Rect2(r.position.x + 24, ry, 1072, 56), Color(Look.GOLD, 0.16) if u == me else Color(1, 1, 1, 0.045))
-			Look.text(ci, Look.bold, Vector2(r.position.x + 42, ry + 38), u.label + ("  (you)" if u == me else ""), 28, Look.IVORY if u.alive else Look.DIM, 0, false)
+			Look.text(ci, Look.bold, Vector2(r.position.x + 42, ry + 38), u.label + ("  (you)" if u == me and not u.is_bot else ""), 28, Look.IVORY if u.alive else Look.DIM, 0, false)
 			for v in u.vows.size():
 				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 322 + v * 40, ry + 12, 32, 32), false, Look.GOLD)
 			var cells := [str(u.level), str(u.kills), str(u.deaths), str(u.assists), "%.1fk" % (u.dealt / 1000.0), "%.1fk" % (u.healed / 1000.0) if u.healed > 0.0 else "0"]

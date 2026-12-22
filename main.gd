@@ -203,6 +203,7 @@ func _menu_page() -> void:
 	play.add_theme_font_override("font", Look.title)
 	play.add_theme_font_size_override("font_size", 52)
 	left.add_child(play)
+	left.add_child(_button("Watch a match", watch_match, 420))
 	var skill := _button("", Callable(), 420)
 	var name_skill := func() -> void: skill.text = "Bots: %s" % SKILLS[Settings.skill]
 	name_skill.call()
@@ -344,7 +345,12 @@ func start_match() -> void:
 	begin_match(Settings.champion, Settings.skill, randi(), false)
 
 
-func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0) -> void:
+## Two teams of bots, with a camera that finds the fight.
+func watch_match() -> void:
+	begin_match(LINEUP.pick_random(), 2, randi(), true, 0.0, true)
+
+
+func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0, watch := false) -> void:
 	get_tree().paused = false
 	if battle:
 		battle.free()
@@ -359,12 +365,14 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 	battle = Battle.create([side, side], random_seed, skill, auto)
 	while battle.world.time < warp and battle.world.winner < 0:
 		battle.world.step()
-	if not auto and warp == 0.0:
+	if watch:
+		battle.watcher = Watcher.new()
+	if (watch or not auto) and warp == 0.0:
 		battle.opening = Opening.new()
 	battle.process_mode = PROCESS_MODE_PAUSABLE
 	battle.finished.connect(open_results)
 	add_child(battle)
-	if not auto:
+	if watch or not auto:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -438,6 +446,7 @@ func open_settings(back: Callable) -> void:
 		Settings.volume = x
 		apply_settings())))
 	v.add_child(_row("Look speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
+	v.add_child(_row("Screen shake", _slider(0.0, 1.0, Settings.shake, func(x: float) -> void: Settings.shake = x)))
 	var h := OptionButton.new()
 	h.add_item("Changes each match")
 	for hour: Dictionary in Stage.HOURS:
@@ -521,18 +530,19 @@ func open_results(won: bool) -> void:
 	battle.hud.visible = false
 	var w := battle.world
 	var me := battle.me
+	var watched := battle.watcher != null
 	var art := Control.new()
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw.connect(func() -> void:
 		var x := art.size.x / 2
-		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), "Victory" if won else "Defeat", 110, Look.GOLD if won else Look.RUIN, 1)
+		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 110, Look.GOLD if won or watched else Look.RUIN, 1)
 		Hud.board(art, Vector2(x, art.size.y * 0.5 - 10), w, me)
 		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), "Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60], 28, Look.IVORY, 1))
 	_page.add_child(art)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
-	row.add_child(_button("Play again", start_match, 320))
+	row.add_child(_button("Watch another", watch_match, 320) if battle.watcher else _button("Play again", start_match, 320))
 	row.add_child(_button("Main menu", open_menu, 320))
 	_page.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)

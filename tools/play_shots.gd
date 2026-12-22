@@ -8,7 +8,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": "", "pad": ""}
+	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": "", "pad": "", "watch": ""}
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	Settings.load_file()
@@ -43,7 +43,7 @@ func _run() -> void:
 			RenderingServer.render_loop_enabled = true
 			await _save(o, "opening_%d" % i, i == 8)
 		return
-	main.begin_match(o.champ, 2, int(o.seed), true, float(o.warp))
+	main.begin_match(o.champ, 2, int(o.seed), true, float(o.warp), o.watch != "")
 	var b := main.battle
 	b.autoplay = true
 	if o.page == "pause":
