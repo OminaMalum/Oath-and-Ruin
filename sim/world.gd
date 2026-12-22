@@ -58,6 +58,7 @@ var skill := 1.0
 var _next_id := 1
 var _wave_at := 4.0
 var _wave := 0
+var _odd := false
 
 
 func start(lineups: Array, random_seed: int, player_slot := 0) -> void:
@@ -89,6 +90,13 @@ func start(lineups: Array, random_seed: int, player_slot := 0) -> void:
 ## +1 for Oath (its base is at +y), -1 for Ruin.
 static func side_of(team: int) -> float:
 	return 1.0 if team == 0 else -1.0
+
+
+## Bots hold the World and the World holds them; this lets both go.
+func close() -> void:
+	for u in champions:
+		u.brain.w = null
+		u.brain = null
 
 
 func unit(id: int) -> Unit:
@@ -137,7 +145,11 @@ func step(orders := {}) -> void:
 			u.respawn -= DT
 			if u.respawn <= 0.0:
 				_revive(u)
-	for u in units:
+	# Every other tick runs backwards, so neither team always acts first.
+	_odd = not _odd
+	var count := units.size()
+	for i in count:
+		var u := units[count - 1 - i if _odd else i]
 		if not u.alive:
 			continue
 		match u.kind:
@@ -566,7 +578,7 @@ func _wild() -> void:
 
 ## How much harder soldiers hit structures as the match runs long, so it ends.
 func tide() -> float:
-	return 1.0 + clampf((time - LAST_HOUR) / 60.0, 0.0, 8.0) * 0.4
+	return 1.0 + clampf((time - LAST_HOUR) / 60.0, 0.0, 8.0) * 0.7
 
 
 # --- Movement ---------------------------------------------------------------

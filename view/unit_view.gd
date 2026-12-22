@@ -184,7 +184,7 @@ func _status() -> void:
 	if _bubble:
 		Fx.mat(_bubble).set_shader_parameter("fade", clampf(u.shield_t * 2.0, 0.0, 1.0))
 	if _aura:
-		Fx.mat(_aura).set_shader_parameter("fade", 1.0 if u.guard_t <= 0.0 else 2.2)
+		Fx.mat(_aura).set_shader_parameter("fade", 2.2 if u.guard_t > 0.0 else (0.3 if mine else 1.0))
 
 
 func _keep(n: Node3D, want: bool, build: Callable) -> Node3D:

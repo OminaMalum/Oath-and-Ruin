@@ -110,6 +110,10 @@ func _leaves() -> void:
 	add_child(p)
 
 
+func _exit_tree() -> void:
+	world.close()
+
+
 # --- Input ------------------------------------------------------------------
 
 func _unhandled_input(e: InputEvent) -> void:

@@ -1,0 +1,166 @@
+extends SceneTree
+## Fast checks on the rules: godot --headless --path . -s tools/tests.gd
+
+var _bad := 0
+var _n := 0
+
+
+func _init() -> void:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _colossus, _replay, _data]:
+		t.call()
+	print("%d checks, %d failed" % [_n, _bad])
+	quit(1 if _bad else 0)
+
+
+func _ok(what: String, yes: bool) -> void:
+	_n += 1
+	if not yes:
+		_bad += 1
+		print("FAILED  ", what)
+
+
+## A quiet world: one champion a side, no waves, nobody thinks.
+func _duel(a: String, b: String, at_a: Vector2, at_b: Vector2) -> World:
+	var w := World.new()
+	w.start([[a], [b]], 1)
+	w._wave_at = 1e9
+	w.champions[0].pos = at_a
+	w.champions[1].pos = at_b
+	return w
+
+
+func _run(w: World, seconds: float, press := 0, aim := Vector2.INF, move := Vector2.ZERO) -> void:
+	var c := Unit.Command.new()
+	c.aim = aim if aim != Vector2.INF else w.champions[1].pos
+	c.move = move
+	c.press = press
+	var still := Unit.Command.new()
+	still.aim = w.champions[1].pos + Vector2(0, 1)
+	for i in roundi(seconds / World.DT):
+		w.step({w.champions[0].id: c, w.champions[1].id: still})
+		c.press = 0
+
+
+func _mirror() -> void:
+	Field.setup()
+	var same := true
+	for i in 400:
+		var p := Vector2(randf_range(-44, 44), randf_range(0, 82))
+		same = same and absf(Field.clearance(p) - Field.clearance(Vector2(p.x, -p.y))) < 0.01
+	_ok("both halves of the arena match", same)
+	_ok("a path joins the two bases", Field.path(Field.SPAWN, -Field.SPAWN).size() > 20)
+	for t in Field.TOWERS:
+		_ok("a tower stands on open floor", Field.clearance(t) > 2.5)
+
+
+func _bolt_hits_wall() -> void:
+	var w := _duel("ruinscribe", "oathwarden", Vector2(6, 0), Vector2(16, 0))
+	_run(w, 2.0, 1)
+	_ok("walls stop a bolt", w.champions[1].hp == w.champions[1].max_hp)
+	w = _duel("ruinscribe", "oathwarden", Vector2(0, 6), Vector2(0, -4))
+	_run(w, 2.0, 1)
+	_ok("a clear bolt lands", w.champions[1].hp < w.champions[1].max_hp)
+
+
+func _swing() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Vector2(0, 2), Vector2(0, 0))
+	var took: Array[float] = []
+	for i in 3:
+		var hp := w.champions[1].hp
+		_run(w, 0.9, 1)
+		took.append(hp - w.champions[1].hp)
+	_ok("the third swing hits harder", took[2] > took[0] * 1.4 and took[0] > 0.0)
+
+
+func _tower_order() -> void:
+	var w := _duel("thornwright", "oathwarden", Vector2(0, 60), Vector2(0, -70))
+	var inner: Unit = w.towers[1][1]
+	w._hurt(w.champions[0], inner, 500.0, w.champions[0].kit[0])
+	_ok("the inner tower is warded first", inner.hp == inner.max_hp)
+	w._kill(null, w.towers[1][0])
+	w._hurt(w.champions[0], inner, 500.0, w.champions[0].kit[0])
+	_ok("and open once the outer falls", inner.hp < inner.max_hp)
+	w._kill(null, inner)
+	w._hurt(w.champions[0], w.cores[1], 1e6, w.champions[0].kit[0])
+	_ok("breaking the Oathstone wins", w.winner == 0)
+
+
+func _vow() -> void:
+	var w := _duel("oathwarden", "oathwarden", Vector2(0, 60), Vector2(0, -60))
+	var u := w.champions[0]
+	w._gain_xp(u, Kits.xp_to_next(1) + 1.0)
+	_ok("level two offers three vows", u.level == 2 and u.offers.size() == 3)
+	u.offers = ["iron", "wind", "ruin"]
+	var hp := u.max_hp
+	w.take_vow(u, 0)
+	_ok("a vow gives", u.max_hp > hp * 1.25)
+	_ok("and a vow takes", u.speed() < u.base_speed)
+	_ok("the offer is spent", u.offers.is_empty())
+
+
+func _blink() -> void:
+	var w := _duel("ruinscribe", "oathwarden", Vector2(6, 0), Vector2(0, -30))
+	_run(w, 0.4, 8, Vector2(6, -10), Vector2(1, 0))
+	_ok("a blink never ends inside a wall", Field.clearance(w.champions[0].pos) >= 0.4)
+
+
+func _rush() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Vector2(0, 7), Vector2(0, 0))
+	var stunned := [false]
+	w.event.connect(func(what: String, _d: Dictionary) -> void: stunned[0] = stunned[0] or what == "stun")
+	_run(w, 0.8, 2)
+	_ok("the rush stuns and stops at its target", stunned[0] and w.champions[0].pos.y > 0.0)
+
+
+func _clause() -> void:
+	var w := _duel("ruinscribe", "oathwarden", Vector2(0, 10), Vector2(0, 0))
+	_run(w, 0.8, 4)
+	var plain := w.champions[1].max_hp - w.champions[1].hp
+	w.champions[1].hp = w.champions[1].max_hp
+	w.champions[1].inscribed_t = 5.0
+	w.champions[0].cooldowns[2] = 0.0
+	_run(w, 0.8, 4)
+	_ok("an inscribed target takes more", w.champions[1].max_hp - w.champions[1].hp > plain * 1.5)
+	_ok("and shields the scribe", w.champions[0].shield > 0.0)
+
+
+func _roll() -> void:
+	var w := _duel("thornwright", "oathwarden", Vector2(0, 14), Vector2(0, 0))
+	_run(w, 0.7, 8, Vector2.INF, Vector2(1, 0))
+	_ok("a roll moves her sideways and readies an arrow", w.champions[0].pos.x > 4.0 and w.champions[0].keen_t > 0.0)
+
+
+func _colossus() -> void:
+	var w := _duel("oathwarden", "oathwarden", Vector2(20, 0), Vector2(0, -60))
+	w.colossus_at = 0.0
+	_run(w, 0.1)
+	_ok("the Colossus wakes in the court", w.colossus != null)
+	w._kill(w.champions[0], w.colossus)
+	_run(w, 0.1)
+	var ours := w.units.filter(func(u: Unit) -> bool: return u.kind == Unit.Kind.COLOSSUS and u.team == 0)
+	_ok("and marches for whoever breaks it", ours.size() == 1)
+	_run(w, 25.0)
+	_ok("it finds its way out to the lane", absf((ours[0] as Unit).pos.x) < Field.LANE)
+
+
+func _replay() -> void:
+	var ends: Array = []
+	for i in 2:
+		var w := World.new()
+		w.start([Kits.ORDER, Kits.ORDER], 42, -1)
+		for k in 3000:
+			w.step()
+		ends.append(w.champions.map(func(u: Unit) -> Array: return [u.pos, u.hp, u.xp]))
+	_ok("the same seed plays the same match", ends[0] == ends[1])
+
+
+func _data() -> void:
+	for key in Kits.ORDER:
+		var kit := Kits.abilities(key)
+		_ok(key + " has five abilities", kit.size() == 5)
+		for a in kit:
+			_ok(a.id + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % a.id))
+			_ok(a.id + " says what it does", a.text.length() > 10)
+	for v: String in Kits.VOWS:
+		_ok(v + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % v))
+		_ok(v + " has a price", String(Kits.VOWS[v].price).length() > 5)
