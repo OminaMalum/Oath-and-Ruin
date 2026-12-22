@@ -9,7 +9,9 @@ func _init() -> void:
 	var wins := [0, 0]
 	for m in range(first, first + n):
 		var w := World.new()
-		w.start([Kits.ORDER, Kits.ORDER], m, -1)
+		@warning_ignore("integer_division")
+		var side := Kits.party(Kits.ORDER[m % 4], m / 4)
+		w.start([side, side], m, -1)
 		var seen := {}
 		w.event.connect(func(what: String, d: Dictionary) -> void:
 			seen[what] = seen.get(what, 0) + 1
@@ -30,7 +32,7 @@ func _init() -> void:
 			wins[w.winner] += 1
 		var line := "seed %d  winner %d  %.1f min  kills %d-%d  in %.1fs (%.0fx)  units<=%d%s" % [m, w.winner, w.time / 60.0, w.score[0], w.score[1], took, w.time / took, most, seen.get("log", "")]
 		for c in w.champions:
-			line += "\n    %d %-12s L%d %d/%d/%d dealt %d  %s" % [c.team, c.label, c.level, c.kills, c.deaths, c.assists, c.dealt, " ".join(c.vows)]
+			line += "\n    %d %-12s L%d %d/%d/%d dealt %d healed %d  %s" % [c.team, c.label, c.level, c.kills, c.deaths, c.assists, c.dealt, c.healed, " ".join(c.vows)]
 		if stuck.size():
 			line += "\n    INSIDE WALLS " + str(stuck)
 		print(line)

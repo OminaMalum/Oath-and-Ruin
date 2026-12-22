@@ -233,6 +233,80 @@ def ruinscribe():
     return f
 
 
+def lanternkeeper():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
+    def wool(c):
+        g = c.mean(1, keepdims=True)
+        return (.26 + g * .7).clip(0, .6) * np.array([[1.0, .89, .70]])
+    recolor("Peasant_BaseColor", wool)
+    f = Figure(arm, body, "lanternkeeper")
+    slim_legs(f, body, .66)
+    robe, dark, grey = (.57, .51, .40), (.23, .185, .145), (.58, .55, .50)
+    H = f.at("Head")
+    # A pilgrim's hat: a wide brim and a bent crown. It is the shape you know him by.
+    f.ball((0, H.y - .03, 1.635), .10, "void", "Head", scale=(.92, .98, 1.15), sub=3)
+    for s, _ in sides(): f.box((s * .037, H.y - .128, 1.668), (.030, .02, .009), "glow", "Head", bevel=0)
+    f.loft([(1.735, 0, .0, .315, .325), (1.722, 0, -.002, .30, .31), (1.748, 0, .0, .20, .21), (1.768, 0, .0, .128, .142)], "cloth", "Head", seg=30, thick=.012, caps=False, color=dark, bevel=.003)
+    f.loft([(1.728, 0, 0, .318, .328), (1.742, 0, 0, .318, .328)], "gold", "Head", seg=30, thick=.006, caps=False)
+    f.loft([(1.752, 0, 0, .132, .146), (1.82, 0, .006, .122, .134), (1.865, 0, .016, .112, .12), (1.895, 0, .038, .088, .092), (1.90, 0, .062, .052, .056), (1.895, 0, .075, .004, .004)], "cloth", "Head", seg=22, color=dark)
+    f.loft([(1.765, 0, 0, .136, .150), (1.805, 0, .003, .128, .142)], "team", "Head", seg=24, thick=.006, caps=False)
+    # Beard: three overlapping locks, long enough to break the front of the robe.
+    for i, (x, z, l, r) in enumerate(((0, 1.60, .30, .062), (.045, 1.61, .22, .05), (-.045, 1.61, .24, .05))):
+        f.loft([(z - l, x * .6, -.17, .004, .004), (z - l * .7, x * .8, -.168, r * .55, r * .38), (z - l * .3, x, -.15, r, r * .6), (z, x, H.y - .085, r * .95, r * .8), (z + .035, x, H.y - .08, r * .5, r * .5)], "cloth", "Head", seg=12, color=grey)
+    # A long wool habit, closed in front, with a team scapular before and behind.
+    ring = []
+    for i in range(9):
+        a = rad(78 + i * 384 / 8); ca, sa = math.cos(a), math.sin(a)
+        ring.append(((.185 * ca, .035 + .168 * sa, 1.09), (.265 * ca, .04 + .25 * sa, .75), (.335 * ca, .045 + .325 * sa, .13)))
+    cloth = [f.sheet(ring, "cloth", "skirt", "pelvis", links=4, rows=12, folds=.030, across=5, trim="leather", color=robe, hem=.01)]
+    cloth.append(f.loft([(1.03, 0, .02, .178, .165), (1.14, 0, .015, .172, .152), (1.30, 0, .02, .205, .172), (1.42, 0, .03, .19, .152), (1.48, 0, .035, .13, .125)], "cloth", "spine_02", seg=24, thick=.01, caps=False, color=robe, weights=lambda o: _torso(o)))
+    # The scapular is dyed into the habit, so it can never slip through it.
+    for o in cloth:
+        o.data.materials.append(material("team")); dye = len(o.data.materials) - 1
+        for q in o.data.polygons:
+            if abs(q.center.x) < .055 + (1.2 - q.center.z) * .05 and q.material_index == 0: q.material_index = dye
+    seal(f, "skirt4_2", Matrix.Translation((0, -.275, .55)), .05)
+    for r, z in ((.196, 1.075), (.194, 1.045)): f.loft([(z - .012, 0, .02, r, r - .018), (z + .012, 0, .02, r, r - .018)], "rope", "spine_01", seg=22, bevel=.004)
+    f.tube([(.10, -.185, 1.06), (.11, -.215, .92), (.105, -.225, .72)], [.011, .011, .014], "rope", "pelvis", seg=6)
+    # Short layered cape: broad shoulders, clear team colour from behind.
+    for z, r, m, c in ((1.28, .335, "cloth", dark), (1.35, .315, "team", None)):
+        f.loft([(z - .07, 0, .045, r, r * .80), (z + .03, 0, .05, r * .90, r * .72), (z + .10, 0, .055, r * .74, r * .62), (1.485, 0, .055, .115, .115)], m, "spine_03", seg=30, thick=.012, caps=False, color=c)
+        f.loft([(z - .078, 0, .045, r + .006, r * .80 + .006), (z - .058, 0, .045, r + .004, r * .80 + .004)], "gold" if m == "team" else "leather", "spine_03", seg=30, thick=.007, caps=False)
+    f.loft([(1.455, 0, .05, .135, .13), (1.54, 0, .03, .128, .13), (1.60, 0, .02, .118, .125)], "cloth", "spine_03", seg=22, thick=.012, caps=False, color=dark)
+    seal(f, "spine_03", Matrix.Translation((0, .318, 1.33)), .075)
+    # Bedroll and spare candles on his back: he has walked a long way.
+    n = len(f.gear)
+    f.loft([(-.19, 0, 0, .062, .062), (.19, 0, 0, .062, .062)], "leather", "spine_02", seg=16, axis="x", bevel=.01)
+    for x in (-.12, .12): f.loft([(x - .012, 0, 0, .067, .067), (x + .012, 0, 0, .067, .067)], "gold", "spine_02", seg=16, axis="x")
+    for o in f.gear[n:]: o.data.transform(Matrix.Translation((0, .235, 1.10)))
+    for i, (x, h) in enumerate(((-.225, .11), (-.20, .15), (-.235, .08))):
+        f.tube([(x, .02 + i * .035, .93), (x, .02 + i * .035, .93 + h)], .015, "ivory", "pelvis", seg=8)
+    for s, sd in sides():
+        sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+        f.loft([(s * .16, sh.y, sh.z, .092, .086), (s * .30, sh.y, sh.z - .002, .080, .076), (s * .44, el.y, el.z, .066, .064)], "cloth", "upperarm_" + sd, axis="x", seg=18, thick=.008, caps=False, color=robe)
+        f.loft([(s * .43, el.y, el.z, .064, .062), (s * .55, el.y - .02, el.z - .02, .084, .078), (s * .65, el.y - .03, el.z - .045, .118, .092)], "cloth", "lowerarm_" + sd, axis="x", seg=20, thick=.009, caps=False, color=robe)
+        f.loft([(s * .640, el.y - .03, el.z - .044, .122, .096), (s * .662, el.y - .031, el.z - .047, .124, .098)], "team", "lowerarm_" + sd, axis="x", seg=20, thick=.006, caps=False)
+
+    def crook():
+        f.tube([(0, 0, -.74), (.008, 0, -.3), (-.006, .005, .1), (.005, 0, .5), (0, 0, .80)], [.015, .018, .019, .019, .021], "wood", seg=9)
+        f.tube([(0, 0, -.07), (0, 0, .09)], .023, "leather", seg=9)
+        f.loft([(-.78, 0, 0, .005, .005), (-.72, 0, 0, .021, .021), (-.68, 0, 0, .024, .024)], "gold", seg=9)
+        f.loft([(.72, 0, 0, .024, .024), (.76, 0, 0, .034, .034), (.80, 0, 0, .025, .025)], "gold", seg=12)
+        f.tube([(.17 * (1 - math.cos(t)), 0, .80 + .30 * math.sin(t * .93)) for t in [rad(i * 200 / 14) for i in range(15)]], [.021 - .011 * i / 14 for i in range(15)], "wood", seg=8)
+        # The lantern: a gold cage round a flame, big enough to read across the field.
+        x, z = .325, .60
+        f.tube([(x, 0, .79), (x, 0, z + .15)], .006, "gold", seg=6)
+        f.loft([(z + .155, x, 0, .008, .008), (z + .13, x, 0, .035, .035), (z + .085, x, 0, .10, .10), (z + .07, x, 0, .10, .10)], "gold", seg=6, smooth=1)
+        f.loft([(z - .13, x, 0, .06, .06), (z - .11, x, 0, .092, .092), (z - .09, x, 0, .092, .092)], "gold", seg=6, smooth=1)
+        for i in range(6):
+            a = math.tau * i / 6
+            f.tube([(x + .083 * math.cos(a), .083 * math.sin(a), z - .10), (x + .088 * math.cos(a), .088 * math.sin(a), z + .08)], .007, "gold", seg=5)
+        f.loft([(z - .09, x, 0, .02, .02), (z - .04, x, 0, .058, .058), (z + .01, x, 0, .050, .050), (z + .07, x, 0, .006, .006)], "glow", seg=12)
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), crook)
+    return f
+
+
 def thornwright():
     reset()
     arm, body = bring(OUTFIT + "Outfits/Female_Ranger.gltf")
@@ -429,7 +503,7 @@ def colossus():
     return f
 
 
-ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, soldier=soldier, acolyte=acolyte, colossus=colossus)
+ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, lanternkeeper=lanternkeeper, soldier=soldier, acolyte=acolyte, colossus=colossus)
 
 if __name__ == "__main__":
     for name in (sys.argv[1:] or ALL):

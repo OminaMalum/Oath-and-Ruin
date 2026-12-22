@@ -20,7 +20,7 @@ COLORS = {  # base colour, metallic, roughness, emission strength
     "ivory": ((.80, .74, .62), 0, .85, 0), "page": ((.85, .77, .60), 0, .9, 0),
     "glow": ((1, 1, 1), 0, .5, 3), "stone": ((.55, .54, .52), 0, .9, 0),
     "moss": ((.27, .34, .13), 0, 1, 0), "void": ((.01, .01, .014), 0, 1, 0),
-    "bone": ((.72, .64, .50), 0, .75, 0), "string": ((.85, .8, .65), 0, .8, 0),
+    "bone": ((.72, .64, .50), 0, .75, 0), "rope": ((.46, .37, .23), 0, .9, 0), "string": ((.85, .8, .65), 0, .8, 0),
 }
 
 
@@ -45,6 +45,8 @@ def bring(path, drop=()):
 
 
 def material(name, color=None):
+    if color:  # each dye is its own material; the game reads the part before the dot
+        name += ".%02x%02x%02x" % tuple(int(v * 255) for v in color)
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     m = bpy.data.materials.new(name)

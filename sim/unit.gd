@@ -87,9 +87,12 @@ var kills := 0
 var deaths := 0
 var assists := 0
 var dealt := 0.0
+var healed := 0.0
 var streak := 0
 var hurt_t := 99.0
 var hurt_by := {}
+## Who healed or shielded this champion, and when. They share in its kills.
+var helped_by := {}
 ## Champion id this unit struck recently, so towers can punish a dive.
 var struck_champion_t := 0.0
 

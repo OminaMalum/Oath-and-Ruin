@@ -3,7 +3,7 @@ class_name Kits
 
 const S := Ability.Shape
 
-const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright"]
+const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper"]
 ## Ability slots: 0 basic, 1 Q, 2 E, 3 F, 4 R.
 const ULT_LEVEL := 4
 const MAX_LEVEL := 10
@@ -33,6 +33,14 @@ const CHAMPIONS := {
 		"passive": "Patient Quarry",
 		"passive_text": "Arrows mark a champion up to three times. Heartseeker spends the marks for more damage.",
 		"beat": "Get close or break her line of sight. Her long draw is slow.",
+	},
+	"lanternkeeper": {
+		"title": "Lanternkeeper", "name": "Oren Wick", "role": "Support",
+		"line": "He guides the dying home. Lately the living answer too.",
+		"hp": 900.0, "speed": 6.2, "radius": 0.45, "melee": false, "difficulty": 2,
+		"passive": "Last Light",
+		"passive_text": "His healing is half again as strong on allies below 40% health.",
+		"beat": "Fight outside his circle of light, and strike him before the wounded.",
 	},
 }
 
@@ -95,6 +103,23 @@ const ABILITIES := {
 			"cooldown": 65.0, "walk": 0.2, "reach": 27.0, "radius": 4.8, "delay": 0.7, "strikes": 5, "slow": 0.3, "slow_t": 0.7, "ai": "zone",
 			"clip": "bow", "clip_at": 0.5, "text": "Arrows rain on a wide circle in five waves."},
 	],
+	"lanternkeeper": [
+		{"id": "wick_spark", "title": "Wick Spark", "shape": S.BOLT, "basic": true, "damage": 44.0, "windup": 0.18, "recover": 0.2,
+			"cooldown": 0.85, "walk": 0.75, "reach": 17.0, "speed": 30.0, "width": 0.4,
+			"clip": "Spell_Simple_Shoot", "clip_at": 0.13, "text": "Throw a spark from the lantern along your aim."},
+		{"id": "searing_light", "title": "Searing Light", "shape": S.BOLT, "damage": 90.0, "windup": 0.36, "recover": 0.22,
+			"cooldown": 10.0, "walk": 0.3, "reach": 18.0, "speed": 27.0, "width": 0.6, "stun": 0.8,
+			"clip": "OverhandThrow", "clip_at": 0.52, "text": "A slow, bright orb. The first enemy it touches is stunned."},
+		{"id": "lantern_light", "title": "Lantern Light", "shape": S.ZONE, "damage": 24.0, "heal": 34.0, "windup": 0.24, "recover": 0.18,
+			"cooldown": 11.0, "walk": 0.5, "reach": 15.0, "radius": 4.0, "delay": 0.4, "strikes": 6, "ai": "mend",
+			"clip": "OverhandThrow", "clip_at": 0.52, "text": "Light a circle. It heals allies who stand in it and burns enemies, six times."},
+		{"id": "lead_home", "title": "Lead Them Home", "shape": S.NOVA, "windup": 0.12, "recover": 0.1,
+			"cooldown": 14.0, "walk": 0.8, "radius": 7.5, "reach": 0.0, "haste": 0.35, "haste_t": 3.0, "shield": 90.0, "shield_t": 3.0, "ai": "team",
+			"clip": "Spell_Simple_Enter", "clip_at": 0.2, "text": "You and allies near you run 35% faster and gain a shield for 3 seconds."},
+		{"id": "returning_flame", "title": "Returning Flame", "shape": S.NOVA, "damage": 110.0, "heal": 300.0, "windup": 0.5, "recover": 0.3,
+			"cooldown": 70.0, "walk": 0.2, "radius": 9.0, "reach": 0.0, "slow": 0.45, "slow_t": 1.5, "tag": "cleanse", "ai": "rescue",
+			"clip": "Spell_Simple_Enter", "clip_at": 0.4, "text": "Call the fire back. Allies are healed and freed from stuns and slows. Enemies burn."},
+	],
 }
 
 const UNITS := {
@@ -128,9 +153,20 @@ const BOT_VOWS := {
 	"oathwarden": ["iron", "thorns", "defiance", "blood", "hours"],
 	"ruinscribe": ["hours", "ruin", "hunt", "defiance", "wind"],
 	"thornwright": ["ruin", "embers", "echo", "siege", "hunt"],
+	"lanternkeeper": ["hours", "defiance", "iron", "wind", "thorns"],
 }
 
 static var _cache := {}
+
+
+## Three champions for a side. `first` leads and the seed picks who sits out.
+## Both sides bring the same three, so no match is lost on the pick.
+static func party(first: String, random_seed: int) -> Array[String]:
+	var others := ORDER.filter(func(k: String) -> bool: return k != first)
+	others.remove_at(posmod(random_seed, others.size()))
+	var out: Array[String] = [first]
+	out.append_array(others)
+	return out
 
 
 static func abilities(champion: String) -> Array[Ability]:

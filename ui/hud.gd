@@ -133,6 +133,8 @@ func refuse(slot: int) -> void:
 func on_event(what: String, d: Dictionary) -> void:
 	var me := battle.me
 	match what:
+		"heal":
+			plates.heal(d)
 		"hit":
 			plates.hit(d)
 			if d.unit == me:
@@ -417,13 +419,13 @@ func _banner(s: Vector2) -> void:
 static func board(ci: CanvasItem, mid: Vector2, w: World, me: Unit) -> void:
 	var r := Rect2(mid - Vector2(560, 280), Vector2(1120, 560))
 	Look.plate(ci, r, Color(0.04, 0.05, 0.06, 0.95), Look.GOLD, 16)
-	var heads := ["Level", "Kills", "Deaths", "Assists", "Damage"]
+	var heads := ["Level", "Kills", "Deaths", "Assists", "Damage", "Healing"]
 	for side in 2:
 		var team := me.team if side == 0 else 1 - me.team
 		var y := r.position.y + 58 + side * 262
 		Look.text(ci, Look.title, Vector2(r.position.x + 36, y), "Oath" if team == 0 else "Ruin", 42, Look.side(team), 0, false)
-		for i in 5:
-			Look.text(ci, Look.body, Vector2(r.position.x + 545 + i * 122, y - 4), heads[i], 22, Look.DIM, 1, false)
+		for i in 6:
+			Look.text(ci, Look.body, Vector2(r.position.x + 510 + i * 108, y - 4), heads[i], 22, Look.DIM, 1, false)
 		var row := 0
 		for u in w.champions:
 			if u.team != team:
@@ -432,8 +434,8 @@ static func board(ci: CanvasItem, mid: Vector2, w: World, me: Unit) -> void:
 			ci.draw_rect(Rect2(r.position.x + 24, ry, 1072, 56), Color(Look.GOLD, 0.16) if u == me else Color(1, 1, 1, 0.045))
 			Look.text(ci, Look.bold, Vector2(r.position.x + 42, ry + 38), u.label + ("  (you)" if u == me else ""), 28, Look.IVORY if u.alive else Look.DIM, 0, false)
 			for v in u.vows.size():
-				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 330 + v * 42, ry + 12, 32, 32), false, Look.GOLD)
-			var cells := [str(u.level), str(u.kills), str(u.deaths), str(u.assists), "%.1fk" % (u.dealt / 1000.0)]
-			for i in 5:
-				Look.text(ci, Look.bold, Vector2(r.position.x + 545 + i * 122, ry + 38), cells[i], 28, Look.IVORY, 1, false)
+				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 322 + v * 40, ry + 12, 32, 32), false, Look.GOLD)
+			var cells := [str(u.level), str(u.kills), str(u.deaths), str(u.assists), "%.1fk" % (u.dealt / 1000.0), "%.1fk" % (u.healed / 1000.0) if u.healed > 0.0 else "0"]
+			for i in 6:
+				Look.text(ci, Look.bold, Vector2(r.position.x + 510 + i * 108, ry + 38), cells[i], 28, Look.IVORY, 1, false)
 			row += 1

@@ -41,6 +41,16 @@ func hit(d: Dictionary) -> void:
 			"big": d.big or (d.ability and not d.ability.basic), "x": randf_range(-26, 26)})
 
 
+## Green, with a plus: health given by the player or to the player.
+func heal(d: Dictionary) -> void:
+	if d.by != battle.me and d.unit != battle.me:
+		return
+	var v: UnitView = battle.views.get(d.unit.id)
+	if v:
+		_numbers.append({"id": -d.unit.id, "at": v.chest() + Vector3(0, 0.9, 0), "amount": d.amount, "t": 0.0, "mine": true,
+			"big": d.amount > 100.0, "x": randf_range(-26, 26), "heal": true})
+
+
 func killed() -> void:
 	_kill_t = 0.45
 
@@ -74,7 +84,9 @@ func _draw() -> void:
 		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.45, 0.38)
 		if n.big and n.mine:
 			c = Color(1.0, 0.78, 0.32)
-		Look.text(self, Look.bold, p, str(roundi(n.amount)), size, Color(c, clampf((0.95 - k) * 4.0, 0.0, 1.0)), 1)
+		if n.has("heal"):
+			c = Color(0.5, 1.0, 0.55)
+		Look.text(self, Look.bold, p, ("+" if n.has("heal") else "") + str(roundi(n.amount)), size, Color(c, clampf((0.95 - k) * 4.0, 0.0, 1.0)), 1)
 	if battle.me.alive:
 		_crosshair()
 

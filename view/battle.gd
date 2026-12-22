@@ -9,7 +9,7 @@ const START_PITCH := -0.227
 const ARM := 4.7
 const PIVOT := Vector3(0.78, 1.82, 0)
 const HUE := {
-	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36),
+	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52),
 	"soldier": Color(0.95, 0.9, 0.8), "acolyte": Color(0.9, 0.8, 0.6), "colossus": Color(0.75, 0.6, 1.0), "tower": Color(1, 0.8, 0.5),
 }
 ## Abilities that show their reach while the key is held and fire on release.
@@ -392,6 +392,12 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 			width = 0.42
 		"arcane_bolt":
 			width = 0.2
+		"wick_spark":
+			length = 1.3
+			width = 0.26
+		"searing_light":
+			length = 2.6
+			width = 0.5
 	if big:
 		width *= 1.8
 	n.add_child(Fx.streak(length, width, hue))
@@ -525,6 +531,12 @@ func _on_event(what: String, d: Dictionary) -> void:
 			sounds.at("stun", views[d.unit.id].position, -8.0)
 			if d.unit == me:
 				shake(0.5)
+		"heal":
+			var v: UnitView = views[d.unit.id]
+			if d.amount > 100.0:
+				fx.lift(v, HUE.lanternkeeper, 40, 1.2)
+			else:
+				fx.lift(v, HUE.lanternkeeper, 7, 0.6)
 		"shield":
 			sounds.at("shield", views[d.unit.id].position, -10.0)
 		"clause":
@@ -690,7 +702,14 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			fx.burst(v.muzzle(), hue, 24, 6.0, 0.12, 0.4, Vector3(dir.x, 0, dir.y), 40.0)
 			if own:
 				shake(0.35)
-		"binding_glyph", "bramble":
+		"wick_spark":
+			sounds.at("cast_bolt", v.position, -6.0, 0.85)
+			fx.flash(v.muzzle(), hue, 1.4, 3.5, 0.14)
+		"searing_light":
+			sounds.at("cast_heavy", v.position, -4.0, 1.2)
+			fx.flash(v.muzzle(), hue, 4.0, 7.0, 0.3)
+			fx.burst(v.muzzle(), hue, 20, 5.0, 0.12, 0.4, Vector3(dir.x, 0.2, dir.y), 50.0)
+		"binding_glyph", "bramble", "lantern_light":
 			sounds.at("cast_bolt", v.position, -6.0, 0.7)
 	if own and a.basic:
 		_punch = maxf(_punch, 0.5)
@@ -731,6 +750,13 @@ func _on_burst(z: World.Zone) -> void:
 			sounds.at("area_land", at, 4.0, 0.6)
 			sounds.at("cast_heavy", at, 2.0, 0.6)
 			shake(0.85, at)
+		"lantern_light":
+			# The first pulse lights the lantern; the rest keep it burning.
+			if z.strikes == a.strikes - 1:
+				_light_circle(at, a.radius, hue, 0.42 * a.strikes)
+				sounds.at("heal", at, -5.0)
+			fx.ring(at, a.radius, hue, 0.5)
+			fx.burst(at + Vector3(0, 0.2, 0), hue, 14, 3.0, 0.1, 0.8, Vector3.UP, 60.0, -2.0)
 		"bramble":
 			fx.spikes(at, a.radius, Color(0.36, 0.31, 0.13), 34, a.linger, 1.1)
 			fx.dust(at, 16, 1.4, 3.0)
@@ -759,11 +785,53 @@ func _on_burst(z: World.Zone) -> void:
 			shake(0.6 if near < 8.0 else 0.0, at)
 
 
+## A lantern set down in the middle of its circle, with light that stays.
+func _light_circle(at: Vector3, radius: float, hue: Color, seconds: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	add_child(n)
+	var flame := Fx.flame(1.5)
+	flame.position.y = 0.5
+	n.add_child(flame)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = hue
+	lamp.light_energy = 0.0
+	lamp.omni_range = radius * 1.8
+	lamp.position.y = 1.6
+	n.add_child(lamp)
+	var motes := Fx.particles("spark", 34, 1.1, 0.09, hue, 1.6)
+	var m := motes.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	m.emission_ring_axis = Vector3.UP
+	m.emission_ring_radius = radius
+	m.emission_ring_inner_radius = radius * 0.2
+	m.emission_ring_height = 0.1
+	m.gravity = Vector3(0, 1.4, 0)
+	n.add_child(motes)
+	var t := n.create_tween()
+	t.tween_property(lamp, "light_energy", 2.6, 0.2)
+	t.tween_interval(seconds - 0.4)
+	t.tween_callback(func() -> void: motes.emitting = false)
+	t.tween_property(lamp, "light_energy", 0.0, 0.4)
+	t.parallel().tween_property(flame, "scale", Vector3.ONE * 0.01, 0.4)
+	t.tween_interval(0.9)
+	t.tween_callback(n.queue_free)
+
+
 func _on_nova(u: Unit, a: Ability) -> void:
 	var v: UnitView = views[u.id]
 	var hue: Color = HUE[u.key]
 	fx.ring(v.position, a.radius, hue, 0.6)
-	if a.id == "unbroken_oath":
+	if a.id == "returning_flame":
+		fx.ring(v.position, a.radius * 0.55, hue.lightened(0.4), 0.4)
+		fx.beam(v.position + Vector3(0.1, 16, 0), v.position, 0.5, hue, 0.6)
+		fx.burst(v.position, hue, 70, 9.0, 0.13, 1.2, Vector3.UP, 80.0, -3.0)
+		fx.flash(v.chest(), hue, 4.0, 14.0, 0.7)
+		sounds.at("heal", v.position, 3.0, 0.8)
+		sounds.at("ward_rise", v.position, 0.0, 1.2)
+		sounds.at("cast_heavy", v.position, 0.0, 1.2)
+		shake(0.4, v.position)
+	elif a.id == "unbroken_oath":
 		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.35)
 		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 0.9, hue, 0.5)
 		fx.burst(v.position, hue, 70, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)

@@ -42,7 +42,11 @@ var stun := 0.0
 var root := 0.0
 var push := 0.0
 
+## Health given to allied champions inside a NOVA or each strike of a ZONE.
+var heal := 0.0
 ## Given to allied champions inside a NOVA (the caster included).
+var haste := 0.0
+var haste_t := 0.0
 var guard := 0.0
 var guard_t := 0.0
 var shield := 0.0

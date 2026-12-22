@@ -337,7 +337,7 @@ func muzzle() -> Vector3:
 	if u.is_structure():
 		return position + Vector3(0, 7.6, 0)
 	if figure:
-		return figure.bone_at("hand_l" if u.key == "thornwright" else "hand_r")
+		return figure.bone_at("hand_l" if u.key in ["thornwright", "lanternkeeper"] else "hand_r")
 	return chest()
 
 

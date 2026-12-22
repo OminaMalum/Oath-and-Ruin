@@ -22,7 +22,7 @@ func _init() -> void:
 		assert(doc.append_from_file(from.path_join(f), st) == OK)
 		sources.append(doc.generate_scene(st))
 	var only := OS.get_cmdline_user_args().slice(1)
-	for name: String in ["oathwarden", "ruinscribe", "thornwright", "soldier", "acolyte", "colossus"]:
+	for name: String in ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper", "soldier", "acolyte", "colossus"]:
 		if only.is_empty() or name in only:
 			_bake(name, sources)
 	quit()

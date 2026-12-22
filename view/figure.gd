@@ -5,12 +5,13 @@ extends Node3D
 
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
-const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
 ## idle, walk, run, run speed the clip was made for (m/s at scale 1).
 const GAIT := {
 	"oathwarden": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
 	"ruinscribe": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"thornwright": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
+	"lanternkeeper": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"soldier": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
 	"acolyte": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"colossus": ["Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Walk_Fwd_Loop"],
@@ -61,6 +62,8 @@ func _build(full: bool) -> void:
 		if String(m.name).begins_with("Arrow"):
 			arrow = m
 			m.visible = false
+	if key == "lanternkeeper" and full:
+		_light_lantern()
 	_clips = load("res://assets/figures/%s.clips.res" % key)
 	var player := AnimationPlayer.new()
 	skeleton.get_parent().add_child(player)
@@ -82,6 +85,28 @@ func _dress(m: MeshInstance3D) -> void:
 		if not _mats.has(id):
 			_mats[id] = _tune(src.duplicate(), String(src.resource_name).get_slice(".", 0))
 		m.set_surface_override_material(i, _mats[id])
+
+
+## A small warm light that swings with the lantern he carries.
+func _light_lantern() -> void:
+	for m in meshes:
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i)
+			if not (m.name.begins_with("Weapon") and mat.resource_name.begins_with("glow")):
+				continue
+			var points: PackedVector3Array = m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var mid := Vector3.ZERO
+			for p in points:
+				mid += p / points.size()
+			var hand := BoneAttachment3D.new()
+			skeleton.add_child(hand)
+			hand.bone_name = "hand_r"
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color(1.0, 0.74, 0.38)
+			lamp.light_energy = 1.5
+			lamp.omni_range = 4.5
+			lamp.position = skeleton.get_bone_global_rest(skeleton.find_bone("hand_r")).affine_inverse() * mid
+			hand.add_child(lamp)
 
 
 func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:

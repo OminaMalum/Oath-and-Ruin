@@ -4,8 +4,8 @@ extends Node
 
 const SKILLS := ["Squire", "Knight", "Oathbreaker"]
 const GRAPHICS := ["Low", "Medium", "High", "Ultra"]
-const LINEUP: Array[String] = ["oathwarden", "ruinscribe", "thornwright"]
-const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8]}
+const LINEUP := Kits.ORDER
+const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3]}
 
 var stage: Stage
 var battle: Battle
@@ -209,8 +209,8 @@ func choose(key: String, loud := true) -> void:
 	var at := LINEUP.find(key)
 	for i in LINEUP.size():
 		var f: Figure = _cast[LINEUP[i]]
-		var slot := posmod(i - at, 3)
-		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.4), Vector3(-1.9, 0, 32.4)][slot]
+		var slot := posmod(i - at, LINEUP.size())
+		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.6), Vector3(-3.5, 0, 30.0), Vector3(-1.9, 0, 32.4)][slot]
 		if loud:
 			f.create_tween().tween_property(f, "position", spot, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
@@ -218,7 +218,7 @@ func choose(key: String, loud := true) -> void:
 	if loud:
 		var fl: Array = FLOURISH[key]
 		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
-		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow"}[key], -10.0)
+		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal"}[key], -10.0)
 	_card(key)
 
 
@@ -328,12 +328,9 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 		_cast.clear()
 	_clear()
 	_sounds.stop("amb_wind")
-	var ours: Array[String] = [key]
-	for k in LINEUP:
-		if k != key:
-			ours.append(k)
 	stage.set_hour(Settings.hour - 1 if Settings.hour > 0 else random_seed % Stage.HOURS.size())
-	battle = Battle.create([ours, LINEUP], random_seed, skill, auto)
+	var side := Kits.party(key, random_seed)
+	battle = Battle.create([side, side], random_seed, skill, auto)
 	while battle.world.time < warp and battle.world.winner < 0:
 		battle.world.step()
 	if not auto and warp == 0.0:

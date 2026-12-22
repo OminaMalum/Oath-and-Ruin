@@ -306,6 +306,11 @@ func _fight() -> void:
 		return
 	var t := _foe if _foe and _foe.alive else null
 	var held := u.acting != null and not u.act_released
+	if not held and _tend():
+		return
+	if held and u.acting.ai == "mend":
+		_cmd.aim = _aim
+		return
 	if t:
 		var d := t.pos.distance_to(u.pos)
 		if _under_tower(t.pos, t.hp > u.max_hp * 0.2) and d > u.kit[0].reach:
@@ -332,6 +337,30 @@ func _fight() -> void:
 	elif t == null:
 		_aim = _aim.lerp(goal, 0.15)
 	_cmd.aim = _aim
+
+
+## Heals, for a champion who has them. True when this tick is spent on it.
+func _tend() -> bool:
+	if _ready_for(4) and u.kit[4].ai == "rescue":
+		for c in w.champions:
+			if c.team == u.team and c.alive and c.hp < c.max_hp * 0.38 and c.hurt_t < 2.0 and c.pos.distance_to(u.pos) < u.kit[4].radius - 1.0:
+				_cmd.press |= 16
+				_cmd.aim = _aim
+				return true
+	for i in [1, 2, 3]:
+		if u.kit[i].ai != "mend" or not _ready_for(i):
+			continue
+		var worst: Unit
+		for c in w.champions:
+			if c.team == u.team and c.alive and c.hp < c.max_hp * 0.72 and c.pos.distance_to(u.pos) < u.kit[i].reach + 1.0:
+				if worst == null or c.hp / c.max_hp < worst.hp / worst.max_hp:
+					worst = c
+		if worst:
+			_aim = worst.pos + worst.velocity * 0.5
+			_cmd.aim = _aim
+			_cmd.press |= 1 << i
+			return true
+	return false
 
 
 func _choose(t: Unit, d: float) -> int:

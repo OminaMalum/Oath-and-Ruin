@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -128,6 +128,59 @@ func _roll() -> void:
 	var w := _duel("thornwright", "oathwarden", Vector2(0, 14), Vector2(0, 0))
 	_run(w, 0.7, 8, Vector2.INF, Vector2(1, 0))
 	_ok("a roll moves her sideways and readies an arrow", w.champions[0].pos.x > 4.0 and w.champions[0].keen_t > 0.0)
+
+
+## A keeper with a wounded friend beside him, and one enemy out of reach.
+func _healer() -> void:
+	var w := World.new()
+	w.start([["lanternkeeper", "thornwright"], ["oathwarden"]], 1)
+	w._wave_at = 1e9
+	var keeper := w.champions[0]
+	var friend := w.champions[1]
+	var foe := w.champions[2]
+	keeper.level = 4
+	var c := Unit.Command.new()
+	var still := Unit.Command.new()
+	var orders := {keeper.id: c, friend.id: still, foe.id: still}
+	var play := func(press: int, seconds: float) -> void:
+		c.press = press
+		c.aim = friend.pos
+		for i in roundi(seconds / World.DT):
+			w.step(orders)
+			c.press = 0
+	keeper.pos = Vector2(0, 10)
+	friend.pos = Vector2(0, 6)
+	foe.pos = Vector2(1.5, 6)
+	friend.hp = friend.max_hp * 0.5
+	var was := friend.hp
+	var foe_was := foe.hp
+	play.call(4, 3.5)
+	_ok("lantern light heals a friend in it", friend.hp > was + 100.0)
+	_ok("and burns an enemy in it", foe.hp < foe_was)
+	_ok("healing is counted", keeper.healed > 100.0)
+	friend.slow = 0.5
+	friend.slow_t = 9.0
+	friend.root_t = 9.0
+	friend.hp = 100.0
+	play.call(16, 0.8)
+	_ok("returning flame frees a friend", friend.slow_t <= 0.0 and friend.root_t <= 0.0)
+	_ok("and heals more near death", friend.hp > 100.0 + 300.0 * 1.4)
+	play.call(8, 0.4)
+	_ok("lead them home gives speed and a shield", friend.haste_t > 0.0 and friend.shield > 0.0)
+	w._hurt(friend, foe, 99999.0, null)
+	_ok("a healer shares in the kill", keeper.assists == 1)
+
+
+func _parties() -> void:
+	var fine := true
+	var out := {}
+	for k: String in Kits.ORDER:
+		for i in 9:
+			var p := Kits.party(k, i)
+			fine = fine and p.size() == 3 and p[0] == k and p[1] != p[2] and p[1] != k and p[2] != k
+			out[str(p)] = true
+	_ok("a party is three different champions, the pick first", fine)
+	_ok("every pick meets every partner", out.size() == 12)
 
 
 func _return() -> void:

@@ -373,7 +373,32 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 						f.guard_t = a.guard_t
 					if a.shield > 0.0:
 						give_shield(f, a.shield * _growth(u), a.shield_t)
+						f.helped_by[u.id] = time
+					if a.haste > 0.0:
+						f.haste = maxf(a.haste, f.haste if f.haste_t > 0.0 else 0.0)
+						f.haste_t = maxf(f.haste_t, a.haste_t)
+					if a.tag == "cleanse":
+						f.stun_t = 0.0
+						f.root_t = 0.0
+						f.slow_t = 0.0
+					if a.heal > 0.0:
+						mend(u, f, a.heal * _growth(u))
 			event.emit("nova", {"unit": u, "ability": a})
+
+
+## One champion heals another. It helps most when it is nearly too late.
+func mend(by: Unit, f: Unit, amount: float) -> void:
+	if not f.alive:
+		return
+	if by.key == "lanternkeeper" and f.hp < f.max_hp * 0.4:
+		amount *= 1.5
+	amount = minf(amount, f.max_hp - f.hp)
+	f.helped_by[by.id] = time
+	if amount < 1.0:
+		return
+	f.hp += amount
+	by.healed += amount
+	event.emit("heal", {"unit": f, "by": by, "amount": amount})
 
 
 func give_shield(u: Unit, amount: float, seconds: float) -> void:
@@ -732,6 +757,10 @@ func _step_zones() -> void:
 		var src := unit(z.owner)
 		for t in enemies_near(z.team, z.pos, a.radius):
 			_strike(src, t, a, 1.0, (t.pos - z.pos).normalized())
+		if a.heal > 0.0 and src:
+			for f in champions:
+				if f.team == z.team and f.alive and f.pos.distance_to(z.pos) <= a.radius + f.radius:
+					mend(src, f, a.heal * _growth(src))
 		if z.strikes > 0:
 			z.t = 0.42
 		elif a.linger > 0.0:
@@ -915,6 +944,11 @@ func _champion_down(src: Unit, t: Unit) -> void:
 			if killer == null:
 				killer = h
 			elif h != killer:
+				helpers.append(h)
+	if killer:
+		for id: int in killer.helped_by:
+			var h := unit(id)
+			if time - killer.helped_by[id] < 6.0 and h != killer and h not in helpers:
 				helpers.append(h)
 	t.hurt_by.clear()
 	score[1 - t.team] += 1

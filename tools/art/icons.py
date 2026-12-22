@@ -58,6 +58,12 @@ ICONS = {
     "bramble": p("M10 78C24 40 40 84 52 48C58 28 72 26 86 34", 7, False) + p("M24 54L20 38L34 52ZM40 62L50 72L38 74ZM50 46L40 34L56 38ZM66 30L64 14L76 28ZM76 32L86 46L72 40Z"),
     "hunters_roll": p("M74 48A26 26 0 1 1 56 23", 8, False) + p("M50 8L74 22L52 38Z") + c(48, 48, 8),
     "thornstorm": "".join(g(p("M46 8H50V44H46ZM40 40H56L48 60Z"), f"translate({x} {y})") for x, y in [(-28, 0), (0, 10), (28, -2)]) + p("M12 84C30 74 66 74 84 84", 6, False),
+    # Lanternkeeper
+    "wick_spark": g(p(FLAME), "translate(20 6) scale(.62)") + p("M18 84L34 62M44 90L48 68M72 84L62 64", 6, False),
+    "searing_light": c(56, 40, 20) + ray(8, 26, 36, 6, .39, 56, 40) + p("M40 56L10 88L32 46Z", 0, True, .6),
+    "lantern_light": p("M36 20H60L66 34H30Z") + p("M34 38V64M62 38V64M30 70H66", 6, False) + g(p(FLAME), "translate(29 34) scale(.38)") + p("M48 8V18M12 84C28 74 68 74 84 84", 5, False),
+    "lead_home": p("M48 12L80 40H70V62H26V40H16Z", 6, False) + g(p(FLAME), "translate(31 28) scale(.36)") + p("M14 78H50M26 90H70M62 78H82", 6, False),
+    "returning_flame": g(p(FLAME), "translate(19 10) scale(.6)") + p("M20 34A34 34 0 1 0 76 34", 6, False) + p("M8 42L22 22L32 42Z") + p("M88 42L74 22L64 42Z"),
     # Vows
     "ruin": p("M52 6L24 52H44L36 90L74 40H52Z"),
     "iron": p("M8 30H30V24H86V38C70 38 62 46 60 58L70 70V80H26V70L36 58C34 48 22 44 8 30Z"),
