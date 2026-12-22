@@ -470,6 +470,17 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		body.mesh = s
 		body.rotation.x = PI / 2
 		body.material_override = Stage.glow(hue.lightened(0.45), 4.0)
+		if b.ability.id == "searing_light":
+			# A small sun: a hot core with a corona, not a ball.
+			body.scale = Vector3.ONE * 0.42
+			var corona := Fx.particles("spark", 22, 0.22, 0.55, hue, 1.8)
+			var m := corona.process_material as ParticleProcessMaterial
+			m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+			m.emission_sphere_radius = 0.16
+			m.radial_accel_min = 6.0
+			m.radial_accel_max = 14.0
+			m.gravity = Vector3.ZERO
+			n.add_child(corona)
 	n.add_child(body)
 	if src.u.is_champion() or b.ability.id == "tower_shot":
 		var l := OmniLight3D.new()
@@ -857,7 +868,11 @@ func _trail(v: UnitView, hue: Color) -> void:
 	m.gravity = Vector3.ZERO
 	p.position.y = 1.0
 	v.add_child(p)
-	get_tree().create_timer(0.36, false).timeout.connect(func() -> void: p.emitting = false)
+	var w := Wake.make(v, hue)
+	add_child(w)
+	get_tree().create_timer(0.36, false).timeout.connect(func() -> void:
+		p.emitting = false
+		w.running = false)
 	get_tree().create_timer(0.9, false).timeout.connect(p.queue_free)
 
 
@@ -909,7 +924,7 @@ func _on_burst(z: World.Zone) -> void:
 			sounds.at("chain_pull", at, 3.0, 0.8)
 			shake(0.7, at)
 		"bramble":
-			fx.spikes(at, a.radius, Color(0.36, 0.31, 0.13), 34, a.linger, 1.1)
+			fx.briars(at, a.radius, Color(0.40, 0.33, 0.15), 24, a.linger)
 			fx.dust(at, 16, 1.4, 3.0)
 			fx.burst(at, hue, 16, 5.0, 0.08, 0.5, Vector3.UP, 50.0)
 			sounds.at("area_land", at, -4.0, 1.25)
@@ -1010,7 +1025,8 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		if u == me:
 			shake(0.4)
 	elif a.id == "ash_veil":
-		fx.dust(v.position + Vector3(0, 0.5, 0), 44, 2.6, 5.0)
+		fx.burst(v.position + Vector3(0, 0.6, 0), Color(0.20, 0.17, 0.18, 0.5), 34, 6.0, 1.7, 0.9, Vector3.UP, 95.0, -0.6, "dust")
+		fx.flash(v.chest(), Color(1.0, 0.45, 0.15), 4.0, 7.0, 0.3)
 		fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 34, 6.0, 0.08, 0.8, Vector3.UP, 120.0, 1.0)
 		sounds.at("dash", v.position, -2.0, 0.7)
 	else:
@@ -1046,6 +1062,15 @@ func _on_hit(d: Dictionary) -> void:
 			(views[by.id] as UnitView).figure.bite(0.07)
 			if by == me:
 				_punch = 1.0
+	if a.id == "last_debt" and near:
+		# The debt is cut into the air as a cross.
+		var side := (at - from).normalized().cross(Vector3.UP)
+		for tilt: float in [1.0, -1.0]:
+			var arm := side * 2.6 + Vector3(0, 1.9 * tilt, 0)
+			fx.beam(at - arm, at + arm, 0.32, Color(1.0, 0.5, 0.25), 0.45)
+			fx.beam(at + arm, at - arm, 0.32, hue, 0.45)
+		fx.ring(v.position, 3.0, Color(1.0, 0.5, 0.25), 0.4)
+		fx.flash(at, Color(1.0, 0.5, 0.25), 6.0, 9.0, 0.3)
 	var loud := 0.0 if by == me or v.u == me else -9.0
 	match a.shape:
 		Ability.Shape.ARC, Ability.Shape.DASH:

@@ -35,6 +35,26 @@ static func soft() -> Texture2D:
 	return _cache["soft"]
 
 
+## Four torn puffs of smoke in one picture, so no two motes of dust match.
+static func puff() -> Texture2D:
+	if not _cache.has("puff"):
+		var noise := FastNoiseLite.new()
+		noise.seed = 5
+		noise.frequency = 0.026
+		noise.fractal_octaves = 4
+		var img := Image.create(256, 256, true, Image.FORMAT_RGBA8)
+		for y in 256:
+			for x in 256:
+				var q := Vector2((x % 128) - 63.5, (y % 128) - 63.5) / 63.5
+				var n := noise.get_noise_2d(x * 1.0 + (x / 128) * 300.0, y * 1.0 + (y / 128) * 300.0)
+				var body := smoothstep(1.0, 0.25, q.length() + n * 0.75)
+				var lit := clampf(0.86 + n * 0.5 - q.y * 0.16, 0.0, 1.0)
+				img.set_pixel(x, y, Color(lit, lit, lit, body * smoothstep(1.0, 0.8, q.length()) * clampf(0.75 + n * 0.8, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_cache["puff"] = ImageTexture.create_from_image(img)
+	return _cache["puff"]
+
+
 ## kind: "spark" adds light, "dust" does not.
 static func _mote(kind: String) -> Material:
 	if not _cache.has(kind):
@@ -47,6 +67,12 @@ static func _mote(kind: String) -> Material:
 		m.vertex_color_use_as_albedo = true
 		m.albedo_texture = soft()
 		m.disable_receive_shadows = true
+		if kind == "dust":
+			m.albedo_texture = puff()
+			m.particles_anim_h_frames = 2
+			m.particles_anim_v_frames = 2
+			m.proximity_fade_enabled = true
+			m.proximity_fade_distance = 0.5
 		_cache[kind] = m
 	return _cache[kind]
 
@@ -77,6 +103,12 @@ static func particles(kind: String, count: int, life: float, size: float, c: Col
 	m.color_ramp = _ramp(c, hot)
 	m.scale_min = 0.5
 	m.scale_max = 1.3
+	if kind == "dust":
+		m.anim_offset_max = 1.0
+		m.angle_min = -180.0
+		m.angle_max = 180.0
+		m.angular_velocity_min = -35.0
+		m.angular_velocity_max = 35.0
 	p.process_material = m
 	p.visibility_aabb = AABB(Vector3(-6, -3, -6), Vector3(12, 9, 12))
 	return p
@@ -133,6 +165,7 @@ func warm() -> void:
 	slash(at, 0.0, 2.0, 90.0, GOLD)
 	beam(at, at + Vector3(0, 0, 3), 0.2, GOLD)
 	spikes(at, 2.0, Color.BLACK, 3, 0.1)
+	briars(at, 2.0, Color.BLACK, 3, 0.1)
 
 
 func burst(at: Vector3, c: Color, count := 18, speed := 5.0, size := 0.12, life := 0.5, dir := Vector3.UP, spread := 180.0, fall := 8.0, kind := "spark") -> void:
@@ -261,6 +294,36 @@ static func bubble(radius: float, c: Color) -> MeshInstance3D:
 	return n
 
 
+## A heater shield, curved round the body it guards. UVs run edge to edge.
+static func shield() -> ArrayMesh:
+	if _cache.has("shield"):
+		return _cache["shield"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 10
+	var at := func(i: int, j: int) -> void:
+		var y := i / float(rows)
+		var half := 0.33 * (1.0 if y < 0.35 else sqrt(maxf(0.0, 1.0 - pow((y - 0.35) / 0.65, 2.0))))
+		var x := (j / 4.0 - 0.5) * 2.0
+		st.set_uv(Vector2(j / 4.0, y))
+		st.add_vertex(Vector3(x * half, 0.5 - y * 1.05, -x * x * half * 0.4))
+	for i in rows:
+		for j in 4:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
+				at.call(i + c.x, j + c.y)
+	st.generate_normals()
+	_cache["shield"] = st.commit()
+	return _cache["shield"]
+
+
+static func pane(c: Color) -> ShaderMaterial:
+	if not _cache.has("pane"):
+		var m := shader("pane")
+		m.set_shader_parameter("tint", c)
+		_cache["pane"] = m
+	return _cache["pane"]
+
+
 ## Rising motes around someone: heals, levels, vows.
 func lift(on: Node3D, c: Color, count := 26, seconds := 1.0) -> void:
 	var p := particles("spark", count, seconds, 0.12, c, 3.0)
@@ -280,6 +343,70 @@ func lift(on: Node3D, c: Color, count := 26, seconds := 1.0) -> void:
 	on.add_child(p)
 	p.emitting = true
 	get_tree().create_timer(seconds + 1.0, false).timeout.connect(p.queue_free)
+
+
+
+## One briar: a stem that arches out of the ground and back, set with thorns.
+static func _briar() -> ArrayMesh:
+	if _cache.has("briar"):
+		return _cache["briar"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var curve := func(k: float) -> Vector3:
+		return Vector3(-cos(k * PI) * 0.75, sin(k * PI * 0.94) - 0.5, sin(k * TAU) * 0.16)
+	var part := func(a: Vector3, b: Vector3, wide: float, end: float, sides: int) -> void:
+		var c := CylinderMesh.new()
+		c.height = a.distance_to(b)
+		c.bottom_radius = wide
+		c.top_radius = end
+		c.radial_segments = sides
+		c.rings = 1
+		c.cap_bottom = false
+		c.cap_top = false
+		var y := (b - a).normalized()
+		var x := y.cross(Vector3.BACK).normalized()
+		st.append_from(c, 0, Transform3D(Basis(x, y, x.cross(y)), (a + b) / 2))
+	for i in 12:
+		var a: Vector3 = curve.call(i / 12.0)
+		var b: Vector3 = curve.call((i + 1) / 12.0)
+		var wide := 0.075 * (1.0 - i / 14.0)
+		part.call(a, b + (b - a) * 0.1, wide, 0.075 * (1.0 - (i + 1) / 14.0), 6)
+		if i > 0:
+			var out := (b - a).normalized().cross(Vector3.BACK).rotated((b - a).normalized(), i * 2.4)
+			part.call(b, b + out * 0.24 + (b - a).normalized() * 0.07, 0.036, 0.0, 4)
+	_cache["briar"] = st.commit()
+	return _cache["briar"]
+
+
+## A thicket that bursts from the ground, stays, and sinks again.
+func briars(at: Vector3, radius: float, c: Color, count: int, stay: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _briar()
+	mm.instance_count = count
+	for i in count:
+		var a := i * 2.399
+		var r := radius * sqrt((i + 0.5) / count) * 0.82
+		var tall := randf_range(0.7, 1.35)
+		var wide := randf_range(0.9, 1.5)
+		var turn := Basis(Vector3.UP, a + randf_range(0.6, 2.2)) * Basis(Vector3.RIGHT, randf_range(-0.45, 0.45))
+		mm.set_instance_transform(i, Transform3D(turn * Basis.from_scale(Vector3(wide, tall, wide)), Vector3(cos(a) * r, tall * 0.42, sin(a) * r)))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/spike.gdshader")
+	m.set_shader_parameter("hue", c)
+	n.material_override = m
+	_sprout(n, at, stay, 1.4, 0.16)
+
+
+## Pushes something up out of the floor and pulls it back later.
+func _sprout(n: Node3D, at: Vector3, stay: float, tall: float, rise: float) -> void:
+	_for(n, at + Vector3(0, -tall, 0), stay + rise + 0.35)
+	var t := n.create_tween()
+	t.tween_property(n, "position:y", at.y, rise).set_ease(Tween.EASE_OUT)
+	t.tween_interval(stay)
+	t.tween_property(n, "position:y", at.y - tall, 0.3).set_ease(Tween.EASE_IN)
 
 
 ## Stone thorns or shards that jump out of the floor and sink again.
@@ -315,8 +442,4 @@ func spikes(at: Vector3, radius: float, c: Color, count: int, stay: float, tall 
 		mm.set_instance_transform(i, Transform3D(Basis(side * w, up * h, side.cross(up) * w), lean * r + up * h * 0.42))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	_for(n, at + Vector3(0, -tall, 0), stay + 0.45)
-	var t := n.create_tween()
-	t.tween_property(n, "position:y", at.y, 0.1).set_ease(Tween.EASE_OUT)
-	t.tween_interval(stay)
-	t.tween_property(n, "position:y", at.y - tall, 0.3).set_ease(Tween.EASE_IN)
+	_sprout(n, at, stay, tall, 0.1)

@@ -22,6 +22,7 @@ var _bubble: MeshInstance3D
 var _aura: MeshInstance3D
 var _mark: MeshInstance3D
 var _stars: Node3D
+var _ward: Node3D
 var _recall: Node3D
 var _heart: MeshInstance3D
 var _stone: Node3D
@@ -126,7 +127,7 @@ func tick(alpha: float, delta: float) -> void:
 	figure.stride(Vector2(_vel.dot(right), _vel.dot(fwd)) if u.dash_left <= 0.0 else Vector2.ZERO, delta)
 	_bow(delta)
 	_steps(delta)
-	_status()
+	_status(delta)
 	_shine(delta)
 
 
@@ -179,7 +180,7 @@ func _steps(delta: float) -> void:
 			fx.dust(position, 6, 1.0, 1.5)
 
 
-func _status() -> void:
+func _status(delta: float) -> void:
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
 		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.75))
 		b.position.y = height * 0.5
@@ -204,12 +205,52 @@ func _status() -> void:
 		var r := Fx.mark(0.8, Color(0.85, 0.7, 1.0, 0.6), 4)
 		r.position.y = 0.08
 		return r)
+	_ward = _keep(_ward, u.guard_t > 0.0, _ash if u.key == "ashrunner" and u.haste_t > 0.0 else _shields)
+	if _ward and _ward.get_child_count() > 1:
+		_ward.rotation.y += delta * 1.7
 	if _stars and u.stun_t > 0.0:
 		_stars.rotation.y += 0.12
 	if _bubble:
 		Fx.mat(_bubble).set_shader_parameter("fade", clampf(u.shield_t * 2.0, 0.0, 1.0))
 	if _aura:
 		Fx.mat(_aura).set_shader_parameter("fade", 2.2 if u.guard_t > 0.0 else (0.3 if mine else 1.0))
+
+
+## Five shields of light that walk round a guarded body.
+func _shields() -> Node3D:
+	var n := Node3D.new()
+	var c := Fx.shield()
+	for i in 5:
+		var s := MeshInstance3D.new()
+		s.mesh = c
+		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36))
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a := i * TAU / 5.0
+		s.position = Vector3(sin(a), 0, cos(a)) * 1.05
+		s.rotation.y = a
+		n.add_child(s)
+	n.position.y = height * 0.5
+	n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.3).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return n
+
+
+## Smoke that clings to a runner while it hides them.
+func _ash() -> Node3D:
+	var p := Fx.particles("dust", 22, 0.8, 1.2, Color(0.20, 0.17, 0.18, 0.34), 1.0)
+	p.local_coords = false
+	var m := p.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = 0.6
+	m.gravity = Vector3(0, 0.8, 0)
+	p.position.y = 0.9
+	var e := Fx.particles("spark", 16, 0.7, 0.07, Color(1.0, 0.5, 0.2), 3.0)
+	e.local_coords = false
+	var em := e.process_material as ParticleProcessMaterial
+	em.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	em.emission_sphere_radius = 0.7
+	em.gravity = Vector3(0, 1.6, 0)
+	p.add_child(e)
+	return p
 
 
 func _keep(n: Node3D, want: bool, build: Callable) -> Node3D:
