@@ -27,7 +27,7 @@ func _ready() -> void:
 
 
 func _flip() -> float:
-	return World.side_of(battle.me.team)
+	return World.side_of(0 if battle.watcher else battle.me.team)
 
 
 func _world(p: Vector2) -> Vector2:

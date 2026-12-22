@@ -81,9 +81,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				directing = not directing
 
 
-## The line that tells the viewer what they see and what they can press.
+## What the viewer can press, shown as the match starts.
 func line() -> String:
-	var who := "%s, %s" % [battle.me.label, "Oath" if battle.me.team == 0 else "Ruin"]
 	if Keys.pad:
-		return "Watching %s.  LB RB change champion,  A %s" % [who, "stops the auto camera" if directing else "starts the auto camera"]
-	return "Watching %s.  1 to 6 pick a champion,  Space %s" % [who, "stops the auto camera" if directing else "starts the auto camera"]
+		return "LB and RB change champion.  A turns the auto camera on or off."
+	return "1 to 6 pick a champion.  Space turns the auto camera on or off."

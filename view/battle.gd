@@ -346,7 +346,9 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	_arm = clear if clear < _arm or _snap else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
 	_snap = false
 	# Backed into a corner, the camera looks over the head, not into the back.
-	var pos := pivot + out * _arm + Vector3(0, clampf((2.8 - _arm) * 0.42, 0.0, 0.75), 0)
+	var lift := clampf((3.0 - _arm) * 0.55, 0.0, 1.45)
+	var pos := pivot + out * _arm + Vector3(0, lift, 0)
+	tilt = tilt * Basis(Vector3.RIGHT, -lift * 0.2)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	var t := Time.get_ticks_msec() * 0.001
@@ -355,7 +357,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
 	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
-	v.figure.visible = _arm > 0.95
+	v.figure.visible = _arm > 0.95 or lift > 1.0
 
 
 ## Metres to the nearest wall or standing tower.

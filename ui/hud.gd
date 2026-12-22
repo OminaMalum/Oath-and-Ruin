@@ -222,7 +222,7 @@ func _paint() -> void:
 	_bar(s)
 	if battle.me.alive:
 		_blow_marks(s)
-		if _aimed_t < 1.6:
+		if _aimed_t < 1.6 and not battle.watcher:
 			var warn := "The tower is aiming at you"
 			var wide := Look.width(Look.bold, warn, 30) + 56
 			Look.plate(_face, Rect2(s.x / 2 - wide / 2, s.y * 0.30, wide, 54), Look.INK, Look.RUIN, 10, 2.0)
@@ -235,6 +235,11 @@ func _paint() -> void:
 		var r := Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58)
 		Look.plate(_face, r, Look.INK, Look.GOLD, 10, 2.0)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 40), line, 30, Look.IVORY, 1, false)
+	if battle.watcher and w.time < 14.0:
+		var tip := battle.watcher.line()
+		var wide := Look.width(Look.bold, tip, 28) + 60
+		Look.plate(_face, Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58), Look.INK, Look.GOLD, 10, 2.0)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y - 222), tip, 28, Look.IVORY, 1, false)
 	if not battle.me.alive:
 		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 300), 0.6)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "%s has fallen" % battle.me.label if battle.watcher else "You have fallen", 76, Look.IVORY, 1)
@@ -253,7 +258,7 @@ func _paint() -> void:
 func _score(s: Vector2) -> void:
 	var w := battle.world
 	var x := s.x / 2
-	var a := battle.me.team
+	var a := 0 if battle.watcher else battle.me.team
 	Look.plate(_face, Rect2(x - 230, 16, 460, 66))
 	Look.text(_face, Look.title, Vector2(x - 128, 66), str(w.score[a]), 52, Look.side(a), 1, false)
 	Look.text(_face, Look.title, Vector2(x + 128, 66), str(w.score[1 - a]), 52, Look.side(1 - a), 1, false)
@@ -312,7 +317,7 @@ func _goal(_s: Vector2) -> void:
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
 	if battle.watcher:
-		line = battle.watcher.line()
+		line = "%s, %s" % [battle.me.label, "Oath" if battle.me.team == 0 else "Ruin"]
 	var width := Look.width(Look.body, line, 25) + 66
 	Look.plate(_face, Rect2(26, 20, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
 	var p := Vector2(50, 44)
