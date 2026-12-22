@@ -259,8 +259,10 @@ func _return() -> void:
 	var u := w.champions[0]
 	u.face(u.home)
 	w._kill(null, u)
+	u.cooldowns[1] = 7.0
 	_run(w, 8.0)
 	_ok("a fallen champion comes back", u.alive)
+	_ok("with abilities that kept recovering", u.cooldowns[1] <= 0.0)
 	_ok("and faces the fight", u.facing().dot(-u.home.normalized()) > 0.99)
 
 

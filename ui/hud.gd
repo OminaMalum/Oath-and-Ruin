@@ -454,7 +454,7 @@ func _tile(i: int, r: Rect2) -> void:
 	_face.draw_texture_rect(Look.icon(a.id), r.grow(-15), false, Look.IVORY if ready else Color(1, 1, 1, 0.3))
 	if open and cd > 0.0 and i > 0:
 		Look.sweep(_face, r.grow(-3), cd / full, Color(0, 0, 0, 0.62))
-		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 14), str(ceili(cd)) if cd > 1.0 else "%.1f" % cd, 40, Look.IVORY, 1)
+		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 14), str(ceili(cd)) if cd > 1.0 else "%.1f" % maxf(cd, 0.1), 40, Look.IVORY, 1)
 	if not open:
 		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 9), "Level %d" % Kits.ULT_LEVEL, 21, Look.IVORY, 1)
 	if _ready_t[i] < 0.4:

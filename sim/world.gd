@@ -192,6 +192,7 @@ func step(orders := {}) -> void:
 			_timers(u)
 		elif u.is_champion():
 			u.respawn -= DT
+			_recover(u)
 			if u.respawn <= 0.0:
 				_revive(u)
 	# Every other tick runs backwards, so neither team always acts first.
@@ -215,9 +216,14 @@ func step(orders := {}) -> void:
 	_sweep()
 
 
-func _timers(u: Unit) -> void:
+## Abilities come back at the same pace whether their owner stands or has fallen.
+func _recover(u: Unit) -> void:
 	for i in 5:
 		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - (DT * 4.0 if practice and i > 0 else DT))
+
+
+func _timers(u: Unit) -> void:
+	_recover(u)
 	u.stun_t -= DT
 	u.root_t -= DT
 	u.slow_t -= DT
