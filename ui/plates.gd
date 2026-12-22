@@ -89,8 +89,8 @@ func _draw() -> void:
 			continue
 		var k: float = n.t
 		var p := cam.unproject_position(n.at) + Vector2(n.x, -70.0 * (1.0 - pow(1.0 - k, 3.0)))
-		var size := int((38 if n.big else 27) * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
-		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.45, 0.38)
+		var size := int((42 if n.big else 31) * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
+		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.38, 0.26)
 		if n.big and n.mine:
 			c = Color(1.0, 0.78, 0.32)
 		if n.has("heal"):

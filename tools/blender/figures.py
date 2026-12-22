@@ -449,7 +449,7 @@ def soldier():
     f.box((0, -.132, 1.66), (.022, .02, .12), "steel", "Head")
     for s, _ in sides(): f.box((s * .04, -.106, 1.675), (.028, .02, .008), "glow", "Head", bevel=0)
     f.loft([(1.50, 0, .03, .15, .14), (1.56, 0, .015, .12, .13)], "darksteel", "neck_01", seg=16, bevel=.008)
-    f.loft([(.88, 0, .01, .205, .185), (1.02, 0, .01, .18, .165), (1.12, 0, .01, .168, .15), (1.32, 0, .015, .205, .175), (1.44, 0, .025, .19, .15), (1.50, 0, .03, .12, .12)], "team", "spine_02", seg=22, thick=.01, caps=False,
+    f.loft([(.88, 0, .01, .205, .185), (1.02, 0, .01, .18, .165), (1.12, 0, .01, .168, .15), (1.32, 0, .015, .212, .182), (1.42, 0, .025, .212, .168), (1.49, 0, .03, .165, .14), (1.53, 0, .03, .12, .12)], "team", "spine_02", seg=22, thick=.01, caps=False,
            weights=lambda o: _torso(o))
     f.loft([(1.065, 0, .01, .198, .183), (1.115, 0, .01, .196, .18)], "leather", "spine_01", seg=20, bevel=.006)
     for s, sd in sides():
@@ -483,11 +483,42 @@ def _torso(o):
             if w > 0: g.add([v.index], min(w, 1), "REPLACE")
 
 
+def slim_arms(f, body, k=.6):
+    """Thin the arms under a sleeve, down to the wrist."""
+    a, b = f.at("upperarm_l"), f.at("hand_l")
+    for o in body:
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co; t = (abs(p.x) - a.x) / (b.x - a.x)
+            if .05 < t < 1:
+                c = a.lerp(b, t); w = 1 - (1 - k) * min(1, (t - .05) / .12)
+                p.y, p.z = c.y + (p.y - c.y) * w, c.z + (p.z - c.z) * w
+                v.co = o.matrix_world.inverted() @ p
+
+
+def sleeve(f, s, sd, rings, color, trim=None):
+    """One cloth sleeve from shoulder to wrist that bends with the elbow."""
+    sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+    def bend(o):
+        up, lo = o.vertex_groups.new(name="upperarm_" + sd), o.vertex_groups.new(name="lowerarm_" + sd)
+        for v in o.data.vertices:
+            k = max(0, min(1, (abs(v.co.x) - abs(el.x) + .06) / .12)); k = k * k * (3 - 2 * k)
+            up.add([v.index], 1 - k, "REPLACE"); lo.add([v.index], k, "REPLACE")
+    def ring(x, r, drop=0):
+        t = (x - abs(sh.x)) / (abs(ha.x) - abs(sh.x)); c = sh.lerp(ha, t)
+        return (s * x, c.y, c.z - drop, r, r * 1.05)
+    f.loft([ring(*r) for r in rings], "cloth", "upperarm_" + sd, axis="x", seg=16, thick=.01, caps=False, color=color, weights=bend)
+    if trim:
+        x, r, d = rings[-1]
+        f.loft([ring(x - .022, r * 1.03, d), ring(x + .006, r * 1.05, d)], trim, "lowerarm_" + sd, axis="x", seg=16, thick=.008, caps=False)
+
+
 def acolyte():
     reset()
-    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf", drop=("Legs",))
+    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
     recolor("Peasant_BaseColor", lambda c: np.repeat((c.mean(1, keepdims=True) * .75), 3, 1) * np.array([[.66, .62, .66]]))
     f = Figure(arm, body, "acolyte")
+    slim_legs(f, body, .82)
+    slim_arms(f, body)
     f.ball((0, .0, 1.665), .105, "void", "Head", scale=(.9, 1, 1.2))
     f.loft([(1.50, 0, .03, .165, .15), (1.60, 0, .015, .138, .15), (1.70, 0, .012, .132, .15), (1.80, 0, .03, .10, .125), (1.88, 0, .06, .045, .07), (1.92, 0, .09, .006, .01)], "team", "Head", seg=22, arc=(-58, 238), thick=.014, caps=False)
     for s, _ in sides(): f.box((s * .038, -.108, 1.68), (.03, .02, .01), "glow", "Head", bevel=0)
@@ -500,7 +531,7 @@ def acolyte():
     f.loft([(1.06, 0, .01, .20, .186), (1.115, 0, .01, .198, .184)], "leather", "spine_01", seg=18, bevel=.006)
     for s, sd in sides():
         ha, el = f.at("hand_" + sd), f.at("lowerarm_" + sd)
-        f.loft([(s * .38, el.y, el.z, .075, .075), (s * .70, el.y - .02, el.z - .03, .10, .08)], "cloth", "lowerarm_" + sd, axis="x", seg=14, thick=.01, caps=False, color=(.30, .28, .31))
+        sleeve(f, s, sd, [(.17, .092, 0), (.26, .088, 0), (.36, .078, 0), (.44, .074, 0), (.52, .076, 0), (.62, .088, .008), (.71, .105, .02)], (.30, .28, .31), "team")
         f.box((s * .80, ha.y - .015, ha.z - .012), (.12, .09, .06), "darkleather", "hand_" + sd, bevel=.022)
     def rod():
         f.tube([(0, 0, -.30), (0, 0, .45)], .016, "wood", seg=7); f.loft([(.43, 0, 0, .02, .02), (.47, 0, 0, .045, .045), (.50, 0, 0, .03, .03)], "gold", seg=10); f.gem((0, 0, .56), .04, .075, "glow")
