@@ -71,6 +71,10 @@ func _run() -> void:
 		b._yaw = -PI / 2
 		b.world.colossus_at = 0.0
 		o.page = ""
+	elif o.page == "hurt":
+		for i in [3, 4]:
+			b.hud.on_event("hit", {"unit": b.me, "by": b.world.champions[i], "amount": 160.0, "big": true, "ability": b.me.kit[0]})
+		b.hud.on_event("tower_lock", {"target": b.me})
 	elif o.page == "tower":
 		b.world.champions[0].pos = Field.TOWERS[0] * Vector2(1, -1) + Vector2(3.0, 11.0)
 		b.me.hp = b.me.max_hp

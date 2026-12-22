@@ -18,6 +18,9 @@ var _refused := PackedFloat32Array([9, 9, 9, 9, 9])
 var _ready_t := PackedFloat32Array([9, 9, 9, 9, 9])
 var _was_cooling := [false, false, false, false, false]
 var _hurt := 0.0
+## Where recent blows came from: {by, at, t, big}.
+var _blows: Array[Dictionary] = []
+var _aimed_t := 9.0
 var _hp_slow := 1.0
 var _wound: ColorRect
 var _killer := ""
@@ -69,6 +72,11 @@ func _process(delta: float) -> void:
 	if _call.t > _call["for"] and not _calls.is_empty():
 		_call = _calls.pop_front()
 	_teach(delta)
+	_aimed_t += delta
+	for i in range(_blows.size() - 1, -1, -1):
+		_blows[i].t += delta
+		if _blows[i].t > 1.1:
+			_blows.remove_at(i)
 	_hurt = move_toward(_hurt, 0.0, delta * 1.5)
 	var part := me.hp / me.max_hp
 	_hp_slow = maxf(part, move_toward(_hp_slow, part, delta * 0.45))
@@ -129,6 +137,11 @@ func on_event(what: String, d: Dictionary) -> void:
 			plates.hit(d)
 			if d.unit == me:
 				_hurt = clampf(_hurt + float(d.amount) / me.max_hp * 2.2, 0.0, 0.8)
+				if d.by:
+					_blow(d.by, float(d.amount) / me.max_hp)
+		"tower_lock":
+			if d.target == me:
+				_aimed_t = 0.0
 		"kill":
 			_feed.append({"by": d.by.label if d.by else (d.src.label if d.src and d.src.label else "Soldiers"), "by_team": 1 - d.unit.team, "who": d.unit.label, "team": d.unit.team, "t": 0.0,
 				"me": d.by == me or d.unit == me or me in d.helpers})
@@ -167,6 +180,28 @@ func on_event(what: String, d: Dictionary) -> void:
 
 # --- Drawing ----------------------------------------------------------------
 
+func _blow(by: Unit, part: float) -> void:
+	for b in _blows:
+		if b.by == by.id:
+			b.at = by.pos
+			b.t = 0.0
+			b.big = minf(b.big * 0.6 + part, 0.4)
+			return
+	_blows.append({"by": by.id, "at": by.pos, "t": 0.0, "big": minf(part, 0.4)})
+
+
+## An arc round the crosshair on the side each blow came from.
+func _blow_marks(s: Vector2) -> void:
+	var ahead := Vector2(-sin(battle._yaw), -cos(battle._yaw))
+	for b in _blows:
+		var to: Vector2 = b.at - battle.me.pos
+		var angle := Vector2(to.dot(Vector2(-ahead.y, ahead.x)), -to.dot(ahead)).angle()
+		var k := 1.0 - float(b.t) / 1.1
+		var half := 0.16 + float(b.big) * 0.9
+		_face.draw_arc(s / 2, 150.0, angle - half - 0.03, angle + half + 0.03, 20, Color(0, 0, 0, 0.6 * k), 24.0, true)
+		_face.draw_arc(s / 2, 150.0, angle - half, angle + half, 20, Color(1.0, 0.45, 0.24, k), 15.0, true)
+
+
 func _paint() -> void:
 	var w := battle.world
 	var s := _face.size
@@ -181,6 +216,13 @@ func _paint() -> void:
 	_feed_lines(s)
 	_goal(s)
 	_bar(s)
+	if battle.me.alive:
+		_blow_marks(s)
+		if _aimed_t < 1.6:
+			var warn := "The tower is aiming at you"
+			var wide := Look.width(Look.bold, warn, 30) + 56
+			Look.plate(_face, Rect2(s.x / 2 - wide / 2, s.y * 0.30, wide, 54), Look.INK, Look.RUIN, 10, 2.0)
+			Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.30 + 38), warn, 30, Look.IVORY, 1, false)
 	_offer(s)
 	_banner(s)
 	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 4 or battle.me.offers.size() > 0):

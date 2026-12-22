@@ -780,6 +780,12 @@ func _on_hit(d: Dictionary) -> void:
 		fx.burst(at, hue.lightened(0.3), 20 if heavy else 9, 8.0 if heavy else 5.0, 0.09, 0.32, dir + Vector3(0, 0.4, 0), 50.0)
 		if by.is_champion() or v.u == me:
 			fx.flash(at, hue, 2.2 if heavy else 1.0, 4.0, 0.14)
+	if heavy and by.is_champion() and v.u.is_champion() and a.shape != Ability.Shape.ZONE:
+		v.figure.bite(0.09)
+		if a.shape == Ability.Shape.ARC and views.has(by.id):
+			(views[by.id] as UnitView).figure.bite(0.07)
+			if by == me:
+				_punch = 1.0
 	var loud := 0.0 if by == me or v.u == me else -9.0
 	match a.shape:
 		Ability.Shape.ARC, Ability.Shape.DASH:

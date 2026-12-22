@@ -242,6 +242,15 @@ func follow_through(rate := 1.0) -> void:
 	_tree["parameters/rate%d/scale" % _slot] = rate
 
 
+## A blow that lands holds both bodies for a few frames, so it has weight.
+func bite(seconds: float) -> void:
+	if _dead or _tree.process_mode == PROCESS_MODE_DISABLED:
+		return
+	_tree.process_mode = PROCESS_MODE_DISABLED
+	await get_tree().create_timer(seconds, false).timeout
+	_tree.process_mode = PROCESS_MODE_INHERIT
+
+
 func stop_act() -> void:
 	for i in 2:
 		_tree["parameters/shot%d/request" % i] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT
