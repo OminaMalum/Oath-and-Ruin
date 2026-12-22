@@ -26,6 +26,8 @@ var views := {}
 ## Slot whose reach is being shown, or -1.
 var aiming := -1
 var locked := true
+## The shots before the match. The world waits until they end.
+var opening: Opening
 
 var _order := Unit.Command.new()
 var _taps := 0
@@ -77,10 +79,17 @@ func _ready() -> void:
 	hud.battle = self
 	add_child(hud)
 	sounds.loop("amb_wind", -20.0)
-	sounds.ear("horn_start", -8.0)
 	_leaves()
 	fx.warm()
 	_frame_camera(1.0, 0.0)
+	if opening:
+		opening.battle = self
+		opening.done.connect(func() -> void:
+			opening = null
+			sounds.ear("horn_start", -8.0))
+		add_child(opening)
+	else:
+		sounds.ear("horn_start", -8.0)
 
 
 ## Leaves on the wind around the camera.
@@ -120,7 +129,7 @@ func _exit_tree() -> void:
 # --- Input ------------------------------------------------------------------
 
 func _unhandled_input(e: InputEvent) -> void:
-	if autoplay or _over >= 0.0:
+	if autoplay or opening or _over >= 0.0:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := 0.0022 * Settings.sensitivity
@@ -204,7 +213,7 @@ func aim_point() -> Vector2:
 # --- The clock --------------------------------------------------------------
 
 func _physics_process(_delta: float) -> void:
-	if world.winner >= 0:
+	if world.winner >= 0 or opening:
 		return
 	if autoplay:
 		world.step()
@@ -214,7 +223,7 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
-	if not autoplay and me.alive and me.can_act() and not (me.acting and me.act_released):
+	if not autoplay and not opening and me.alive and me.can_act() and not (me.acting and me.act_released):
 		# The player's own body answers the mouse now, not at the next tick.
 		me.face(aim_point() - me.pos)
 	for v: UnitView in views.values():
@@ -224,7 +233,7 @@ func _process(delta: float) -> void:
 	_fly(alpha, delta)
 	_frame_camera(delta, alpha)
 	_show_reach()
-	($Leaves as Node3D).position = camera.position + Vector3(0, 0.5, 0)
+	($Leaves as Node3D).position = get_viewport().get_camera_3d().global_position + Vector3(0, 0.5, 0)
 	if _over >= 0.0:
 		_over += delta
 		if _over > 5.5:
@@ -676,14 +685,14 @@ func _on_burst(z: World.Zone) -> void:
 	match a.id:
 		"binding_glyph":
 			fx.ring(at, a.radius, hue)
-			fx.spikes(at, a.radius, Color(0.20, 0.12, 0.30), 15, 0.35, 1.5)
+			fx.spikes(at, a.radius, Color(0.42, 0.22, 0.78), 13, 0.35, 1.5, true)
 			fx.burst(at, hue, 34, 7.0, 0.14, 0.6, Vector3.UP, 40.0, 5.0)
 			fx.flash(at + Vector3(0, 1, 0), hue, 5.0, 8.0, 0.3)
 			sounds.at("area_land", at, -3.0)
 		"unmaking_word":
 			fx.ring(at, a.radius * 1.2, hue, 0.7)
 			fx.ring(at, a.radius * 0.7, hue.lightened(0.4), 0.45)
-			fx.spikes(at, a.radius, Color(0.14, 0.08, 0.22), 38, 0.7, 2.6)
+			fx.spikes(at, a.radius, Color(0.38, 0.16, 0.74), 30, 0.7, 2.6, true)
 			fx.beam(at + Vector3(0.2, 15, 0), at, 2.2, hue, 0.7)
 			fx.burst(at, hue, 70, 13.0, 0.22, 0.9, Vector3.UP, 60.0, 7.0)
 			fx.flash(at + Vector3(0, 2, 0), hue, 11.0, 15.0, 0.6)

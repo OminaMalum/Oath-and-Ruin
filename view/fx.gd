@@ -283,7 +283,7 @@ func lift(on: Node3D, c: Color, count := 26, seconds := 1.0) -> void:
 
 
 ## Stone thorns or shards that jump out of the floor and sink again.
-func spikes(at: Vector3, radius: float, c: Color, count: int, stay: float, tall := 1.3) -> void:
+func spikes(at: Vector3, radius: float, c: Color, count: int, stay: float, tall := 1.3, magic := false) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var cone := CylinderMesh.new()
@@ -292,22 +292,27 @@ func spikes(at: Vector3, radius: float, c: Color, count: int, stay: float, tall 
 	cone.height = 1.0
 	cone.radial_segments = 5
 	cone.rings = 1
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.9
-	m.rim_enabled = true
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/spike.gdshader")
+	m.set_shader_parameter("hue", c)
+	m.set_shader_parameter("glow", 1.0 if magic else 0.0)
 	cone.material = m
 	mm.mesh = cone
-	mm.instance_count = count
-	for i in count:
-		var a := i * 2.399
-		var r := radius * sqrt((i + 0.5) / count) * 0.95
+	# Magic grows in clusters: one tall shard with two small ones at its root.
+	var per := 3 if magic else 1
+	mm.instance_count = count * per
+	for i in count * per:
+		var root := i / per
+		var main := i % per == 0
+		var a := root * 2.399
+		var r := radius * sqrt((root + 0.5) / count) * 0.95
 		var lean := Vector3(cos(a), 0, sin(a))
-		var up := (Vector3.UP * 1.5 + lean * randf_range(-0.5, 0.9)).normalized()
-		var h := tall * randf_range(0.5, 1.1)
+		var away := lean * randf_range(-0.5, 0.9) if main else Vector3(cos(i * 2.1), 0, sin(i * 2.1)) * randf_range(0.7, 1.4)
+		var up := (Vector3.UP * 1.5 + away).normalized()
+		var h := tall * (randf_range(0.5, 1.1) if main else randf_range(0.25, 0.5))
 		var side := up.cross(Vector3.FORWARD).normalized()
-		var b := Basis(side * randf_range(0.8, 1.6), up * h, side.cross(up) * 1.2)
-		mm.set_instance_transform(i, Transform3D(b, lean * r + up * h * 0.42))
+		var w := randf_range(0.8, 1.6) * (1.25 if magic else 1.0)
+		mm.set_instance_transform(i, Transform3D(Basis(side * w, up * h, side.cross(up) * w), lean * r + up * h * 0.42))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	_for(n, at + Vector3(0, -tall, 0), stay + 0.45)

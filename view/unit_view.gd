@@ -87,6 +87,10 @@ func _build_structure() -> void:
 			add_child(b)
 
 
+func show_ring(on: bool) -> void:
+	_aura.visible = on
+
+
 # --- Every frame ------------------------------------------------------------
 
 func tick(alpha: float, delta: float) -> void:

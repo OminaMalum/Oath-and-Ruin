@@ -23,6 +23,7 @@ func _ready() -> void:
 	_landmarks()
 	_plants()
 	_skyline()
+	_crows()
 	_flush()
 	apply_quality()
 
@@ -88,6 +89,22 @@ static func _plain(file: String, tint := Color.WHITE, metal := 0.0, rough := 0.9
 	return _mats[id]
 
 
+## Old gold: the wear shows in the shine, not as blots in the colour.
+static func _gilt() -> StandardMaterial3D:
+	if not _mats.has("gilt"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.83, 0.55, 0.20)
+		m.metallic = 0.75
+		m.roughness = 0.62
+		m.roughness_texture = tex("brush.jpg")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 0.35
+		m.rim_enabled = true
+		m.rim = 0.4
+		_mats["gilt"] = m
+	return _mats["gilt"]
+
+
 static func glow(c: Color, power := 2.5) -> StandardMaterial3D:
 	var id := "glow" + c.to_html() + str(power)
 	if not _mats.has(id):
@@ -120,7 +137,7 @@ static func _material(name: String, owner_name: String) -> Material:
 				return stone("rubble", Color(0.42, 0.44, 0.50), 0.7)
 			return stone(name)
 		"gold":
-			return _plain("brush.jpg", Color(0.95, 0.68, 0.28), 0.8, 0.4)
+			return _gilt()
 		"glow":
 			return glow(Color(0.75, 0.62, 1.0))
 		"water":
@@ -252,6 +269,40 @@ func _light() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_blend_splits = true
 	add_child(sun)
+
+
+## Crows over the broken halls, so the sky is never still.
+func _crows() -> void:
+	# Body and two wings, as five flat triangles pointing down +z.
+	var pts: Array[Vector3] = [
+		Vector3(0, 0, 0.42), Vector3(0.09, 0, 0.05), Vector3(-0.09, 0, 0.05),
+		Vector3(0.09, 0, 0.05), Vector3(0, 0, -0.45), Vector3(-0.09, 0, 0.05),
+		Vector3(0.05, 0, 0.2), Vector3(0.85, 0, -0.12), Vector3(0.05, 0, -0.14),
+		Vector3(-0.05, 0, 0.2), Vector3(-0.05, 0, -0.14), Vector3(-0.85, 0, -0.12),
+		Vector3(0, 0, -0.3), Vector3(0.12, 0, -0.52), Vector3(-0.12, 0, -0.52)]
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array(pts)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/crow.gdshader")
+	mesh.surface_set_material(0, m)
+	for at: Vector3 in [Vector3(-34, 15, -34), Vector3(36, 17, 30), Vector3(4, 21, -92), Vector3(-6, 20, 92)]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = 11
+		for i in 11:
+			mm.set_instance_transform(i, Transform3D.IDENTITY)
+			mm.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.position = at
+		n.custom_aabb = AABB(Vector3(-24, -4, -24), Vector3(48, 18, 48))
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
 
 
 func apply_quality() -> void:

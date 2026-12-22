@@ -56,6 +56,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if battle.opening:
+		return
 	var me := battle.me
 	for i in 5:
 		_refused[i] += delta

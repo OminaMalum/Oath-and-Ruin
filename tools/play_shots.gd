@@ -31,6 +31,15 @@ func _run() -> void:
 			await process_frame
 		await _save(o, o.page + "_" + o.champ, true)
 		return
+	if o.page == "opening":
+		main.begin_match(o.champ, 2, int(o.seed), false)
+		for i in 9:
+			RenderingServer.render_loop_enabled = false
+			for j in 30:
+				await process_frame
+			RenderingServer.render_loop_enabled = true
+			await _save(o, "opening_%d" % i, i == 8)
+		return
 	main.begin_match(o.champ, 2, int(o.seed), true, float(o.warp))
 	var b := main.battle
 	b.autoplay = true

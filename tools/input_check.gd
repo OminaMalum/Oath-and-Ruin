@@ -50,6 +50,11 @@ func _run() -> void:
 	var me := b.me
 	_ok("the picked champion is played", me.key == "ruinscribe" and not me.is_bot)
 	_ok("the mouse is held", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	_ok("the match waits for the opening", b.opening != null and b.world.time == 0.0)
+	_key(KEY_SPACE, true)
+	_key(KEY_SPACE, false)
+	await _wait(5)
+	_ok("any key skips it", b.opening == null and b.hud.visible and b.camera.current)
 	var from := me.pos
 	_key(KEY_W, true)
 	await _wait(40)

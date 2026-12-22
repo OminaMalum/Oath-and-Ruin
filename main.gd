@@ -344,6 +344,8 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 	battle = Battle.create([ours, LINEUP], random_seed, skill, auto)
 	while battle.world.time < warp and battle.world.winner < 0:
 		battle.world.step()
+	if not auto and warp == 0.0:
+		battle.opening = Opening.new()
 	battle.process_mode = PROCESS_MODE_PAUSABLE
 	battle.finished.connect(open_results)
 	add_child(battle)
