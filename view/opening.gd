@@ -49,6 +49,21 @@ func _shot_now() -> Array:
 	return [at + f * 4.4 - r * 1.2 + Vector3(0, 0.55, 0), at + f * 3.2 - r * 0.5 + Vector3(0, 1.1, 0), at + Vector3(0, 0.95, 0), at + Vector3(0, 1.05, 0), 3.2, info.title, info.line]
 
 
+## A warm key from the front and the team's colour round the edge, as on a film set.
+func _light_hero() -> void:
+	var me := battle.me
+	var at := Vector3(me.pos.x, 0, me.pos.y)
+	var f := Vector3(me.facing().x, 0, me.facing().y)
+	var r := Vector3(-f.z, 0, f.x)
+	for lamp: Array in [[f * 2.4 + r * 2.0 + Vector3(0, 2.9, 0), Color(1.0, 0.84, 0.64), 2.6, 4.6], [f * -0.9 - r * 0.9 + Vector3(0, 2.3, 0), Figure.GLOW[me.team], 5.0, 1.9], [f * -0.8 + r * 1.1 + Vector3(0, 1.6, 0), Color(1.0, 0.7, 0.4), 3.5, 1.9]]:
+		var l := OmniLight3D.new()
+		l.position = at + lamp[0]
+		l.light_color = lamp[1]
+		l.light_energy = lamp[2]
+		l.omni_range = lamp[3]
+		add_child(l)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if _t >= _shot_now()[4]:
@@ -58,6 +73,7 @@ func _process(delta: float) -> void:
 			finish()
 			return
 		if _shot == SHOTS.size():
+			_light_hero()
 			battle.sounds.ear("flourish", -10.0)
 			battle.views[battle.me.id].figure.act(Main.FLOURISH[battle.me.key][0], Main.FLOURISH[battle.me.key][1], 0.5)
 	_place()
