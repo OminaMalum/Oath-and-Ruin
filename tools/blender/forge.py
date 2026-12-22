@@ -260,6 +260,7 @@ class Figure:
             d /= l
             curve[a] -= no[a].dot(d); curve[b] += no[b].dot(d); cnt[a] += 1; cnt[b] += 1
         zs = [c.z for c in co]; lo, hi = min(zs), max(zs)
+        soft = o.get("part", "Gear") == "Gear" and me.materials[0].name.split(".")[0] in ("cloth", "team", "ivory", "leather", "darkleather")
         col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
         me.color_attributes.active_color = col
         for i in range(n):
@@ -267,11 +268,25 @@ class Figure:
             g = (co[i].z - lo) / max(hi - lo, .001)
             s = .74 + .16 * g + max(-.3, min(.55, c * 1.0)) + .07 * noise.noise(co[i] * 11 + Vector((seed, 0, 0)))
             s = max(.25, min(1.25, s))
-            col.data[i].color = (s, s, s * (1.03 - .05 * g), 1)
+            # The road climbs up anything soft that hangs near it.
+            mud = max(0.0, 1 - max(0.0, co[i].z) / .42) ** 1.5 * (.75 + .5 * noise.noise(co[i] * 9)) if soft else 0
+            col.data[i].color = (s * (1 - .30 * mud), s * (1 - .42 * mud), s * (1.03 - .05 * g) * (1 - .56 * mud), 1)
+
+    def unwrap(self, o):
+        """UVs in metres, laid on from the three sides, for the game's surfaces."""
+        me = o.data
+        if me.uv_layers: return
+        uv = me.uv_layers.new(name="UVMap")
+        for p in me.polygons:
+            n = p.normal; ax = max(range(3), key=lambda k: abs(n[k])); a, b = [(1, 2), (0, 2), (0, 1)][ax]
+            for li in p.loop_indices:
+                c = me.vertices[me.loops[li].vertex_index].co
+                uv.data[li].uv = (c[a], c[b])
 
     def finish(self, path, keep_tint=()):
         for i, o in enumerate(self.gear):
             self.paint(o, i)
+            self.unwrap(o)
         for o in self.meshes:
             if o.data.shape_keys: o.shape_key_clear()
             a = o.data.color_attributes

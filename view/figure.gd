@@ -130,8 +130,12 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 		"team":
 			m.albedo_color = TEAM[team]
 			_weave(m)
-		"cloth":
+			_surface(m, "brocade", 2.6)
+		"cloth", "ivory":
 			_weave(m)
+			_surface(m, "cloth", 1.7)
+		"leather", "darkleather":
+			_surface(m, "leather", 2.4)
 		"glow":
 			m.albedo_color = GLOW[team]
 			m.emission_enabled = true
@@ -143,8 +147,8 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 			m.roughness_texture = load("res://assets/figures/brushed.png")
 			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 			m.roughness = 0.75
-			m.uv1_triplanar = true
-			m.uv1_scale = Vector3.ONE * 2.2
+			_surface(m, "metal", 1.6)
+			m.albedo_color = Color(m.albedo_color * 0.9, 1.0)
 		"moss":
 			m.albedo_texture = Stage.tex("brush.jpg")
 			m.albedo_color = Color(0.20, 0.23, 0.07)
@@ -157,6 +161,17 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 		"void":
 			m.rim_enabled = false
 	return m
+
+
+## Lays one of our painted surfaces over a plain colour. Tiles per metre.
+func _surface(m: StandardMaterial3D, file: String, tiles: float) -> void:
+	m.albedo_texture = load("res://assets/figures/surface_%s.png" % file)
+	# The painting averages below white, so the dye is lifted to match.
+	m.albedo_color = Color(m.albedo_color * 1.22, 1.0)
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/figures/surface_%s_n.png" % file)
+	m.normal_scale = 0.8
+	m.uv1_scale = Vector3.ONE * tiles
 
 
 func _weave(m: StandardMaterial3D) -> void:

@@ -271,7 +271,7 @@ def lanternkeeper():
     f.tube([(.10, -.185, 1.06), (.11, -.215, .92), (.105, -.225, .72)], [.011, .011, .014], "rope", "pelvis", seg=6)
     # Short layered cape: broad shoulders, clear team colour from behind.
     for z, r, m, c in ((1.28, .335, "cloth", dark), (1.35, .315, "team", None)):
-        f.loft([(z - .07, 0, .045, r, r * .80), (z + .03, 0, .05, r * .90, r * .72), (z + .10, 0, .055, r * .74, r * .62), (1.485, 0, .055, .115, .115)], m, "spine_03", seg=30, thick=.012, caps=False, color=c)
+        f.loft([(z - .07, 0, .045, r, r * .80), (z + .03, 0, .05, r * .90, r * .72), (z + .10, 0, .055, r * .84, r * .66), (z + .15, 0, .055, r * .66, r * .56), (1.525, 0, .055, .13, .125)], m, "spine_03", seg=30, thick=.012, caps=False, color=c)
         f.loft([(z - .078, 0, .045, r + .006, r * .80 + .006), (z - .058, 0, .045, r + .004, r * .80 + .004)], "gold" if m == "team" else "leather", "spine_03", seg=30, thick=.007, caps=False)
     f.loft([(1.455, 0, .05, .135, .13), (1.54, 0, .03, .128, .13), (1.60, 0, .02, .118, .125)], "cloth", "spine_03", seg=22, thick=.012, caps=False, color=dark)
     seal(f, "spine_03", Matrix.Translation((0, .318, 1.33)), .075)

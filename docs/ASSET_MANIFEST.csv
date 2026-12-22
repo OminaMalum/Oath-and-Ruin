@@ -17,3 +17,4 @@ assets/music/fight.ogg,"Determined Pursuit by Emma_MA, 2017. Fights",https://ope
 assets/music/victory.ogg,"Medieval: Victory Theme by RandomMind, 2021",https://opengameart.org/content/medieval-victory-theme,CC0,"trimmed, levelled, ogg"
 assets/music/defeat.ogg,"Medieval: Defeat Theme by RandomMind, 2021",https://opengameart.org/content/medieval-defeat-theme,CC0,"trimmed, levelled, ogg"
 assets/ui/portraits/*.png,"Champion portraits, rendered from our own figures",own,own,"no AI",tools/portraits.gd
+assets/figures/surface_*.png,"Cloth, brocade, leather and metal surfaces, made from seeded noise in a script",own,own,"no AI",tools/art/surfaces.py
