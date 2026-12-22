@@ -26,7 +26,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = true
 	Settings.load_file()
-	_keys()
+	Keys.apply()
 	stage = Stage.new()
 	stage.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(stage)
@@ -37,18 +37,6 @@ func _ready() -> void:
 	add_child(_ui)
 	apply_settings()
 	open_menu()
-
-
-static func _keys() -> void:
-	for pair: Array in [["ahead", KEY_W, KEY_UP], ["back", KEY_S, KEY_DOWN], ["left", KEY_A, KEY_LEFT], ["right", KEY_D, KEY_RIGHT], ["board", KEY_TAB, KEY_NONE]]:
-		if InputMap.has_action(pair[0]):
-			continue
-		InputMap.add_action(pair[0])
-		for k: int in [pair[1], pair[2]]:
-			if k != KEY_NONE:
-				var e := InputEventKey.new()
-				e.physical_keycode = k
-				InputMap.action_add_event(pair[0], e)
 
 
 func apply_settings() -> void:
@@ -264,7 +252,7 @@ func _card(key: String) -> void:
 		row.add_child(icon)
 		var words := _column(1)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.add_child(_label("%s   %s" % [Kits.KEYS[i], a.title], 26, Look.IVORY, Look.bold))
+		words.add_child(_label("%s   %s" % [Keys.label("slot%d" % i), a.title], 26, Look.IVORY, Look.bold))
 		var t := _label(a.text, 22, Look.DIM)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size.x = 466
@@ -385,7 +373,7 @@ func open_pause() -> void:
 	var box := _panel()
 	var keys := _column(12)
 	box.add_child(keys)
-	for k: Array in [["W A S D", "Move"], ["Left mouse", "Basic attack"], ["Q  E  F  R", "Abilities. Hold to aim, release to cast"], ["Right mouse", "Cancel an aimed ability"], ["1  2  3", "Swear a vow when offered"], ["T", "Return home (5 seconds)"], ["Tab", "Scoreboard"], ["Esc", "Pause"]]:
+	for k: Array in [["  ".join([Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]), "Move"], [Keys.label("slot0"), "Basic attack"], ["  ".join([Keys.label("slot1"), Keys.label("slot2"), Keys.label("slot3"), Keys.label("slot4")]), "Abilities. Hold to aim, release to cast"], ["RMB", "Cancel an aimed ability"], ["1  2  3", "Swear a vow when offered"], [Keys.label("recall"), "Return home (5 seconds)"], [Keys.label("board"), "Scoreboard"], ["Esc", "Pause"]]:
 		var line := HBoxContainer.new()
 		var a := _label(k[0], 26, Look.GOLD, Look.bold)
 		a.custom_minimum_size.x = 190
@@ -431,10 +419,42 @@ func open_settings(back: Callable) -> void:
 		Settings.fullscreen = i == 0
 		apply_settings())
 	v.add_child(_row("Screen", f))
+	v.add_child(_button("Change keys", func() -> void: open_keys(back)))
 	v.add_child(_button("Show the controls again next match", func() -> void: Settings.taught = false))
 	v.add_child(_button("Done", func() -> void:
 		Settings.save_file()
 		back.call()))
+	_centre(box)
+
+
+## Every action with its key. Press one, then press the key to use instead.
+func open_keys(back: Callable) -> void:
+	_clear()
+	_shade(0.55)
+	var box := _panel()
+	var v := _column(18)
+	box.add_child(v)
+	v.add_child(_label("Keys", 60, Look.IVORY, Look.title))
+	v.add_child(_label("Click an action, then press the new key or mouse button.", 28))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	for action: String in Keys.NAMES:
+		var b := KeyButton.new()
+		b.action = action
+		b.custom_minimum_size = Vector2(190, 56)
+		b.changed.connect(func() -> void: open_keys(back))
+		var r := _row(Keys.NAMES[action], b)
+		grid.add_child(r)
+	v.add_child(_button("Put the first keys back", func() -> void:
+		Keys.codes = Keys.DEFAULTS.duplicate()
+		Keys.apply()
+		open_keys(back)))
+	v.add_child(_button("Done", func() -> void:
+		Settings.save_file()
+		open_settings(back)))
 	_centre(box)
 
 

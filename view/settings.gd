@@ -27,6 +27,8 @@ static func load_file() -> void:
 	fullscreen = bool(c.get_value("s", "fullscreen", fullscreen))
 	skill = clampi(int(c.get_value("s", "skill", skill)), 0, 2)
 	champion = str(c.get_value("s", "champion", champion))
+	for action: String in Keys.DEFAULTS:
+		Keys.codes[action] = int(c.get_value("keys", action, Keys.DEFAULTS[action]))
 	if champion not in Kits.ORDER:
 		champion = Kits.ORDER[0]
 
@@ -35,4 +37,6 @@ static func save_file() -> void:
 	var c := ConfigFile.new()
 	for k: String in ["graphics", "auto", "taught", "volume", "sensitivity", "fullscreen", "skill", "champion"]:
 		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
+	for action: String in Keys.codes:
+		c.set_value("keys", action, Keys.codes[action])
 	c.save(PATH)

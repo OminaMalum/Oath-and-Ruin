@@ -5,7 +5,6 @@ const S := Ability.Shape
 
 const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright"]
 ## Ability slots: 0 basic, 1 Q, 2 E, 3 F, 4 R.
-const KEYS: Array[String] = ["LMB", "Q", "E", "F", "R"]
 const ULT_LEVEL := 4
 const MAX_LEVEL := 10
 const VOW_LEVELS: Array[int] = [2, 5, 8]

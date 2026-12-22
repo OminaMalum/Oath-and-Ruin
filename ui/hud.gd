@@ -2,14 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## The match interface. Big, still and quiet until something matters.
 
-## The first match teaches one thing at a time and waits until it is done.
-const LESSONS: Array[String] = [
-	"Move with W A S D. Look with the mouse.",
-	"Hold the left mouse button to attack.",
-	"Hold Q to aim. Let go to cast.",
-	"Try E and F the same way.",
-	"Press 1, 2 or 3 to swear a vow.",
-]
+## The first match teaches this many things, one at a time, and waits for each.
+const LESSONS := 5
 const VOW_WIDE := 350.0
 
 var battle: Battle
@@ -84,6 +78,19 @@ func _process(delta: float) -> void:
 	_face.queue_redraw()
 
 
+func _lesson_line() -> String:
+	match _lesson:
+		0:
+			return "Move with %s %s %s %s. Look with the mouse." % [Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]
+		1:
+			return "Hold %s to attack." % ("the left mouse button" if Keys.codes.slot0 == -MOUSE_BUTTON_LEFT else Keys.label("slot0"))
+		2:
+			return "Hold %s to aim. Let go to cast." % Keys.label("slot1")
+		3:
+			return "Try %s and %s the same way." % [Keys.label("slot2"), Keys.label("slot3")]
+	return "Press 1, 2 or 3 to swear a vow."
+
+
 func _teach(delta: float) -> void:
 	if Settings.taught or battle.autoplay or battle.world.time < 5.0:
 		return
@@ -96,7 +103,7 @@ func _teach(delta: float) -> void:
 		_lesson += 1
 		_lesson_t = 0.0
 		battle.sounds.ear("ui_click", -8.0)
-		if _lesson >= LESSONS.size():
+		if _lesson >= LESSONS:
 			_lesson = 0
 			Settings.taught = true
 			Settings.save_file()
@@ -148,7 +155,7 @@ func on_event(what: String, d: Dictionary) -> void:
 			announce("The last hour", "Soldiers now break stone faster and faster", Look.PRICE, 4.0)
 		"level":
 			if d.unit == me and me.level == Kits.ULT_LEVEL:
-				announce("%s awakens" % me.kit[4].title, "Press R", Look.GOLD)
+				announce("%s awakens" % me.kit[4].title, "Press %s" % Keys.label("slot4"), Look.GOLD)
 		"victory":
 			_calls.clear()
 			_call.t = 99.0
@@ -172,7 +179,7 @@ func _paint() -> void:
 	_offer(s)
 	_banner(s)
 	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 4 or battle.me.offers.size() > 0):
-		var line := LESSONS[_lesson]
+		var line := _lesson_line()
 		var wide := Look.width(Look.bold, line, 30) + 60
 		var r := Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58)
 		Look.plate(_face, r, Look.INK, Look.GOLD, 10, 2.0)
@@ -237,7 +244,7 @@ func _goal(_s: Vector2) -> void:
 	if w.colossus:
 		line = "The Bound Colossus is awake in the court"
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
-		line = "You are badly hurt. Fall back, or press T to return home"
+		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
 	var width := Look.width(Look.body, line, 25) + 66
 	Look.plate(_face, Rect2(26, 20, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
 	var p := Vector2(50, 44)
@@ -298,7 +305,7 @@ func _tile(i: int, r: Rect2) -> void:
 		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 9), "Level %d" % Kits.ULT_LEVEL, 21, Look.IVORY, 1)
 	if _ready_t[i] < 0.4:
 		Look.plate(_face, r.grow(_ready_t[i] * 26), Color(hue, 0.5 * (1.0 - _ready_t[i] * 2.5)), Color(hue, 1.0 - _ready_t[i] * 2.5), 12, 3.0)
-	var key: String = Kits.KEYS[i]
+	var key: String = Keys.label("slot%d" % i)
 	var kw := maxf(28.0, Look.width(Look.bold, key, 20) + 14)
 	Look.plate(_face, Rect2(r.position + Vector2(r.size.x * 0.5 - kw * 0.5, -15), Vector2(kw, 26)), Look.INK, Color(Look.GOLD, 0.6), 5)
 	Look.text(_face, Look.bold, r.position + Vector2(r.size.x * 0.5, 5), key, 20, Look.IVORY, 1, false)

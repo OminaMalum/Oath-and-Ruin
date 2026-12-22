@@ -124,6 +124,7 @@ func _leaves() -> void:
 
 func _exit_tree() -> void:
 	world.close()
+	Engine.time_scale = 1.0
 
 
 # --- Input ------------------------------------------------------------------
@@ -135,18 +136,21 @@ func _unhandled_input(e: InputEvent) -> void:
 		var k := 0.0022 * Settings.sensitivity
 		_yaw = wrapf(_yaw - e.relative.x * k, -PI, PI)
 		_pitch = clampf(_pitch - e.relative.y * k, deg_to_rad(-55.0), deg_to_rad(18.0))
-	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+		return
+	if e.is_echo():
+		return
+	for slot in range(1, 5):
+		if e.is_action("slot%d" % slot):
+			_key(slot, e.is_pressed())
+			return
+	if not e.is_pressed():
+		return
+	if e.is_action("recall"):
+		_recall = true
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		aiming = -1
-	elif e is InputEventKey and not e.echo:
-		var slot := [KEY_NONE, KEY_Q, KEY_E, KEY_F, KEY_R].find(e.physical_keycode)
-		if slot > 0:
-			_key(slot, e.pressed)
-		elif e.pressed:
-			match e.physical_keycode:
-				KEY_1, KEY_2, KEY_3:
-					_vow = e.physical_keycode - KEY_0
-				KEY_T:
-					_recall = true
+	elif e is InputEventKey and e.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+		_vow = e.physical_keycode - KEY_0
 
 
 func _key(slot: int, down: bool) -> void:
@@ -173,7 +177,7 @@ func _read_order() -> Unit.Command:
 	c.move = (fwd * ahead + Vector2(-fwd.y, fwd.x) * side).limit_length(1.0)
 	c.aim = aim_point()
 	c.press = _taps
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and aiming < 0:
+	if Input.is_action_pressed("slot0") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and aiming < 0:
 		c.press |= 1
 	c.vow = _vow
 	c.recall = _recall
@@ -566,12 +570,21 @@ func _on_event(what: String, d: Dictionary) -> void:
 				sounds.ear("kill_enemy", -9.0)
 		"victory":
 			_over = 0.0
+			_slow_finish()
 			aiming = -1
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			sounds.ear("core_fall", -4.0)
 			sounds.ear("victory" if d.team == me.team else "defeat", -4.0)
 	if hud:
 		hud.on_event(what, d)
+
+
+## The last blow lands in slow motion, then time runs on.
+func _slow_finish() -> void:
+	Engine.time_scale = 0.22
+	var t := create_tween().set_ignore_time_scale()
+	t.tween_interval(1.0)
+	t.tween_property(Engine, "time_scale", 1.0, 0.7)
 
 
 func _on_begin(u: Unit, a: Ability) -> void:

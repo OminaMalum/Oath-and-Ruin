@@ -22,11 +22,13 @@ func _run() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	var s: PackedStringArray = o.size.split("x")
 	root.size = Vector2i(int(s[0]), int(s[1]))
-	if o.page in ["menu", "settings"]:
+	if o.page in ["menu", "settings", "keys"]:
 		main._pick = ""
 		main.choose(o.champ, false)
 		if o.page == "settings":
 			main.open_settings(Callable())
+		elif o.page == "keys":
+			main.open_keys(Callable())
 		for i in 25:
 			await process_frame
 		await _save(o, o.page + "_" + o.champ, true)
