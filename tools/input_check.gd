@@ -99,6 +99,8 @@ func _run() -> void:
 	for k in Main.LINEUP:
 		main.choose(k)
 		await _wait(2)
+		var card: Control = main._page.get_node("Card")
+		_ok("the card of %s fits the screen" % k, card.position.y >= 8.0 and card.position.y + card.size.y <= main._page.size.y - 8.0)
 	main.choose("ruinscribe")
 	main.start_match()
 	await _wait(10)

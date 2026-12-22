@@ -262,16 +262,24 @@ func _card(key: String) -> void:
 	col.name = "Card"
 	col.custom_minimum_size.x = 600
 	var box := _panel()
-	var rows := _column(16)
+	var rows := _column(9)
 	box.add_child(rows)
 	var head := _column(2)
-	head.add_child(_label(d.title, 66, Look.IVORY, Look.title))
-	head.add_child(_label("%s.  %s." % [d.name, d.role], 28, Look.GOLD, Look.bold))
+	head.add_child(_label(d.title, 58, Look.IVORY, Look.title))
+	var been := Settings.record_line(key)
+	head.add_child(_label("%s.  %s.%s" % [d.name, d.role, "" if been == "" else "  %s." % been], 28, Look.GOLD, Look.bold))
 	var line := _label(d.line, 25, Look.IVORY)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.custom_minimum_size.x = 540
 	head.add_child(line)
 	rows.add_child(head)
+	var always := _column(0)
+	always.add_child(_label("Always   %s" % d.passive, 26, Look.GOLD, Look.bold))
+	var why := _label(d.passive_text, 23, Look.IVORY.darkened(0.14))
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	why.custom_minimum_size.x = 540
+	always.add_child(why)
+	rows.add_child(always)
 	for i in 5:
 		var a := Kits.abilities(key)[i]
 		var row := HBoxContainer.new()
@@ -541,6 +549,9 @@ func open_results(won: bool) -> void:
 	var w := battle.world
 	var me := battle.me
 	var watched := battle.watcher != null
+	if not watched and not battle.autoplay:
+		Settings.played(me.key, won)
+	var tally := "" if watched else Settings.record_line(me.key)
 	var art := Control.new()
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -548,7 +559,7 @@ func open_results(won: bool) -> void:
 		var x := art.size.x / 2
 		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 110, Look.GOLD if won or watched else Look.RUIN, 1)
 		Hud.board(art, Vector2(x, art.size.y * 0.5 - 10), w, me)
-		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), "Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60], 28, Look.IVORY, 1))
+		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), ("Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60]) + ("" if tally == "" else "     %s: %s" % [me.label, tally]), 28, Look.IVORY, 1))
 	_page.add_child(art)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)

@@ -52,6 +52,7 @@ class Plea:
 const PLEA_TIME := 9.0
 
 var pleas: Array = [null, null]
+var hushed := PackedFloat32Array([0.0, 0.0])  ## No bot speaks before this.
 var time := 0.0
 var units: Array[Unit] = []
 var by_id := {}

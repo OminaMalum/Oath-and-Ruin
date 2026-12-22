@@ -24,6 +24,7 @@ var _strafe_t := 0.0
 var _error := Vector2.ZERO
 var _aim := Vector2.ZERO
 var _home := false
+var _spoke := -99.0
 
 
 func _init(world: World, unit: Unit, index: int) -> void:
@@ -70,6 +71,8 @@ func _decide() -> void:
 	if health < 0.24 or (health < 0.42 and foes > friends):
 		_home = true
 	if _home:
+		if foes > friends and u.hurt_t < 1.0:
+			_say("help", u.pos)
 		plan = Plan.RETREAT
 		if w.time > w.font_at - 3.0 and u.pos.distance_to(Field.FONT) < 34.0 and health > 0.15 and u.pos.y * World.side_of(u.team) > -6.0:
 			plan = Plan.FONT
@@ -80,12 +83,22 @@ func _decide() -> void:
 	if w.colossus and _want_colossus():
 		# Someone contesting it is a bigger worry than the stone itself.
 		var rival := _foe and _foe.pos.distance_to(u.pos) < 9.0 and foes <= friends + 1
+		if plan != Plan.COLOSSUS and not rival:
+			_say("colossus", w.colossus.pos)
 		plan = Plan.FIGHT if rival else Plan.COLOSSUS
 		return
 	if _foe and foes <= friends + 1 and not _under_tower(_foe.pos, _foe.hp > u.max_hp * 0.2):
 		plan = Plan.FIGHT
 		return
 	plan = Plan.LANE
+
+
+## A few words to the team, never often.
+func _say(what: String, at: Vector2) -> void:
+	if w.time > _spoke + 25.0 and w.time > w.hushed[u.team]:
+		_spoke = w.time
+		w.hushed[u.team] = w.time + 9.0
+		w.event.emit("say", {"unit": u, "what": what, "at": at})
 
 
 ## Does what an ally asked, unless a fight is already in the way.

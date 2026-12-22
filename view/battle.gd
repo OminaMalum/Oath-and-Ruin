@@ -839,7 +839,7 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 func _mark_plea(p: World.Plea) -> void:
 	var hue := Color(1.0, 0.72, 0.30) if not p.fall_back else Color(0.45, 0.85, 1.0)
 	var at := Vector3(p.at.x, 0.05, p.at.y)
-	pinged = {"plea": p, "born": world.time, "hue": hue}
+	pinged = {"at": p.at, "born": world.time, "hue": hue}
 	fx.beam(at + Vector3(0.05, 9.0, 0), at, 0.45, hue, 1.6)
 	for i in 3:
 		get_tree().create_timer(i * 0.35, false).timeout.connect(func() -> void: fx.ring(at, 2.4, hue, 0.7))

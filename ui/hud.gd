@@ -109,7 +109,7 @@ func _teach(delta: float) -> void:
 		return
 	var me := battle.me
 	var done: bool = [me.pos.distance_to(me.home) > 6.0, me.cooldowns[0] > 0.0, me.cooldowns[1] > 0.0,
-			me.cooldowns[2] > 0.0 or me.cooldowns[3] > 0.0, not battle.pinged.is_empty(), not me.vows.is_empty()][_lesson]
+			me.cooldowns[2] > 0.0 or me.cooldowns[3] > 0.0, battle.world.pleas[me.team] != null, not me.vows.is_empty()][_lesson]
 	# Every line stays long enough to read, even when the player is ahead of it.
 	_lesson_t += delta
 	if done and _lesson_t > 2.5:
@@ -164,6 +164,11 @@ func on_event(what: String, d: Dictionary) -> void:
 					announce(["Relentless", "Unbound", "Oathbreaker"][mini(n - 3, 2)], "%d without falling" % n, Look.GOLD)
 				else:
 					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8)
+		"say":
+			if d.unit.team == me.team and d.unit != me:
+				_feed.append({"by": d.unit.label, "by_team": me.team, "who": {"colossus": "Come to the Colossus", "help": "Help me"}[d.what], "team": -1, "t": 1.0, "me": false})
+				battle.pinged = {"at": d.at, "born": battle.world.time, "hue": Look.WILD if d.what == "colossus" else Look.PRICE}
+				battle.sounds.ear("ui_hover", -4.0, 0.7)
 		"answer":
 			if d.unit.team == me.team:
 				var words := "Not now, I am hurt"

@@ -18,6 +18,8 @@ static var hour := 0
 static var fullscreen := true
 static var skill := 1
 static var champion := "oathwarden"
+## Matches played and won with each champion.
+static var record := {}
 
 
 static func load_file() -> void:
@@ -37,6 +39,8 @@ static func load_file() -> void:
 	champion = str(c.get_value("s", "champion", champion))
 	for action: String in Keys.DEFAULTS:
 		Keys.codes[action] = int(c.get_value("keys", action, Keys.DEFAULTS[action]))
+	for k in Kits.ORDER:
+		record[k] = Vector2i(c.get_value("record", k, Vector2i.ZERO))
 	if champion not in Kits.ORDER:
 		champion = Kits.ORDER[0]
 
@@ -47,4 +51,19 @@ static func save_file() -> void:
 		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "music": music, "sensitivity": sensitivity, "shake": shake, "hour": hour, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
 	for action: String in Keys.codes:
 		c.set_value("keys", action, Keys.codes[action])
+	for k: String in record:
+		c.set_value("record", k, record[k])
 	c.save(PATH)
+
+
+static func played(key: String, won: bool) -> void:
+	record[key] = Vector2i(record.get(key, Vector2i.ZERO)) + Vector2i(1, 1 if won else 0)
+	save_file()
+
+
+## "5 matches, 3 won", or nothing before the first.
+static func record_line(key: String) -> String:
+	var r := Vector2i(record.get(key, Vector2i.ZERO))
+	if r.x == 0:
+		return ""
+	return "%d %s, %d won" % [r.x, "match" if r.x == 1 else "matches", r.y]

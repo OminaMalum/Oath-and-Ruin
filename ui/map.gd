@@ -72,7 +72,7 @@ func _draw() -> void:
 	if not battle.pinged.is_empty():
 		var age: float = w.time - battle.pinged.born
 		if age < 4.0:
-			var at := _px((battle.pinged.plea as World.Plea).at)
+			var at := _px(battle.pinged.at)
 			for i in 2:
 				var k := fposmod(age * 1.2 + i * 0.5, 1.0)
 				draw_arc(at, 6 + k * 22, 0, TAU, 28, Color(battle.pinged.hue, (1.0 - k) * minf(1.0, 4.0 - age)), 4.0, true)
