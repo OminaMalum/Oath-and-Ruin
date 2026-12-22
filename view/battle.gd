@@ -296,7 +296,8 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 			clear = minf(clear, (pivot.y - 0.35) / maxf(-out.y, 0.01))
 	_arm = clear if clear < _arm or _snap else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
 	_snap = false
-	var pos := pivot + out * _arm
+	# Backed into a corner, the camera looks over the head, not into the back.
+	var pos := pivot + out * _arm + Vector3(0, clampf((2.8 - _arm) * 0.42, 0.0, 0.75), 0)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	var t := Time.get_ticks_msec() * 0.001

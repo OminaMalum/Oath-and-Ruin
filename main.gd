@@ -231,15 +231,17 @@ func _card(key: String) -> void:
 	var col := _column(12)
 	col.name = "Card"
 	col.custom_minimum_size.x = 600
-	col.add_child(_label(d.title, 72, Look.IVORY, Look.title))
-	col.add_child(_label("%s.  %s." % [d.name, d.role], 28, Look.GOLD, Look.bold))
-	var line := _label(d.line, 26, Look.DIM)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.custom_minimum_size.x = 600
-	col.add_child(line)
 	var box := _panel()
-	var rows := _column(17)
+	var rows := _column(16)
 	box.add_child(rows)
+	var head := _column(2)
+	head.add_child(_label(d.title, 66, Look.IVORY, Look.title))
+	head.add_child(_label("%s.  %s." % [d.name, d.role], 28, Look.GOLD, Look.bold))
+	var line := _label(d.line, 25, Look.IVORY)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = 540
+	head.add_child(line)
+	rows.add_child(head)
 	for i in 5:
 		var a := Kits.abilities(key)[i]
 		var row := HBoxContainer.new()
@@ -254,7 +256,7 @@ func _card(key: String) -> void:
 		var words := _column(1)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_child(_label("%s   %s" % [Keys.label("slot%d" % i), a.title], 26, Look.IVORY, Look.bold))
-		var t := _label(a.text, 22, Look.DIM)
+		var t := _label(a.text, 23, Look.IVORY.darkened(0.14))
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size.x = 466
 		words.add_child(t)
