@@ -61,7 +61,7 @@ static func cut_box(r: Rect2, cut: float) -> PackedVector2Array:
 
 ## A pie slice that covers what is left of a cooldown, clipped to a square.
 static func sweep(ci: CanvasItem, r: Rect2, part: float, c: Color) -> void:
-	if part <= 0.0:
+	if part < 0.015:
 		return
 	var mid := r.get_center()
 	var h := r.size.x * 0.5

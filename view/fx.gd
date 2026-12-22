@@ -123,6 +123,18 @@ func _for(n: Node3D, at: Vector3, seconds: float) -> void:
 	get_tree().create_timer(seconds, false).timeout.connect(n.queue_free)
 
 
+## Plays one of everything under the floor, so nothing stutters the first time.
+func warm() -> void:
+	var at := Vector3(0, -40, 0)
+	burst(at, GOLD)
+	dust(at)
+	flash(at, GOLD)
+	ring(at + Vector3(0, -1, 0), 2.0, Color.TRANSPARENT)
+	slash(at, 0.0, 2.0, 90.0, GOLD)
+	beam(at, at + Vector3(0, 0, 3), 0.2, GOLD)
+	spikes(at, 2.0, Color.BLACK, 3, 0.1)
+
+
 func burst(at: Vector3, c: Color, count := 18, speed := 5.0, size := 0.12, life := 0.5, dir := Vector3.UP, spread := 180.0, fall := 8.0, kind := "spark") -> void:
 	var p := particles(kind, count, life, size, c, 3.0 if kind == "spark" else 1.0)
 	p.one_shot = true

@@ -243,6 +243,9 @@ func _light() -> void:
 func apply_quality() -> void:
 	var q := Settings.graphics
 	env.ssao_enabled = q >= 1
+	# The full renderer adds contact shadow, so it needs a little more light.
+	var full := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.tonemap_exposure = 1.28 if full else 1.12
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.2
 	env.ssil_enabled = q >= 3

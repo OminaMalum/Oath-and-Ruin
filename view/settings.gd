@@ -4,6 +4,8 @@ class_name Settings
 const PATH := "user://settings.cfg"
 
 static var graphics := 2
+## Until the player picks a level, a slow machine steps itself down.
+static var auto := true
 static var volume := 0.8
 static var sensitivity := 1.0
 static var fullscreen := true
@@ -16,6 +18,7 @@ static func load_file() -> void:
 	if c.load(PATH) != OK:
 		return
 	graphics = clampi(int(c.get_value("s", "graphics", graphics)), 0, 3)
+	auto = bool(c.get_value("s", "auto", auto))
 	volume = clampf(float(c.get_value("s", "volume", volume)), 0.0, 1.0)
 	sensitivity = clampf(float(c.get_value("s", "sensitivity", sensitivity)), 0.2, 3.0)
 	fullscreen = bool(c.get_value("s", "fullscreen", fullscreen))
@@ -27,6 +30,6 @@ static func load_file() -> void:
 
 static func save_file() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["graphics", "volume", "sensitivity", "fullscreen", "skill", "champion"]:
-		c.set_value("s", k, {"graphics": graphics, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
+	for k: String in ["graphics", "auto", "volume", "sensitivity", "fullscreen", "skill", "champion"]:
+		c.set_value("s", k, {"graphics": graphics, "auto": auto, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
 	c.save(PATH)

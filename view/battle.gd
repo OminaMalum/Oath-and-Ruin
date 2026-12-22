@@ -77,6 +77,7 @@ func _ready() -> void:
 	sounds.loop("amb_wind", -20.0)
 	sounds.ear("horn_start", -8.0)
 	_leaves()
+	fx.warm()
 	_frame_camera(1.0, 0.0)
 
 
@@ -256,7 +257,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 		var d := 0.3
 		while d < arm:
 			var p := pivot + out * d
-			if Field.clearance(Vector2(p.x, p.z)) < 0.28 and p.y < 5.0:
+			if (Field.clearance(Vector2(p.x, p.z)) < 0.28 and p.y < 5.0) or _in_tower(p):
 				clear = maxf(d - 0.15, 0.7)
 				break
 			d += 0.15
@@ -273,6 +274,14 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 	v.figure.visible = _arm > 0.95
+
+
+func _in_tower(p: Vector3) -> bool:
+	for list: Array in world.towers:
+		for t: Unit in list:
+			if t.alive and Vector2(p.x, p.z).distance_squared_to(t.pos) < 3.6:
+				return true
+	return false
 
 
 func shake(amount: float, at := Vector3.INF) -> void:
@@ -704,10 +713,10 @@ func _on_nova(u: Unit, a: Ability) -> void:
 	fx.ring(v.position, a.radius, hue, 0.6)
 	if a.id == "unbroken_oath":
 		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.35)
-		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 1.6, hue, 0.6)
+		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 0.9, hue, 0.5)
 		fx.burst(v.position, hue, 70, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
 		fx.dust(v.position, 30, 2.6, 7.0)
-		fx.flash(v.chest(), hue, 10.0, 14.0, 0.5)
+		fx.flash(v.chest(), hue, 6.0, 12.0, 0.4)
 		sounds.at("cast_heavy", v.position, 3.0, 0.7)
 		sounds.at("area_land", v.position, 3.0, 0.7)
 		shake(0.9, v.position)

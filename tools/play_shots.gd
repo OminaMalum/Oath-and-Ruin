@@ -36,6 +36,15 @@ func _run() -> void:
 	b.autoplay = true
 	if o.page == "pause":
 		main.open_pause()
+	elif o.page == "vow":
+		b.autoplay = false
+		b.me.offers = ["blood", "hunt", "siege"]
+		b.world.time -= 0.0
+	elif o.page == "board":
+		Input.action_press("board")
+	elif o.page == "aim":
+		b.autoplay = false
+		b.aiming = 1
 	elif o.page == "results":
 		main.open_results(true)
 	if o.page:

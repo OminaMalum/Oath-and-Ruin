@@ -2,6 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## The match interface. Big, still and quiet until something matters.
 
+const VOW_WIDE := 350.0
+
 var battle: Battle
 var plates: Plates
 
@@ -136,6 +138,7 @@ func _paint() -> void:
 	_offer(s)
 	_banner(s)
 	if not battle.me.alive:
+		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 238), 0.6)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "You have fallen", 76, Look.IVORY, 1)
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer, 28, Look.DIM, 1)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40 + 130), str(ceili(battle.me.respawn)), 84, Look.GOLD, 1)
@@ -216,7 +219,7 @@ func _bar(s: Vector2) -> void:
 	if me.shield > 0.0:
 		var sh := clampf(me.shield / me.max_hp, 0.0, 1.0)
 		_face.draw_rect(Rect2(r.position + Vector2(500 * minf(part, 1.0 - sh), 0), Vector2(500 * sh, 30)), Color(1, 1, 1, 0.8))
-	Look.text(_face, Look.bold, Vector2(mid, base - 6), "%d / %d" % [ceili(me.hp), roundi(me.max_hp)], 25, Color.WHITE, 1)
+	Look.text(_face, Look.bold, Vector2(mid, base - 6), "%d / %d" % [ceili(me.hp), ceili(me.max_hp)], 25, Color.WHITE, 1)
 	# Level
 	var lv := Vector2(mid - 312, base - 60)
 	_face.draw_circle(lv, 42, Look.INK)
@@ -265,20 +268,39 @@ func _offer(s: Vector2) -> void:
 	if me.offers.is_empty() or battle.autoplay:
 		return
 	var x := 26.0
-	var y := s.y * 0.5 - 230
-	Look.text(_face, Look.title, Vector2(x, y - 18), "Swear a vow", 46, Look.GOLD)
+	var y := s.y * 0.5 - 250
+	Look.plate(_face, Rect2(x, y, 520, 58), Look.INK, Look.GOLD, 12)
+	Look.text(_face, Look.title, Vector2(x + 24, y + 43), "Swear a vow", 42, Look.GOLD, 0, false)
+	y += 66
 	for i in me.offers.size():
 		var v: Dictionary = Kits.VOWS[me.offers[i]]
-		var r := Rect2(x, y + i * 146, 470, 134)
-		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.93), Color(Look.GOLD, 0.7), 12)
-		_face.draw_texture_rect(Look.icon(me.offers[i]), Rect2(r.position + Vector2(20, 38), Vector2(58, 58)), false, Look.GOLD)
+		var gain := _lines(v.gain)
+		var price := _lines(v.price)
+		var r := Rect2(x, y, 520, 66 + (gain + price) * 27)
+		y += r.size.y + 8
+		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.94), Color(Look.GOLD, 0.7), 12)
+		_face.draw_texture_rect(Look.icon(me.offers[i]), Rect2(r.position.x + 20, r.get_center().y - 29, 58, 58), false, Look.GOLD)
 		Look.text(_face, Look.title, r.position + Vector2(98, 38), v.title, 32, Look.IVORY, 0, false)
-		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 68), v.gain, HORIZONTAL_ALIGNMENT_LEFT, 300, 21, 2, Look.IVORY)
-		var lines := ceili(Look.width(Look.body, v.gain, 21) / 285.0)
-		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 68 + mini(lines, 2) * 26), v.price, HORIZONTAL_ALIGNMENT_LEFT, 300, 21, 1, Look.PRICE)
-		var k := Rect2(r.end.x - 58, r.position.y + 45, 42, 44)
+		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 70), v.gain, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22, -1, Look.IVORY)
+		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 70 + gain * 27), v.price, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22, -1, Look.PRICE)
+		var k := Rect2(r.end.x - 58, r.get_center().y - 22, 42, 44)
 		Look.plate(_face, k, Look.INK, Look.GOLD, 7)
 		Look.text(_face, Look.bold, k.get_center() + Vector2(0, 11), str(i + 1), 30, Look.IVORY, 1, false)
+
+
+func _lines(text: String) -> int:
+	return roundi(Look.body.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22).y / Look.body.get_height(22))
+
+
+## A soft dark band that fades out to both sides, behind big words.
+func _band(r: Rect2, a: float) -> void:
+	var dark := Color(0.02, 0.03, 0.035, a)
+	var none := Color(dark, 0.0)
+	var m := r.size.x * 0.5
+	for x: float in [0.0, m]:
+		var near := none if x == 0.0 else dark
+		var far := dark if x == 0.0 else none
+		_face.draw_polygon(PackedVector2Array([r.position + Vector2(x, 0), r.position + Vector2(x + m, 0), r.position + Vector2(x + m, r.size.y), r.position + Vector2(x, r.size.y)]), PackedColorArray([near, far, far, near]))
 
 
 func _banner(s: Vector2) -> void:
@@ -286,6 +308,7 @@ func _banner(s: Vector2) -> void:
 		return
 	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
 	var y := s.y * 0.215
+	_band(Rect2(s.x / 2 - 620, y - 70, 1240, 146 if _call.sub else 104), 0.62 * k)
 	Look.text(_face, Look.title, Vector2(s.x / 2, y), _call.title, 64, Color(_call.c, k), 1)
 	var w := Look.width(Look.title, _call.title, 64) * 0.5 * k
 	_face.draw_line(Vector2(s.x / 2 - w, y + 18), Vector2(s.x / 2 + w, y + 18), Color(Look.GOLD, 0.7 * k), 2.0)

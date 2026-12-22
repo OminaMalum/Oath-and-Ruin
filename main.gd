@@ -18,6 +18,8 @@ var _pick := ""
 var _sounds: Sounds
 var _cam: Camera3D
 var _drift := 0.0
+var _slow_t := 0.0
+var _slow_n := 0
 
 
 func _ready() -> void:
@@ -291,12 +293,30 @@ func _card(key: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_watch_speed(delta)
 	if _menu_world and _menu_world.visible:
 		_drift += delta
 		_cam.position = Vector3(sin(_drift * 0.16) * 0.22, 1.42 + sin(_drift * 0.11) * 0.05, 40.6)
 		_cam.look_at(Vector3(0.15, 1.12, 35.0))
 		for f: Figure in _cast.values():
 			f.stride(Vector2.ZERO, delta)
+
+
+## Steps the graphics down while a match runs under 50 frames a second.
+func _watch_speed(delta: float) -> void:
+	if battle == null or get_tree().paused or not Settings.auto or Settings.graphics == 0 or battle.autoplay:
+		_slow_t = 0.0
+		_slow_n = 0
+		return
+	_slow_t += delta
+	_slow_n += 1
+	if _slow_t > 6.0:
+		if _slow_n / _slow_t < 50.0:
+			Settings.graphics -= 1
+			Settings.save_file()
+			stage.apply_quality()
+		_slow_t = 0.0
+		_slow_n = 0
 
 
 # --- Match ------------------------------------------------------------------
@@ -392,6 +412,7 @@ func open_settings(back: Callable) -> void:
 	g.select(Settings.graphics)
 	g.item_selected.connect(func(i: int) -> void:
 		Settings.graphics = i
+		Settings.auto = false
 		apply_settings())
 	v.add_child(_row("Graphics", g))
 	v.add_child(_row("Volume", _slider(0.0, 1.0, Settings.volume, func(x: float) -> void:
@@ -438,6 +459,7 @@ func open_results(won: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear()
 	_shade(0.45)
+	battle.hud.visible = false
 	var w := battle.world
 	var me := battle.me
 	var art := Control.new()

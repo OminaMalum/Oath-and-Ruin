@@ -44,5 +44,5 @@ Judge art from `play_shots.gd`, which is the player's own view, not from close u
 
 ## Rules we keep
 
-No generative AI art. Everything outside our own work is in `ASSET_MANIFEST.csv`
+No generative AI art. Everything outside our own work is in `docs/ASSET_MANIFEST.csv`
 with its licence. Teams are teal and scarlet, and those two colours are kept for teams.
