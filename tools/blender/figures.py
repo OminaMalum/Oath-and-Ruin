@@ -313,7 +313,11 @@ def ruinscribe():
         a = rad(-62 + i * (360 - 56) / 8)  # open at the front
         ca, sa = math.cos(a), math.sin(a)
         ring.append(((.168 * ca, .04 + .152 * sa, 1.075), (.245 * ca, .045 + .235 * sa, .78), (.325 * ca, .06 + .32 * sa, .16)))
-    f.sheet(ring, "cloth", "skirt", "pelvis", links=4, rows=12, folds=.028, across=4, trim="gold", color=coat_c, hem=.01)
+    coat = f.sheet(ring, "cloth", "skirt", "pelvis", links=4, rows=24, folds=.028, across=4, trim="gold", color=coat_c, hem=.01)
+    # The coat is dipped in ink: a dark hem with a gold line above it.
+    coat.data.materials.append(material("cloth", (.10, .065, .165))); dip = len(coat.data.materials) - 1
+    for q in coat.data.polygons:
+        if q.material_index == 0 and q.center.z < .42: q.material_index = dip if q.center.z < .38 else 1
     f.sheet([((-.075, -.112, 1.075), (-.085, -.16, .74), (-.10, -.20, .26)), ((.075, -.112, 1.075), (.085, -.16, .74), (.10, -.20, .26))], "team", "stole", "pelvis", links=4, rows=10, folds=.01, across=6, trim="gold")
     for z in (.92, .80, .68):
         f.prism([(0, .032), (.022, 0), (0, -.032), (-.022, 0)], .012, "glow", "stole0_1", M=Matrix.Translation((0, -.17 - (.92 - z) * .13, z)))
@@ -340,7 +344,14 @@ def ruinscribe():
     for x in (-.034, .034): f.box((x, 0, 0), (.012, .165, .205), "leather", "pelvis", bevel=.005)
     f.box((0, .08, 0), (.078, .012, .205), "leather", "pelvis", bevel=.005)
     f.box((.042, 0, 0), (.006, .03, .21), "gold", "pelvis", bevel=.002)
+    for z in (-.09, .09):
+        for y in (-.072, .072): f.box((.040, y, z), (.008, .026, .026), "gold", "pelvis", bevel=.003)
     for o in f.gear[n:]: o.data.transform(Matrix.Translation((.225, .03, .93)) @ Matrix.Rotation(rad(12), 4, "Y"))
+
+    # Rolled scrolls and an ink bottle on the other hip.
+    for i, (y, h) in enumerate(((-.02, .17), (.035, .21), (.085, .15))):
+        f.tube([(-.205, y, .98 - h * .6), (-.212, y, .98 + h * .4)], .018, "bone", "pelvis", seg=10); f.loft([(.965, -.2115, y, .024, .024), (.985, -.2115, y, .024, .024)], "leather", "pelvis", seg=10)
+    f.loft([(.90, -.165, -.115, .024, .024), (.945, -.165, -.115, .026, .026), (.96, -.165, -.115, .011, .011), (.975, -.165, -.115, .013, .013)], "gold", "pelvis", seg=10)
 
     def staff():
         f.tube([(0, 0, -.72), (.006, 0, -.3), (-.005, .004, .1), (.004, 0, .5), (0, 0, .82)], [.013, .016, .017, .017, .02], "wood", seg=9)
