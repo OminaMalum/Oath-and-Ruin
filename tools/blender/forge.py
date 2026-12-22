@@ -67,6 +67,7 @@ def material(name, color=None):
 
 class Figure:
     def __init__(self, arm, meshes, name):
+        self.boots = None  # (height, r, g, b): tint for the body below that height
         self.arm, self.meshes, self.name = arm, list(meshes), name
         arm.name = "Armature"
         self.gear = []
@@ -314,7 +315,7 @@ class Figure:
                 self.tube([Vector(fn(*q)) + (Vector(fn(*q)) - inner).normalized() * thick * .5 for q in lines[e]], rim_r, rim, bone, seg=6, weights=weights)
         return o
 
-    def shell(self, rings, mat, bone=None, axis="z", nu=28, nv=12, **kw):
+    def shell(self, rings, mat, bone=None, axis="z", nu=28, nv=12, arc=None, **kw):
         """A plate that wraps right round a limb through the same rings as
         loft(), but swelling smoothly from one to the next."""
         R = [tuple(q[:5]) + ((q[5],) if len(q) > 5 else (0,)) for q in rings]
@@ -323,14 +324,14 @@ class Figure:
             p0, p1, p2, p3 = (R[max(0, min(len(R) - 1, i + o))] for o in (-1, 0, 1, 2))
             al, cu, cv, ru, rv, ridge = (.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p0, p1, p2, p3))
             al = p1[0] + (p2[0] - p1[0]) * t
-            a = u * math.tau; ca, sa = math.cos(a), math.sin(a)
+            a = math.radians(arc[0] + (arc[1] - arc[0]) * u) if arc else u * math.tau; ca, sa = math.cos(a), math.sin(a)
             x, y = cu + ru * ca, cv + rv * sa
             if ridge and sa < 0: y -= ridge * max(0, 1 - abs(ca) * 2.6) ** 1.3
             return {"z": (x, y, al), "x": (al, x, y), "y": (x, al, y)}[axis]
         c = Vector((0, 0, 0))
         for q in R: c += Vector({"z": (q[1], q[2], q[0]), "x": (q[0], q[1], q[2]), "y": (q[1], q[0], q[2])}[axis]) / len(R)
         kw.setdefault("inner", c)
-        return self.plate(fn, mat, bone, nu=nu, nv=nv, closed=True, **kw)
+        return self.plate(fn, mat, bone, nu=nu, nv=nv, closed=not arc, **kw)
 
     def rivets(self, points, r, mat, bone=None, **kw):
         for q in points: self.ball(q, r, mat, bone, sub=1, smooth=80, **kw)
@@ -338,13 +339,15 @@ class Figure:
     def emblem(self, o, x, z, r, side=1):
         """Lays the PactFall mark on whatever faces the camera: side 1 behind
         the figure, -1 before it."""
+        fresh = "Mark" not in o.data.uv_layers
         uv = (o.data.uv_layers.get("Mark") or o.data.uv_layers.new(name="Mark")).data
         inner = o.data.attributes.get("inner")
         for p in o.data.polygons:
             ok = p.normal.y * side > .15 and not (inner and inner.data[p.index].value)
             for li in p.loop_indices:
                 c = o.data.vertices[o.data.loops[li].vertex_index].co
-                uv[li].uv = ((c.x - x) * -side / (2 * r) + .5, (c.z - z) / (2 * r) + .5) if ok else (9, 9)
+                if ok: uv[li].uv = ((c.x - x) * -side / (2 * r) + .5, (c.z - z) / (2 * r) + .5)
+                elif fresh: uv[li].uv = (9, 9)
 
     # --- finish ------------------------------------------------------------
     def paint(self, o, seed=0):
@@ -361,6 +364,7 @@ class Figure:
         soft = o.get("part", "Gear") == "Gear" and me.materials[0].name.split(".")[0] in ("cloth", "team", "ivory", "leather", "darkleather", "fur")
         col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
         me.color_attributes.active_color = col
+        dip = o.get("dip")
         for i in range(n):
             c = curve[i] / max(cnt[i], 1)
             g = (co[i].z - lo) / max(hi - lo, .001)
@@ -368,7 +372,11 @@ class Figure:
             s = max(.25, min(1.25, s))
             # The road climbs up anything soft that hangs near it.
             mud = max(0.0, 1 - max(0.0, co[i].z) / .42) ** 1.5 * (.75 + .5 * noise.noise(co[i] * 9)) if soft else 0
-            col.data[i].color = (s * (1 - .30 * mud), s * (1 - .42 * mud), s * (1.03 - .05 * g) * (1 - .56 * mud), 1)
+            r, gr, b = s * (1 - .30 * mud), s * (1 - .42 * mud), s * (1.03 - .05 * g) * (1 - .56 * mud)
+            if dip:  # dyed darker toward the hem
+                k = max(0.0, min(1.0, (dip[1] - co[i].z + .05 * noise.noise(co[i] * 7)) / (dip[1] - dip[0]))); k = k * k * (3 - 2 * k)
+                r, gr, b = [q * (1 - k + k * w) for q, w in zip((r, gr, b), dip[2:])]
+            col.data[i].color = (r, gr, b, 1)
 
     def unwrap(self, o):
         """UVs in metres, laid on from the three sides, for the game's surfaces."""
@@ -411,10 +419,13 @@ class Figure:
             for m in o.modifiers:
                 if m.type == "ARMATURE": m.object = self.arm
         body = join(self.meshes, "Body")
+        if body and self.boots: body["boots"] = self.boots
         if baked:
             for o in parts: bake.layers(o)
+            bake.lower_arms(self.arm, 50)
             bake.atlas(parts)
             bake.bake(parts, body, os.path.splitext(path)[0], baked)
+            bake.lower_arms(self.arm, 0)
         bpy.ops.object.select_all(action="DESELECT")
         for o in [self.arm, body, *parts]:
             if o: o.select_set(True)

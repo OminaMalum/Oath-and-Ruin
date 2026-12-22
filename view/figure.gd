@@ -22,7 +22,7 @@ const RUN_SPEED := 5.2
 const WALK_SPEED := 1.5
 const CLOTH := {
 	# stiffness, drag, gravity, joint radius
-	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [2.0, 0.42, 1.2, 0.03], "stole": [1.6, 0.42, 1.4, 0.02],
+	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [2.0, 0.42, 1.2, 0.045], "stole": [1.6, 0.42, 1.4, 0.02],
 	"tail": [2.6, 0.45, 0.7, 0.02], "lash": [0.25, 0.22, 3.2, 0.02],
 	"tabf": [1.6, 0.42, 1.4, 0.02], "tabb": [1.6, 0.42, 1.4, 0.02],
 }
@@ -128,6 +128,9 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 	m.rim_enabled = true
 	m.rim = 0.35
 	m.rim_tint = 0.4
+	# The body carries its baked shadow in its vertex colours.
+	if kind.begins_with("MI_"):
+		m.vertex_color_use_as_albedo = true
 	match kind:
 		"team":
 			m.albedo_color = TEAM[team]

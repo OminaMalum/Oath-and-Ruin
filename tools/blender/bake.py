@@ -9,7 +9,7 @@ UV layers while building: Atlas (whole figure), Tile (metres, for the woven and
 brushed surfaces), Etch (runs along a border), Mark (the emblem).
 """
 import bpy, bmesh, math, os
-from mathutils import Vector
+from mathutils import Vector, Quaternion
 from mathutils.bvhtree import BVHTree
 import numpy as np
 
@@ -32,24 +32,36 @@ def layers(o):
         me.uv_layers.new(name=name).data.foreach_set("uv", kept[name])
 
 
-def buried(o, tree, reach=.045):
+def lower_arms(arm, angle):
+    """Figures are built with the arms straight out and never seen like that,
+    so shadows are baked with the arms hanging."""
+    for side, s in (("l", 1), ("r", -1)):
+        b = arm.pose.bones["upperarm_" + side]; b.rotation_mode = "QUATERNION"
+        rest = b.bone.matrix_local.to_quaternion()
+        turn = Quaternion((0, 1, 0), math.radians(angle * s))
+        b.rotation_quaternion = rest.inverted() @ turn @ rest
+    bpy.context.view_layer.update()
+
+
+def buried(polygons, tree, reach=.045):
     """Faces nobody can see: every way out of them is blocked close by."""
-    out = set(); mw = o.matrix_world
+    out = set()
     ways = [Vector((math.cos(a) * r, math.sin(a) * r, h)) for r, h, n in ((.0, 1, 1), (.6, .8, 5), (.92, .38, 7)) for a in [math.tau * i / n for i in range(n)]]
-    for p in o.data.polygons:
+    for p in polygons:
         n = p.normal; q = n.to_track_quat("Z", "X"); c = p.center + n * .0006
         if all(tree.ray_cast(c, q @ w, reach)[0] is not None for w in ways): out.add(p.index)
     # A limb that bends shows a little of what it hid, so keep the first row in.
     for _ in range(3):
-        seen = {v for p in o.data.polygons if p.index not in out for v in p.vertices}
-        out = {i for i in out if not any(v in seen for v in o.data.polygons[i].vertices)}
+        seen = {v for p in polygons if p.index not in out for v in p.vertices}
+        out = {i for i in out if not any(v in seen for v in polygons[i].vertices)}
     return out
 
 
 def atlas(parts):
     """Unwraps every visible face; the rest share a plain patch in the corner."""
     for o in parts:
-        bm = bmesh.new(); bm.from_mesh(o.data); lost = buried(o, BVHTree.FromBMesh(bm)); bm.free()
+        posed = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = posed.to_mesh()
+        bm = bmesh.new(); bm.from_mesh(me); lost = buried(me.polygons, BVHTree.FromBMesh(bm)); bm.free(); posed.to_mesh_clear()
         me = o.data; me.uv_layers.active = me.uv_layers["Atlas"]
         inner = me.attributes.get("inner")
         for p in me.polygons:
@@ -160,7 +172,7 @@ def bake(parts, body, path, size=2048):
         for i, m in enumerate(mats): o.data.materials[i] = m
     for o in parts: o.hide_render = not o.name.startswith("Gear")
     if body:
-        body.hide_render = False; me = body.data; col = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER"); me.color_attributes.active_color = col
+        body.hide_render = False; me = body.data; col = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER"); me.color_attributes.active_color = col; me.color_attributes.render_color_index = 0; me.color_attributes.active_color_index = 0
         for m in me.materials:
             m.node_tree.nodes.active = None
         sc.world = sc.world or bpy.data.worlds.new("w"); sc.world.light_settings.distance = .16
@@ -168,7 +180,10 @@ def bake(parts, body, path, size=2048):
         sc.cycles.samples = 32
         bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
         a = np.empty(len(col.data) * 4, np.float32); col.data.foreach_get("color", a); a = a.reshape(-1, 4)
-        a[:, :3] = .30 + .70 * a[:, :3] ** .8; a[:, 3] = 1; col.data.foreach_set("color", a.ravel())
+        a[:, :3] = .30 + .70 * a[:, :3] ** .8; a[:, 3] = 1
+        if "boots" in body:  # leather below the knee, whatever the outfit was dyed
+            top, *tint = body["boots"]; z = np.array([me.vertices[l.vertex_index].co.z for l in me.loops]); a[z < top, :3] *= tint
+        col.data.foreach_set("color", a.ravel())
     for o in parts:
         for n in ("Etch", "Mark"): o.data.uv_layers.remove(o.data.uv_layers[n])
         if "inner" in o.data.attributes: o.data.attributes.remove(o.data.attributes["inner"])

@@ -51,9 +51,11 @@ func _shoot(key: String, team: int, env: Environment, cam: Camera3D) -> void:
 		f.rest("Idle_Loop")
 	var d: Array = FRAME[key]
 	f.rotation.y = PI + deg_to_rad(d[2])
+	RenderingServer.render_loop_enabled = false
 	for i in 40:
 		f.stride(Vector2.ZERO, 1 / 30.0)
 		await process_frame
+	RenderingServer.render_loop_enabled = true
 	var head := f.bone_at("Head")
 	var tall: float = Figure.SCALE[key]
 	cam.look_at_from_position(head + Vector3(0, (d[0] + d[3]) * tall, d[1] * 1.55), head + Vector3(0, d[0] * tall, 0))
