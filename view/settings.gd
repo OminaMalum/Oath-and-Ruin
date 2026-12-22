@@ -61,9 +61,9 @@ static func played(key: String, won: bool) -> void:
 	save_file()
 
 
-## "5 matches, 3 won", or nothing before the first.
+## "3 of 5 won", or nothing before the first.
 static func record_line(key: String) -> String:
 	var r := Vector2i(record.get(key, Vector2i.ZERO))
 	if r.x == 0:
 		return ""
-	return "%d %s, %d won" % [r.x, "match" if r.x == 1 else "matches", r.y]
+	return "%d of %d won" % [r.y, r.x]

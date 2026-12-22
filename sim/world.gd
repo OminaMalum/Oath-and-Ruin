@@ -1063,6 +1063,8 @@ func _revive(u: Unit) -> void:
 	u.slow_t = 0.0
 	u.root_t = 0.0
 	u.guard_t = 0.0
+	u.inscribed_t = 0.0
+	u.quarry = 0
 	u.queued = -1
 	event.emit("revive", {"unit": u})
 
