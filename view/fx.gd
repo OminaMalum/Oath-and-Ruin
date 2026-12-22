@@ -293,7 +293,8 @@ func scar(at: Vector3, radius: float, c: Color, yaw := 0.0, furrow := false, sta
 func shatter(at: Vector3, power: float, c: Color, yaw := 0.0, furrow := false) -> void:
 	scar(at, 1.3 + power * 1.5, c, yaw, furrow)
 	add_child(Shards.make(at + Vector3(0, 0.15, 0), Stage.rock(), int(6 + power * 10), 3.5 + power * 2.5, 0.20 + power * 0.10, 1.4))
-	dust(at, int(12 + power * 14), 1.4 + power * 0.8, 3.5 + power * 2.5)
+	if power < 1.5:
+		dust(at, int(12 + power * 14), 1.4 + power * 0.8, 3.5 + power * 2.5)
 	burst(at + Vector3(0, 0.1, 0), Color(1.0, 0.66, 0.32), int(14 + power * 20), 7.0 + power * 4.0, 0.07, 0.45, Vector3.UP, 75.0, 14.0)
 
 

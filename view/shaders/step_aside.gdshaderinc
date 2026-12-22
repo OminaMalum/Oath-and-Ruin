@@ -14,3 +14,15 @@ void step_aside(vec3 at, vec3 eye, vec2 dot_at) {
 	float grain = fract(52.9829189 * fract(dot(floor(dot_at), vec2(0.06711056, 0.00583715))));
 	if (grain < gone) { discard; }
 }
+
+// A foe between the eye and the champion goes thin, never quite away.
+void body_aside(vec3 at, vec3 eye, vec2 dot_at) {
+	vec3 to = hero.xyz - eye;
+	float reach = length(to);
+	vec3 way = to / max(reach, 0.01);
+	float along = dot(at - eye, way);
+	float side = length(at - eye - way * along);
+	float gone = smoothstep(reach - 0.9, reach - 1.6, along) * smoothstep(1.7, 0.9, side) * min(hero.w, 1.0) * 0.8;
+	float grain = fract(52.9829189 * fract(dot(floor(dot_at), vec2(0.06711056, 0.00583715))));
+	if (grain < gone) { discard; }
+}

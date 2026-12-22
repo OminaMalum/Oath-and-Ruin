@@ -21,6 +21,7 @@ var autoplay := false
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
+var _thin := false
 var camera: Camera3D
 var views := {}
 ## Slot whose reach is being shown, or -1.
@@ -159,6 +160,7 @@ func _leaves() -> void:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("hero", Vector4.ZERO)
+	Figure.thin(false)
 	world.close()
 	Engine.time_scale = 1.0
 
@@ -391,6 +393,9 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
 	var deep := clampf(0.4 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
+	if _thin != (_over < 0.0 and not opening):
+		_thin = not _thin
+		Figure.thin(_thin)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	_kick_v += (-_kick * 190.0 - _kick_v * 19.0) * minf(delta, 0.03)
@@ -829,7 +834,6 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 	var own := u == me
 	match a.id:
 		"doorsteel":
-			fx.slash(v.position + Vector3(0, 1.2, 0), yaw, a.reach * (0.8 if big else 1.0), a.arc * (0.35 if big else 0.95), Color(hue, 0.55), 0.24, u.swing == 1, [0.06, -0.16, 0.0][u.swing - 1])
 			sounds.at("swing_heavy", v.position, -4.0, 0.72 if big else 0.85)
 			if big:
 				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.3
@@ -840,27 +844,22 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			if own:
 				kick([Vector2(0.9, 0.0), Vector2(-0.9, 0.1), Vector2(0.0, -1.3)][u.swing - 1])
 		"twin_knives":
-			fx.slash(v.position + Vector3(0, 1.2, 0), yaw, a.reach, a.arc, hue, 0.17, v.cut, 0.35)
-			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach * 0.85, a.arc * 0.8, hue, 0.2, not v.cut, -0.35)
 			sounds.at("swing", v.position, -7.0, 1.35)
 		"ember_knife":
 			sounds.at("cast_arrow", v.position, -4.0, 1.3)
 			fx.flash(v.muzzle(), Color(1.0, 0.55, 0.25), 1.6, 4.0, 0.14)
 		"cinder_dash", "last_debt":
 			fx.dust(v.position + Vector3(0, 0.2, 0), 16, 1.4, 3.5)
-			_trail(v, Color(1.0, 0.55, 0.25))
-			_trail(v, hue)
+			_trail(v, Color(1.0, 0.45, 0.18))
 			sounds.at("dash", v.position, -2.0, 1.2 if a.id == "cinder_dash" else 0.75)
 			if a.id == "last_debt":
-				fx.flash(chest, hue, 5.0, 8.0, 0.3)
+				fx.flash(chest, hue, 1.8, 5.0, 0.2)
 				sounds.at("cast_heavy", v.position, -2.0, 1.3)
 				if own:
 					shake(0.4)
 		"clear_the_hall":
 			var round := a.arc >= 360.0
-			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach, minf(a.arc * 1.15, 340.0), hue, 0.34, true, 0.0)
 			if round:
-				fx.slash(v.position + Vector3(0, 1.0, 0), yaw + PI, a.reach, 340.0, hue, 0.4, true, 0.0)
 				fx.ring(v.position, a.reach, hue, 0.45)
 			# The wind of it peels the dust off the floor along the whole sweep.
 			for i in (12 if round else 5):
@@ -923,14 +922,18 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			var half := deg_to_rad(a.arc) * 0.6
 			var c := Chain.make(v.muzzle, v.muzzle, hue)
 			c.to = func() -> Vector3:
-				var k := clampf(c.age / 0.19, 0.0, 1.0)
+				# It whips across, cracks at the end and is dragged home.
+				var k := ease(clampf(c.age / 0.17, 0.0, 1.0), 0.6)
 				var turn := yaw + lerpf(-half, half, 1.0 - k if back else k)
-				var far := a.reach * (0.55 + 0.45 * sin(k * PI))
-				return v.position + Vector3(-sin(turn) * far, 1.1, -cos(turn) * far)
-			c.left = 0.19
-			c.sag = -0.25
+				var far := a.reach * (0.6 + 0.4 * sin(minf(k, 0.75) / 0.75 * PI * 0.5))
+				var side := Vector3(cos(turn), 0, -sin(turn)) * (1.0 if back else -1.0)
+				c.curl = side * -1.1 * (1.0 - k) + Vector3(0, 0.35 * (1.0 - k), 0)
+				var spent := smoothstep(0.17, 0.27, c.age)
+				c.sag = 0.45 * spent
+				return v.position + Vector3(-sin(turn) * far, lerpf(lerpf(1.35, 0.85, k), 0.15, spent), -cos(turn) * far)
+			c.left = 0.27
 			add_child(c)
-			fx.slash(v.position + Vector3(0, 1.1, 0), yaw, a.reach, a.arc * (1.3 if big else 1.0), hue, 0.3 if big else 0.22, back)
+			fx.slash(v.position + Vector3(0, 1.1, 0), yaw, a.reach, a.arc * (1.3 if big else 1.0), Color(hue, 0.30 if big else 0.16), 0.26 if big else 0.18, back)
 			sounds.at("chain_lash", v.position, -3.0 if big else -6.0, 0.85 if big else 1.0)
 			if big:
 				fx.flash(v.position + Vector3(dir.x * 3.0, 1.1, dir.y * 3.0), hue, 3.0, 6.0)
@@ -1149,7 +1152,6 @@ func _on_nova(u: Unit, a: Ability) -> void:
 	elif a.id == "threshold":
 		var front := v.position - v.figure.global_basis.z * 0.55
 		fx.shatter(front, 0.5, hue)
-		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.3)
 		sounds.at("area_land", front, -3.0, 1.15)
 		sounds.at("ward_rise", v.position, -4.0)
 		for f in world.champions:
@@ -1161,11 +1163,12 @@ func _on_nova(u: Unit, a: Ability) -> void:
 	elif a.id == "last_door":
 		fx.shatter(v.position, 2.2, hue)
 		fx.palisade(v.position, a.radius * 0.82, 15, 1.5, hue)
-		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.35)
-		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 0.9, hue, 0.5)
-		fx.burst(v.position, hue, 70, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
-		fx.dust(v.position, 30, 2.6, 7.0)
-		fx.flash(v.chest(), hue, 6.0, 12.0, 0.4)
+		fx.burst(v.position, hue, 50, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
+		# Dust along the ring of doors, never over the man in the middle.
+		for i in 8:
+			var way := Vector3(sin(i * TAU / 8.0), 0, cos(i * TAU / 8.0))
+			fx.dust(v.position + way * a.radius * 0.8, 4, 1.4, 1.5)
+		fx.flash(v.position + Vector3(0, 0.4, 0), hue, 3.0, 10.0, 0.3)
 		sounds.at("cast_heavy", v.position, 3.0, 0.7)
 		sounds.at("area_land", v.position, 3.0, 0.7)
 		shake(0.9, v.position)
@@ -1234,10 +1237,9 @@ func _on_hit(d: Dictionary) -> void:
 		var side := (at - from).normalized().cross(Vector3.UP)
 		for tilt: float in [1.0, -1.0]:
 			var arm := side * 2.6 + Vector3(0, 1.9 * tilt, 0)
-			fx.beam(at - arm, at + arm, 0.32, Color(1.0, 0.5, 0.25), 0.45)
-			fx.beam(at + arm, at - arm, 0.32, hue, 0.45)
+			fx.beam(at - arm, at + arm, 0.16, Color(1.0, 0.5, 0.25), 0.4)
 		fx.ring(v.position, 3.0, Color(1.0, 0.5, 0.25), 0.4)
-		fx.flash(at, Color(1.0, 0.5, 0.25), 6.0, 9.0, 0.3)
+		fx.flash(at, Color(1.0, 0.5, 0.25), 2.6, 7.0, 0.22)
 	var loud := 0.0 if by == me or v.u == me else -9.0
 	match a.shape:
 		Ability.Shape.ARC, Ability.Shape.DASH:

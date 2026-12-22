@@ -8,6 +8,7 @@ const MOST := 160
 
 var from: Callable  ## -> Vector3
 var to: Callable  ## -> Vector3
+var curl := Vector3.ZERO  ## How far the middle trails behind a swing.
 var sag := 0.0  ## How far the middle hangs.
 var left := INF  ## Seconds before it lets go.
 var until: Callable  ## Lets go when this turns true.
@@ -50,7 +51,7 @@ static func _metal(hue: Color) -> StandardMaterial3D:
 		_iron.roughness = 0.35
 		_iron.emission_enabled = true
 		_iron.emission = hue
-		_iron.emission_energy_multiplier = 0.55
+		_iron.emission_energy_multiplier = 0.8
 	return _iron
 
 
@@ -138,7 +139,7 @@ func string(a: Vector3, b: Vector3) -> void:
 	var before := a
 	for i in n:
 		var k := (i + 1.0) / n
-		var p := a + way * k - Vector3(0, sag * 4.0 * k * (1.0 - k), 0)
+		var p := a + way * k + (curl - Vector3(0, sag, 0)) * 4.0 * k * (1.0 - k)
 		var z := p - before
 		if z.length_squared() < 0.00001:
 			z = Vector3.FORWARD

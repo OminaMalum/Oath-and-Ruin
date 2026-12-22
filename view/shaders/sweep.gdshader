@@ -4,11 +4,15 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D brush : repeat_enable;
 void fragment() {
-	float streaks = texture(brush, vec2(UV.x * 0.35, UV.y * 1.6)).r;
-	float across = smoothstep(0.0, 0.7, UV.y);
-	float age = 1.0 - UV.x;
-	float a = age * age * across * smoothstep(0.1, 0.8, streaks + UV.y * 0.5) * COLOR.a;
-	float rim = smoothstep(0.86, 1.0, UV.y) * age;
-	ALBEDO = mix(tint.rgb, vec3(1.0), rim * 0.7) * (0.8 + rim * 2.2);
+	float age = UV.x;
+	// Full width at the blade, then it closes on the line the tip drew.
+	float low = mix(0.30, 0.97, pow(clamp(age, 0.0, 1.0), 0.6));
+	float across = smoothstep(low, low + 0.30, UV.y);
+	float streaks = texture(brush, vec2(age * 0.25, UV.y * 2.3)).r;
+	float fine = texture(brush, vec2(age * 0.5 + 0.3, UV.y * 6.1)).r;
+	float torn = smoothstep(0.25 + age * 0.35, 0.85, streaks * 0.7 + fine * 0.5);
+	float rim = smoothstep(0.90, 0.985, UV.y) * (1.0 - smoothstep(0.985, 1.0, UV.y));
+	float a = (across * torn * 0.42 + rim * 0.75) * pow(1.0 - age, 1.6) * COLOR.a;
+	ALBEDO = mix(tint.rgb * tint.rgb, vec3(1.0), rim * 0.6) * (1.0 + rim);
 	ALPHA = clamp(a * tint.a, 0.0, 1.0);
 }

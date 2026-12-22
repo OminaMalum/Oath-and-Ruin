@@ -262,6 +262,16 @@ func wear(part: float) -> void:
 			m.set_shader_parameter("wound", part)
 
 
+## Skin, hair and eyes thin out close to the eye, as the gear shader does, so
+## a hood never fades and leaves a bare head behind.
+static func thin(on: bool) -> void:
+	for m: Material in _mats.values():
+		if m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if on else BaseMaterial3D.DISTANCE_FADE_DISABLED
+			m.distance_fade_min_distance = 3.2
+			m.distance_fade_max_distance = 5.4
+
+
 ## A brief white flash over the whole figure.
 func overlay(mat: Material) -> void:
 	for m in meshes:
@@ -369,7 +379,10 @@ func act(clip: String, at: float, lead: float, hold := false, rest := 1.0, whole
 	var g := _tree.tree_root as AnimationNodeBlendTree
 	(g.get_node("act%d" % _slot) as AnimationNodeAnimation).animation = clip
 	(g.get_node("shot%d" % _slot) as AnimationNodeOneShot).fadeout_time = 0.0 if hold else 0.25 * rest
-	_tree["parameters/rate%d/scale" % _slot] = clampf(at / maxf(lead, 0.02), 0.3, 6.0)
+	# The body is drawn a frame or two after the rules move on, so a strike sets
+	# off that much early and is on its mark when the blow lands.
+	var late := minf(get_process_delta_time(), 0.034) * 1.5
+	_tree["parameters/rate%d/scale" % _slot] = clampf(at / maxf(lead - late, lead * 0.6), 0.3, 6.0)
 	_tree["parameters/shot%d/request" % _slot] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 	if _slot == 0:
 		# The new move lies under the old one, so the old one has to get out of the way at once.
@@ -386,6 +399,7 @@ func follow_through(rate := 1.0) -> void:
 func bite(seconds: float) -> void:
 	if _dead or _tree.process_mode == PROCESS_MODE_DISABLED:
 		return
+	await get_tree().process_frame
 	_tree.process_mode = PROCESS_MODE_DISABLED
 	await get_tree().create_timer(seconds, false).timeout
 	_tree.process_mode = PROCESS_MODE_INHERIT

@@ -222,7 +222,7 @@ func _status(delta: float) -> void:
 			figure.stop_act()
 		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
-		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.75))
+		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.32 if mine else 0.7))
 		b.position.y = height * 0.5
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:
@@ -264,7 +264,7 @@ func _doors() -> Node3D:
 	for i in 4:
 		var s := MeshInstance3D.new()
 		s.mesh = c
-		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36))
+		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36, 0.38 if mine else 0.9))
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := i * TAU / 4.0
 		s.position = Vector3(sin(a), 0, cos(a)) * 1.05
@@ -343,12 +343,16 @@ func begin(a: Ability) -> void:
 		_bow_t = 0.001
 		_bow_lead = a.windup
 	var own := _own_move(a)
+	_last_own = own
 	if figure.has_clip(own):
 		# Our own moves are posed to the ability's timing, so they run as they are.
-		figure.act(own, 1.0, 1.0, false, 1.0, own in WHOLE or a.walk <= 0.4)
+		figure.act(own, a.windup, a.windup, false, 1.0, own in WHOLE or a.walk <= 0.4)
 		_cut_air(own, a)
 	elif a.clip != "bow":
 		figure.act(a.clip, a.clip_at, a.windup)
+
+
+var _last_own := ""
 
 
 ## Moves that take the whole body, so running legs never cut into them.
@@ -375,16 +379,18 @@ func _own_move(a: Ability) -> String:
 
 ## A weapon that swings draws its own path.
 func _cut_air(clip: String, a: Ability) -> void:
-	if not Figure.BLADE.has(u.key) or a.shape == Ability.Shape.NOVA or clip == "breach" or not is_inside_tree():
+	if not Figure.BLADE.has(u.key) or a.shape != Ability.Shape.ARC or not is_inside_tree():
 		return
 	for i in (Figure.BLADE[u.key] as Array).size():
-		var s := Sweep.make(figure.blade.bind(i), Color(1.0, 0.86, 0.62) if u.key == "oathwarden" else Battle.HUE[u.key], a.windup + 0.28)
+		var s := Sweep.make(figure.blade.bind(i), Color(1.0, 0.86, 0.62) if u.key == "oathwarden" else Battle.HUE[u.key], a.windup)
 		fx.add_child(s)
 
 
 func release(a: Ability) -> void:
 	if figure == null:
 		_heart.create_tween().tween_property(_heart, "scale", Vector3.ONE, 0.18)
+	elif figure.has_clip(_last_own) and u.is_champion():
+		figure.follow_through(1.0)
 	elif a.clip != "bow" and not u.is_champion():
 		figure.follow_through(1.15)
 

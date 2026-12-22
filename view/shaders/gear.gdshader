@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "step_aside.gdshaderinc"
 // Everything a figure wears. UV is the figure's own baked atlas, UV2 is in
 // metres and carries the woven, tanned or brushed surface.
 
@@ -19,6 +20,7 @@ uniform float wear = 0.6;
 uniform float rim_power = 0.35;
 
 void fragment() {
+	if (!IN_SHADOW_PASS) { body_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec3 m = texture(mask, UV).rgb;
 	// The figure is baked standing still; in motion no corner is ever this black.
 	m.r = 0.30 + 0.70 * m.r;

@@ -7,14 +7,16 @@ const FINE := 8  ## Pieces between two frames, so a fast swing stays round.
 
 var ends := Callable()  ## Gives the weapon's inner and outer end and the body's middle, in the world.
 var left := 0.3
+var wait := 0.0  ## The wind up leaves no light, only the cut does.
 var _path: Array[Array] = []  ## inner, outer, age, middle of the body
 var _sheet := ImmediateMesh.new()
 
 
-static func make(points: Callable, hue: Color, seconds: float) -> Sweep:
+static func make(points: Callable, hue: Color, windup: float) -> Sweep:
 	var s := Sweep.new()
 	s.ends = points
-	s.left = seconds
+	s.wait = maxf(windup - 0.13, 0.0)
+	s.left = windup + 0.10
 	s.mesh = s._sheet
 	s.top_level = true
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -27,14 +29,17 @@ static func make(points: Callable, hue: Color, seconds: float) -> Sweep:
 
 func _process(delta: float) -> void:
 	left -= delta
+	wait -= delta
 	for p in _path:
 		p[2] += delta
 	while not _path.is_empty() and _path[0][2] > LIFE:
 		_path.pop_front()
+	if wait > 0.0:
+		return
 	if left > 0.0 and ends.is_valid():
 		var e: Array = ends.call()
 		if _path.is_empty() or (_path[-1][1] as Vector3).distance_squared_to(e[1]) > 0.0004:
-			_path.append([e[0], e[1], 0.0, e[2]])
+			_path.append([e[0], e[1], 0.0, e[2], delta])
 	elif _path.is_empty():
 		queue_free()
 		return
@@ -46,7 +51,7 @@ func _process(delta: float) -> void:
 		var b: Array = _path[i]
 		var c: Array = _path[i - 1]
 		# Only a moving edge leaves light.
-		var quick := smoothstep(0.03, 0.22, (b[1] as Vector3).distance_to(c[1]))
+		var quick := smoothstep(5.0, 13.0, (b[1] as Vector3).distance_to(c[1]) / maxf(b[4], 0.001))
 		for n in FINE:
 			var k := float(n) / FINE
 			for side in 2:

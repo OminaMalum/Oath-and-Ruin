@@ -20,6 +20,7 @@ void fragment() {
 	if (mode == 2) {
 		float w = mix(0.9, 0.15, fill) * radius * 0.22;
 		float at = fill * radius;
+		w = min(w, at * 0.22);  // It is a ring from the first moment, never a disc.
 		ink = smoothstep(at - w * 2.2, at, d) * (1.0 - smoothstep(at, at + 0.08, d)) * (0.6 + n * 0.7);
 		glow = ink;
 	} else {
