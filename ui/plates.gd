@@ -6,6 +6,8 @@ var battle: Battle
 var _numbers: Array[Dictionary] = []
 var _hit_t := 0.0
 var _kill_t := 0.0
+var _raise := {}  ## How far each champion's plate has moved up to clear another.
+var _step := 0.0
 
 
 func _ready() -> void:
@@ -14,6 +16,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_step = delta
 	_hit_t -= delta
 	_kill_t -= delta
 	for i in range(_numbers.size() - 1, -1, -1):
@@ -60,6 +63,7 @@ func _draw() -> void:
 		return
 	var cam := battle.camera
 	var eye := battle.views[battle.me.id] as UnitView
+	var champions: Array[Dictionary] = []
 	for id: int in battle.views:
 		var v: UnitView = battle.views[id]
 		var u := v.u
@@ -74,7 +78,12 @@ func _draw() -> void:
 		var spot := cam.unproject_position(top)
 		if u.kind == Unit.Kind.COLOSSUS:
 			spot.y = maxf(spot.y, 128.0)
-		_bar(u, spot, clampf(1.25 - far / 55.0, 0.65, 1.1))
+		var k := clampf(1.25 - far / 55.0, 0.65, 1.1)
+		if u.is_champion() and u != battle.me:
+			champions.append({"u": u, "at": spot, "k": k, "far": far})
+		else:
+			_bar(u, spot, k)
+	_champions(champions)
 	for n in _numbers:
 		if cam.is_position_behind(n.at):
 			continue
@@ -89,6 +98,27 @@ func _draw() -> void:
 		Look.text(self, Look.bold, p, ("+" if n.has("heal") else "") + str(roundi(n.amount)), size, Color(c, clampf((0.95 - k) * 4.0, 0.0, 1.0)), 1)
 	if battle.me.alive:
 		_crosshair()
+
+
+## Draws the champions' plates over the soldiers'. The nearest keeps its place
+## and any it would cover slides up to sit above it.
+func _champions(list: Array[Dictionary]) -> void:
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
+	var taken: Array[Rect2] = []
+	var kept := {}
+	for e in list:
+		var k: float = e.k
+		var box := Rect2(e.at + Vector2(-92, -42) * k, Vector2(160, 46) * k)
+		var free := box
+		for i in taken.size():
+			for t in taken:
+				if free.intersects(t):
+					free.position.y = t.position.y - free.size.y - 1.0
+		taken.append(free)
+		var id: int = e.u.id
+		kept[id] = lerpf(_raise.get(id, 0.0), free.position.y - box.position.y, 1.0 - exp(-12.0 * _step))
+		_bar(e.u, e.at + Vector2(0, kept[id]), k)
+	_raise = kept
 
 
 func _bar(u: Unit, at: Vector2, k: float) -> void:
