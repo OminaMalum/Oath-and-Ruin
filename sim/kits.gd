@@ -3,7 +3,7 @@ class_name Kits
 
 const S := Ability.Shape
 
-const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper"]
+const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper", "ashrunner"]
 ## Ability slots: 0 basic, 1 Q, 2 E, 3 F, 4 R.
 const ULT_LEVEL := 4
 const MAX_LEVEL := 10
@@ -41,6 +41,14 @@ const CHAMPIONS := {
 		"passive": "Last Light",
 		"passive_text": "His healing is half again as strong on allies below 40% health.",
 		"beat": "Fight outside his circle of light, and strike him before the wounded.",
+	},
+	"ashrunner": {
+		"title": "Ashrunner", "name": "Neris Vale", "role": "Duelist",
+		"line": "She burned the archive. The debts did not burn with it.",
+		"hp": 920.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
+		"passive": "Exposed Seam",
+		"passive_text": "Her blows from behind deal 35% more to champions.",
+		"beat": "Turn to face her and stay near your friends. She breaks if she is held.",
 	},
 }
 
@@ -120,6 +128,23 @@ const ABILITIES := {
 			"cooldown": 70.0, "walk": 0.2, "radius": 9.0, "reach": 0.0, "slow": 0.45, "slow_t": 1.5, "tag": "cleanse", "ai": "rescue",
 			"clip": "Spell_Simple_Enter", "clip_at": 0.4, "text": "Call the fire back. Allies are healed and freed from stuns and slows. Enemies burn."},
 	],
+	"ashrunner": [
+		{"id": "twin_knives", "title": "Twin Knives", "shape": S.ARC, "basic": true, "damage": 52.0, "windup": 0.13, "recover": 0.13,
+			"cooldown": 0.52, "walk": 0.9, "reach": 3.0, "arc": 110.0, "tag": "seam", "ai": "close",
+			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Quick cuts in front of you. From behind they deal 35% more."},
+		{"id": "ember_knife", "title": "Ember Knife", "shape": S.BOLT, "damage": 80.0, "windup": 0.2, "recover": 0.14,
+			"cooldown": 7.0, "walk": 0.7, "reach": 17.0, "speed": 42.0, "width": 0.35, "slow": 0.35, "slow_t": 1.8, "tag": "seam",
+			"clip": "Spell_Simple_Shoot", "clip_at": 0.13, "text": "Throw a burning knife that slows the first enemy it hits."},
+		{"id": "cinder_dash", "title": "Cinder Dash", "shape": S.DASH, "damage": 85.0, "windup": 0.08, "recover": 0.08,
+			"cooldown": 9.0, "walk": 0.0, "reach": 7.5, "speed": 27.0, "width": 0.9, "tag": "pass_through", "ai": "dive",
+			"clip": "Sword_Dash", "clip_at": 0.3, "text": "Cut straight through enemies and come out behind them."},
+		{"id": "ash_veil", "title": "Ash Veil", "shape": S.NOVA, "damage": 40.0, "windup": 0.06, "recover": 0.06,
+			"cooldown": 15.0, "walk": 1.0, "radius": 4.0, "reach": 0.0, "slow": 0.4, "slow_t": 1.5, "guard": 0.35, "guard_t": 2.5, "haste": 0.3, "haste_t": 2.5, "tag": "self_only", "ai": "team",
+			"clip": "Spell_Simple_Enter", "clip_at": 0.2, "text": "Burst into ash. You run faster and take 35% less damage. Enemies close by are slowed."},
+		{"id": "last_debt", "title": "Last Debt", "shape": S.DASH, "damage": 170.0, "windup": 0.3, "recover": 0.2,
+			"cooldown": 60.0, "walk": 0.3, "reach": 12.0, "speed": 40.0, "width": 1.1, "tag": "last_debt", "ai": "finish",
+			"clip": "Sword_Dash", "clip_at": 0.3, "text": "A long, deadly rush. It hits harder the more health the champion has lost, up to double."},
+	],
 }
 
 const UNITS := {
@@ -154,19 +179,20 @@ const BOT_VOWS := {
 	"ruinscribe": ["hours", "ruin", "hunt", "defiance", "wind"],
 	"thornwright": ["ruin", "embers", "echo", "siege", "hunt"],
 	"lanternkeeper": ["hours", "defiance", "iron", "wind", "thorns"],
+	"ashrunner": ["hunt", "blood", "ruin", "defiance", "wind"],
 }
 
 static var _cache := {}
 
 
-## Three champions for a side. `first` leads and the seed picks who sits out.
+## Three champions for a side. `first` leads and the seed picks who joins.
 ## Both sides bring the same three, so no match is lost on the pick.
 static func party(first: String, random_seed: int) -> Array[String]:
 	var others := ORDER.filter(func(k: String) -> bool: return k != first)
-	others.remove_at(posmod(random_seed, others.size()))
-	var out: Array[String] = [first]
-	out.append_array(others)
-	return out
+	var a := posmod(random_seed, others.size())
+	@warning_ignore("integer_division")
+	var b := (a + 1 + posmod(random_seed / others.size(), others.size() - 1)) % others.size()
+	return [first, others[a], others[b]]
 
 
 static func abilities(champion: String) -> Array[Ability]:

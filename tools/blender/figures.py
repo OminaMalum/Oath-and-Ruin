@@ -377,6 +377,66 @@ def thornwright():
     return f
 
 
+def ashrunner():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Female_Peasant.gltf")
+    def soot(c):
+        g = c.mean(1, keepdims=True)
+        return (.07 + g * .42).clip(0, .4) * np.array([[1.0, .97, .98]])
+    recolor("Peasant_BaseColor", soot)
+    f = Figure(arm, body, "ashrunner")
+    slim_legs(f, body, .9)
+    ash, coal, hide = (.33, .335, .36), (.17, .165, .185), (.27, .165, .115)
+    H = f.at("Head")
+    # A close cowl swept back to a point, and a pale mask with two lit slits.
+    f.ball((0, H.y - .02, 1.635), .098, "void", "Head", scale=(.9, .98, 1.15), sub=3)
+    f.loft([(1.50, 0, .01, .105, .112), (1.58, 0, .0, .108, .122), (1.66, 0, -.005, .114, .134), (1.73, 0, .004, .106, .128), (1.782, 0, .02, .078, .096), (1.806, 0, .04, .012, .014)], "cloth", "Head", seg=26, arc=(-52, 232), thick=.012, caps=False, color=coal)
+    f.tube([(0, .05, 1.755), (0, .14, 1.755), (0, .22, 1.70), (0, .27, 1.62)], [.07, .05, .028, .003], "cloth", "Head", seg=10, color=coal)
+    f.loft([(1.535, 0, -.03, .030, .092), (1.58, 0, -.03, .062, .100), (1.64, 0, -.028, .080, .104), (1.70, 0, -.024, .080, .106), (1.745, 0, -.016, .062, .098)], "bone", "Head", seg=20, arc=(200, 340), thick=.01, caps=False, bevel=.003)
+    for s, _ in sides():
+        f.prism([(-.028, .009), (.012, .006), (.026, -.007), (-.010, -.006)] if s < 0 else [(-.026, -.007), (-.012, .006), (.028, .009), (.010, -.006)], .012, "glow", "Head", M=Matrix.Translation((s * .036, -.135, 1.672)))
+        f.prism([(-.006, .03), (.006, .03), (.0, -.05)], .008, "team", "Head", M=Matrix.Translation((s * .038, -.132, 1.625)))
+    # Wrapped scarf with two long tails: the streamers you see when she runs.
+    f.loft([(1.40, 0, .03, .150, .135), (1.45, 0, .025, .162, .148), (1.50, 0, .02, .135, .135), (1.545, 0, .015, .112, .120)], "team", "spine_03", seg=26, thick=.014, caps=False, bevel=.006)
+    f.loft([(1.435, .01, .02, .166, .152), (1.475, -.01, .02, .155, .146)], "team", "spine_03", seg=26, thick=.018, caps=False, bevel=.008)
+    for s, _ in sides():
+        f.sheet([((s * .02, .165, 1.47), (s * .05, .29, 1.12), (s * .07, .38, .62)), ((s * .085, .155, 1.47), (s * .14, .28, 1.12), (s * .20, .36, .52))], "team", "cape", "spine_03", links=5, rows=14, folds=.016, across=5, trim="gold", hem=.05)
+    # Fitted jerkin, crossed straps, a row of throwing knives.
+    f.loft([(1.06, 0, .012, .142, .125), (1.14, 0, .008, .138, .122), (1.27, 0, .006, .165, .148), (1.38, 0, .015, .172, .145), (1.44, 0, .025, .145, .125)], "leather", "spine_02", color=hide, seg=26, thick=.01, caps=False, weights=lambda o: _torso(o))
+    for z in (1.07, 1.10): f.loft([(z - .014, 0, .012, .152, .136), (z + .014, 0, .012, .151, .135)], "darkleather", "spine_01", seg=24, bevel=.005)
+    seal(f, "spine_01", Matrix.Translation((0, -.132, 1.085)), .034)
+    f.tube([(-.13, .09, 1.42), (-.10, -.10, 1.36), (.02, -.155, 1.25), (.13, -.06, 1.13), (.10, .10, 1.10)], .013, "darkleather", "spine_02", seg=6)
+    for i in range(4):
+        p = Vector((-.085, -.125, 1.345)).lerp(Vector((.06, -.158, 1.215)), i / 3)
+        f.prism([(-.010, .045), (.010, .045), (.012, -.02), (0, -.06), (-.012, -.02)], .010, "steel", "spine_03", M=Matrix.Translation(p + Vector((0, -.016, 0))) @ Matrix.Rotation(rad(-20), 4, "Y"), bevel=.002)
+    # Split coat tails, short enough to keep the legs clear.
+    for s, _ in sides():
+        f.sheet([((s * .05, .135, 1.07), (s * .07, .20, .86), (s * .08, .25, .60)), ((s * .13, .08, 1.07), (s * .19, .12, .86), (s * .24, .15, .62)), ((s * .148, -.02, 1.07), (s * .215, -.02, .88), (s * .25, -.03, .70))], "cloth", "skirt", "pelvis", links=3, rows=9, folds=.014, across=4, trim="leather", color=ash, hem=.03)
+    for s, sd in sides():
+        sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+        # One armoured shoulder only; the other arm is wrapped cloth.
+        if s > 0:
+            for x, r in ((.0, .098), (.05, .092), (.10, .084)):
+                f.loft([(s * (.165 + x), sh.y, sh.z + .012, r * .8, r * .78), (s * (.225 + x), sh.y, sh.z + .010, r, r * .96)], "darksteel", "upperarm_" + sd, axis="x", seg=20, thick=.008, caps=False, bevel=.003)
+            f.loft([(s * .322, sh.y, sh.z + .010, .090, .087), (s * .332, sh.y, sh.z + .010, .090, .087)], "gold", "upperarm_" + sd, axis="x", seg=20, thick=.005, caps=False)
+        else:
+            f.loft([(s * .17, sh.y, sh.z + .006, .078, .074), (s * .30, sh.y, sh.z, .064, .062)], "cloth", "upperarm_" + sd, axis="x", seg=18, thick=.008, caps=False, color=ash)
+        for i in range(5):
+            x = .50 + i * .048
+            f.loft([(s * x, el.y - .004 - i * .006, el.z, .052 - i * .002, .050 - i * .002), (s * (x + .040), el.y - .008 - i * .006, el.z, .055 - i * .002, .053 - i * .002)], "leather", "lowerarm_" + sd, color=hide if i % 2 else coal, axis="x", seg=16, thick=.006, caps=False)
+        f.loft([(.44, s * .094, .04, .064, .072), (.56, s * .096, .018, .072, .082)], "darksteel", "calf_" + sd, seg=18, thick=.008, caps=False, bevel=.004)
+        f.loft([(.16, s * .09, .06, .058, .066), (.38, s * .094, .058, .070, .080)], "leather", "calf_" + sd, color=hide, seg=18, thick=.008, caps=False)
+
+    def knife():
+        f.prism([(-.026, .06), (-.050, .22), (-.034, .42), (.026, .62), (.028, .36), (.022, .06)], .012, "steel", bevel=.004)
+        f.prism([(-.030, .10), (-.052, .22), (-.036, .41), (.010, .56), (-.018, .38), (-.018, .12)], .016, "glow")
+        f.box((0, 0, .05), (.085, .026, .022), "gold"); f.tube([(0, 0, -.10), (0, 0, .05)], .0155, "darkleather", seg=8)
+        f.loft([(-.135, 0, 0, .006, .006), (-.115, 0, 0, .022, .022), (-.10, 0, 0, .016, .016)], "gold", seg=8)
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), knife)
+    weapon(f, "Weapon", "hand_l", fist(f, 1, "l"), knife)
+    return f
+
+
 def soldier():
     reset()
     arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
@@ -503,7 +563,7 @@ def colossus():
     return f
 
 
-ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, lanternkeeper=lanternkeeper, soldier=soldier, acolyte=acolyte, colossus=colossus)
+ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, lanternkeeper=lanternkeeper, ashrunner=ashrunner, soldier=soldier, acolyte=acolyte, colossus=colossus)
 
 if __name__ == "__main__":
     for name in (sys.argv[1:] or ALL):

@@ -5,6 +5,8 @@ extends Node3D
 const FLASH_TIME := 0.10
 
 var u: Unit
+## Flips with every knife stroke, so left and right take turns.
+var cut := false
 var figure: Figure
 var mine := false
 var fx: Fx
@@ -228,6 +230,9 @@ func begin(a: Ability) -> void:
 		return
 	var clip := a.clip
 	var at := a.clip_at
+	if a.id == "twin_knives":
+		cut = not cut
+		clip = "Sword_Regular_B" if cut else "Sword_Regular_A"
 	if a.tag == "third_swing":
 		clip = ["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][u.swing - 1]
 		at = [0.2, 0.22, 0.62][u.swing - 1]

@@ -367,7 +367,7 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 				if a.damage > 0.0:
 					_strike(u, t, a, power, (t.pos - u.pos).normalized())
 			for f in champions:
-				if f.team == u.team and f.alive and f.pos.distance_to(u.pos) <= a.radius:
+				if (f == u or a.tag != "self_only") and f.team == u.team and f.alive and f.pos.distance_to(u.pos) <= a.radius:
 					if a.guard > 0.0:
 						f.guard = a.guard
 						f.guard_t = a.guard_t
@@ -658,7 +658,7 @@ func _step_dash(u: Unit) -> void:
 		u.dash_hits.append(t.id)
 		_strike(u, t, a, 1.0, u.dash_dir)
 		event.emit("connect", {"unit": u, "ability": a, "big": true})
-		if t.is_champion() or t.is_structure() or t.kind == Unit.Kind.COLOSSUS:
+		if a.tag not in ["pass_through", "last_debt"] and (t.is_champion() or t.is_structure() or t.kind == Unit.Kind.COLOSSUS):
 			u.dash_left = 0.0
 
 
@@ -802,6 +802,12 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 		elif t.is_champion():
 			amount *= src.mod("duel") * (src.mod("execute") if t.hp < t.max_hp * 0.5 else src.mod("opener"))
 			match a.tag:
+				"seam", "pass_through", "last_debt":
+					if (t.pos - src.pos).normalized().dot(t.facing()) > 0.35:
+						amount *= 1.35
+						event.emit("seam", {"unit": t, "by": src})
+					if a.tag == "last_debt":
+						amount *= 2.0 - t.hp / t.max_hp
 				"inscribe":
 					t.inscribed_t = 5.0
 				"read_clause":

@@ -5,7 +5,7 @@ extends Node
 const SKILLS := ["Squire", "Knight", "Oathbreaker"]
 const GRAPHICS := ["Low", "Medium", "High", "Ultra"]
 const LINEUP := Kits.ORDER
-const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3]}
+const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3], "ashrunner": ["Sword_Regular_B", 0.3]}
 
 var stage: Stage
 var battle: Battle
@@ -234,7 +234,7 @@ func choose(key: String, loud := true) -> void:
 	for i in LINEUP.size():
 		var f: Figure = _cast[LINEUP[i]]
 		var slot := posmod(i - at, LINEUP.size())
-		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.6), Vector3(-3.5, 0, 30.0), Vector3(-1.9, 0, 32.4)][slot]
+		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.6), Vector3(2.9, 0, 30.4), Vector3(-3.5, 0, 30.0), Vector3(-1.9, 0, 32.4)][slot]
 		if loud:
 			f.create_tween().tween_property(f, "position", spot, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
@@ -242,7 +242,7 @@ func choose(key: String, loud := true) -> void:
 	if loud:
 		var fl: Array = FLOURISH[key]
 		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
-		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal"}[key], -10.0)
+		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing"}[key], -10.0)
 	_card(key)
 
 
@@ -287,8 +287,10 @@ func _card(key: String) -> void:
 		row.add_child(words)
 		rows.add_child(row)
 	col.add_child(box)
-	var picks := HBoxContainer.new()
-	picks.add_theme_constant_override("separation", 12)
+	var picks := GridContainer.new()
+	picks.columns = 3
+	picks.add_theme_constant_override("h_separation", 12)
+	picks.add_theme_constant_override("v_separation", 10)
 	for k in LINEUP:
 		var b := _button(Kits.CHAMPIONS[k].title, choose.bind(k), 192, 60)
 		b.add_theme_font_size_override("font_size", 25)
@@ -526,7 +528,7 @@ func open_results(won: bool) -> void:
 		var x := art.size.x / 2
 		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), "Victory" if won else "Defeat", 110, Look.GOLD if won else Look.RUIN, 1)
 		Hud.board(art, Vector2(x, art.size.y * 0.5 - 10), w, me)
-		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), "Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60], 26, Look.DIM, 1))
+		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), "Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60], 28, Look.IVORY, 1))
 	_page.add_child(art)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)

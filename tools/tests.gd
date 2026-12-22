@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _parties, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -171,16 +171,29 @@ func _healer() -> void:
 	_ok("a healer shares in the kill", keeper.assists == 1)
 
 
+func _ashrunner() -> void:
+	var front := _duel("ashrunner", "oathwarden", Vector2(0, 8), Vector2(0, 6))
+	front.champions[1].face(Vector2(0, 1))
+	front._strike(front.champions[0], front.champions[1], front.champions[0].kit[0], 1.0, Vector2(0, -1))
+	var back := _duel("ashrunner", "oathwarden", Vector2(0, 8), Vector2(0, 6))
+	back.champions[1].face(Vector2(0, -1))
+	back._strike(back.champions[0], back.champions[1], back.champions[0].kit[0], 1.0, Vector2(0, -1))
+	_ok("a blow from behind deals 35% more", absf(back.champions[0].dealt / front.champions[0].dealt - 1.35) < 0.01)
+	var w := _duel("ashrunner", "oathwarden", Vector2(0, 8), Vector2(0, 5))
+	_run(w, 0.8, 4, Vector2(0, 0))
+	_ok("cinder dash passes through a champion", w.champions[0].pos.y < 3.0 and w.champions[0].dealt > 50.0)
+
+
 func _parties() -> void:
 	var fine := true
 	var out := {}
 	for k: String in Kits.ORDER:
-		for i in 9:
+		for i in 12:
 			var p := Kits.party(k, i)
 			fine = fine and p.size() == 3 and p[0] == k and p[1] != p[2] and p[1] != k and p[2] != k
 			out[str(p)] = true
 	_ok("a party is three different champions, the pick first", fine)
-	_ok("every pick meets every partner", out.size() == 12)
+	_ok("every pick meets every partner", out.size() == 60)
 
 
 func _return() -> void:

@@ -370,6 +370,8 @@ func _choose(t: Unit, d: float) -> int:
 		var r := u.kit[4]
 		if r.ai == "team" and (foes >= 2 or (foes == 1 and (t.hp < t.max_hp * 0.5 or u.hp < u.max_hp * 0.5))):
 			return 4
+		if r.ai == "finish" and d < r.reach - 1.0 and t.hp < t.max_hp * 0.5 and not _under_tower(t.pos, t.hp > u.max_hp * 0.2):
+			return 4
 		if r.ai == "zone" and d < r.reach and (held or _count(1 - u.team, t.pos, r.radius) >= 2) and t.hp > 120.0:
 			return 4
 	for i in [1, 2, 3]:

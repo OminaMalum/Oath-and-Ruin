@@ -64,6 +64,12 @@ ICONS = {
     "lantern_light": p("M36 20H60L66 34H30Z") + p("M34 38V64M62 38V64M30 70H66", 6, False) + g(p(FLAME), "translate(29 34) scale(.38)") + p("M48 8V18M12 84C28 74 68 74 84 84", 5, False),
     "lead_home": p("M48 12L80 40H70V62H26V40H16Z", 6, False) + g(p(FLAME), "translate(31 28) scale(.36)") + p("M14 78H50M26 90H70M62 78H82", 6, False),
     "returning_flame": g(p(FLAME), "translate(19 10) scale(.6)") + p("M20 34A34 34 0 1 0 76 34", 6, False) + p("M8 42L22 22L32 42Z") + p("M88 42L74 22L64 42Z"),
+    # Ashrunner
+    "twin_knives": g(p("M44 8L54 24V60H42V20Z") + p("M36 64H60M48 64V84", 7, False), "rotate(40 48 48)") + g(p("M52 8L42 24V60H54V20Z") + p("M36 64H60M48 64V84", 7, False), "rotate(-40 48 48)"),
+    "ember_knife": g(p("M44 6L56 26V56H40V22Z") + p("M34 60H62M48 60V80", 7, False), "rotate(45 48 48)") + g(p(FLAME), "translate(0 44) scale(.46)"),
+    "cinder_dash": p("M8 32H44M4 48H36M12 64H44", 6, False) + p("M48 20L90 48L48 76L60 48Z"),
+    "ash_veil": p("M12 62C12 48 26 44 32 48C34 32 60 30 64 46C78 42 88 54 82 66C78 76 20 76 12 62Z", 6, False) + c(30, 24, 5) + c(50, 16, 6) + c(68, 26, 4) + p("M24 86H72", 5, False),
+    "last_debt": p("M48 8C68 8 80 22 80 40C80 52 74 58 70 62V76H26V62C22 58 16 52 16 40C16 22 28 8 48 8Z", 6, False) + c(35, 42, 7) + c(61, 42, 7) + p("M40 76V88M56 76V88", 6, False),
     # Vows
     "ruin": p("M52 6L24 52H44L36 90L74 40H52Z"),
     "iron": p("M8 30H30V24H86V38C70 38 62 46 60 58L70 70V80H26V70L36 58C34 48 22 44 8 30Z"),

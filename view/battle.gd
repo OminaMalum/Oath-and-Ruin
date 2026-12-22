@@ -9,7 +9,7 @@ const START_PITCH := -0.227
 const ARM := 4.7
 const PIVOT := Vector3(0.78, 1.82, 0)
 const HUE := {
-	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52),
+	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52), "ashrunner": Color(0.74, 0.86, 1.0),
 	"soldier": Color(0.95, 0.9, 0.8), "acolyte": Color(0.9, 0.8, 0.6), "colossus": Color(0.75, 0.6, 1.0), "tower": Color(1, 0.8, 0.5),
 }
 ## Abilities that show their reach while the key is held and fire on release.
@@ -430,6 +430,9 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		"wick_spark":
 			length = 1.3
 			width = 0.26
+		"ember_knife":
+			length = 2.4
+			width = 0.22
 		"searing_light":
 			length = 2.6
 			width = 0.5
@@ -578,6 +581,9 @@ func _on_event(what: String, d: Dictionary) -> void:
 			var v: UnitView = views[d.unit.id]
 			fx.burst(v.chest(), HUE.ruinscribe, 30, 7.0, 0.16, 0.6)
 			fx.ring(v.position, 2.4, HUE.ruinscribe)
+		"seam":
+			var v: UnitView = views[d.unit.id]
+			fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 16, 7.0, 0.1, 0.4)
 		"echo":
 			var p := Vector3(d.at.x, 0.8, d.at.y)
 			fx.ring(p, 3.2, Fx.GOLD, 0.35)
@@ -693,6 +699,23 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.0
 				fx.dust(p, 14, 1.4, 3.5)
 				fx.ring(p, 2.2, hue, 0.35)
+		"twin_knives":
+			fx.slash(v.position + Vector3(0, 1.2, 0), yaw, a.reach, a.arc, hue, 0.17, v.cut, 0.35)
+			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach * 0.85, a.arc * 0.8, hue, 0.2, not v.cut, -0.35)
+			sounds.at("swing", v.position, -7.0, 1.35)
+		"ember_knife":
+			sounds.at("cast_arrow", v.position, -4.0, 1.3)
+			fx.flash(v.muzzle(), Color(1.0, 0.55, 0.25), 1.6, 4.0, 0.14)
+		"cinder_dash", "last_debt":
+			fx.dust(v.position + Vector3(0, 0.2, 0), 16, 1.4, 3.5)
+			_trail(v, Color(1.0, 0.55, 0.25))
+			_trail(v, hue)
+			sounds.at("dash", v.position, -2.0, 1.2 if a.id == "cinder_dash" else 0.75)
+			if a.id == "last_debt":
+				fx.flash(chest, hue, 5.0, 8.0, 0.3)
+				sounds.at("cast_heavy", v.position, -2.0, 1.3)
+				if own:
+					shake(0.4)
 		"judgement":
 			fx.slash(v.position + Vector3(0, 1.3, 0), yaw, a.reach, a.arc * 1.25, hue, 0.34, false, 0.1)
 			var p := v.position + Vector3(dir.x, 0, dir.y) * 2.8
@@ -875,6 +898,10 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		sounds.at("cast_heavy", v.position, 3.0, 0.7)
 		sounds.at("area_land", v.position, 3.0, 0.7)
 		shake(0.9, v.position)
+	elif a.id == "ash_veil":
+		fx.dust(v.position + Vector3(0, 0.5, 0), 44, 2.6, 5.0)
+		fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 34, 6.0, 0.08, 0.8, Vector3.UP, 120.0, 1.0)
+		sounds.at("dash", v.position, -2.0, 0.7)
 	else:
 		fx.lift(v, hue, 40, 0.9)
 		sounds.at("buff", v.position, -3.0)
