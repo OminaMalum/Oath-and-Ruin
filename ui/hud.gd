@@ -90,9 +90,11 @@ func _process(delta: float) -> void:
 func _lesson_line() -> String:
 	match _lesson:
 		0:
+			if Keys.pad:
+				return "Move with the left stick. Look with the right stick."
 			return "Move with %s %s %s %s. Look with the mouse." % [Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]
 		1:
-			return "Hold %s to attack." % ("the left mouse button" if Keys.codes.slot0 == -MOUSE_BUTTON_LEFT else Keys.label("slot0"))
+			return "Hold %s to attack." % (Keys.label("slot0") if Keys.pad else "the left mouse button" if Keys.codes.slot0 == -MOUSE_BUTTON_LEFT else Keys.label("slot0"))
 		2:
 			return "Hold %s to aim. Let go to cast." % Keys.label("slot1")
 		3:
@@ -384,7 +386,13 @@ func _offer(s: Vector2) -> void:
 		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 70 + gain * 27), v.price, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22, -1, Look.PRICE)
 		var k := Rect2(r.end.x - 58, r.get_center().y - 22, 42, 44)
 		Look.plate(_face, k, Look.INK, Look.GOLD, 7)
-		Look.text(_face, Look.bold, k.get_center() + Vector2(0, 11), str(i + 1), 30, Look.IVORY, 1, false)
+		if Keys.pad:  # which way to press the direction pad
+			var arrow := PackedVector2Array()
+			for p: Vector2 in [Vector2(-11, 8), Vector2(11, 8), Vector2(0, -11)]:
+				arrow.append(k.get_center() + p.rotated((i - 1) * PI / 2))
+			_face.draw_colored_polygon(arrow, Look.IVORY)
+		else:
+			Look.text(_face, Look.bold, k.get_center() + Vector2(0, 11), str(i + 1), 30, Look.IVORY, 1, false)
 
 
 func _lines(text: String) -> int:

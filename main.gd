@@ -27,6 +27,7 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = true
 	Settings.load_file()
 	Keys.apply()
+	Keys.pad_menus()
 	stage = Stage.new()
 	stage.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(stage)
@@ -48,8 +49,29 @@ func apply_settings() -> void:
 	stage.apply_quality()
 
 
+func _input(e: InputEvent) -> void:
+	if Keys.touched(e):
+		if battle == null and _page and _page.has_node("Card"):
+			_card(_pick)
+		if Keys.pad:
+			_focus_first()
+
+
+## A controller needs something selected on every page.
+func _focus_first() -> void:
+	if not Keys.pad or get_viewport().gui_get_focus_owner():
+		return
+	for b: Button in _page.find_children("*", "Button", true, false):
+		if b.focus_mode == Control.FOCUS_ALL and b.is_visible_in_tree():
+			b.grab_focus()
+			return
+
+
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and battle and battle.world.winner < 0:
+	var stop: bool = e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE
+	if e is InputEventJoypadButton and e.pressed and (e.button_index == JOY_BUTTON_START or (e.button_index == JOY_BUTTON_B and get_tree().paused)):
+		stop = true
+	if stop and battle and battle.world.winner < 0:
 		if get_tree().paused:
 			_resume()
 		else:
@@ -64,6 +86,8 @@ func _notification(what: int) -> void:
 # --- Pages ------------------------------------------------------------------
 
 func _clear() -> void:
+	get_viewport().gui_release_focus()
+	_focus_first.call_deferred()
 	if _page:
 		_page.queue_free()
 	_page = Control.new()
@@ -374,7 +398,7 @@ func open_pause() -> void:
 	var box := _panel()
 	var keys := _column(12)
 	box.add_child(keys)
-	for k: Array in [["  ".join([Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]), "Move"], [Keys.label("slot0"), "Basic attack"], ["  ".join([Keys.label("slot1"), Keys.label("slot2"), Keys.label("slot3"), Keys.label("slot4")]), "Abilities. Hold to aim, release to cast"], ["RMB", "Cancel an aimed ability"], ["1  2  3", "Swear a vow when offered"], [Keys.label("recall"), "Return home (5 seconds)"], [Keys.label("board"), "Scoreboard"], ["Esc", "Pause"]]:
+	for k: Array in [["Left stick" if Keys.pad else "  ".join([Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]), "Move"], [Keys.label("slot0"), "Basic attack"], ["  ".join([Keys.label("slot1"), Keys.label("slot2"), Keys.label("slot3"), Keys.label("slot4")]), "Abilities. Hold to aim, release to cast"], ["B" if Keys.pad else "RMB", "Cancel an aimed ability"], ["  ".join(Keys.PAD_VOW_NAMES) if Keys.pad else "1  2  3", "Swear a vow when offered"], [Keys.label("recall"), "Return home (5 seconds)"], [Keys.label("board"), "Scoreboard"], ["Menu" if Keys.pad else "Esc", "Pause"]]:
 		var line := HBoxContainer.new()
 		var a := _label(k[0], 26, Look.GOLD, Look.bold)
 		a.custom_minimum_size.x = 190
@@ -411,7 +435,7 @@ func open_settings(back: Callable) -> void:
 	v.add_child(_row("Volume", _slider(0.0, 1.0, Settings.volume, func(x: float) -> void:
 		Settings.volume = x
 		apply_settings())))
-	v.add_child(_row("Mouse speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
+	v.add_child(_row("Look speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
 	var h := OptionButton.new()
 	h.add_item("Changes each match")
 	for hour: Dictionary in Stage.HOURS:

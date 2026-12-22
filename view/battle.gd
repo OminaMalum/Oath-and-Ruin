@@ -45,6 +45,8 @@ var _ghosts: Array[UnitView] = []
 var _reticle: MeshInstance3D
 var _over := -1.0
 var _was_hurt := 0.0
+var _on_body := false
+var _trigger := false
 
 
 static func create(lineups: Array, random_seed: int, skill: int, auto := false) -> Battle:
@@ -139,6 +141,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_echo():
 		return
+	if e is InputEventJoypadMotion:
+		return  # sticks and triggers are read in _pad
 	for slot in range(1, 5):
 		if e.is_action("slot%d" % slot):
 			_key(slot, e.is_pressed())
@@ -151,6 +155,26 @@ func _unhandled_input(e: InputEvent) -> void:
 		aiming = -1
 	elif e is InputEventKey and e.physical_keycode in [KEY_1, KEY_2, KEY_3]:
 		_vow = e.physical_keycode - KEY_0
+	elif e is InputEventJoypadButton:
+		if e.button_index == JOY_BUTTON_B:
+			aiming = -1
+		elif e.button_index in Keys.PAD_VOWS and not me.offers.is_empty():
+			_vow = Keys.PAD_VOWS[e.button_index]
+
+
+## A controller's look stick and triggers, once a frame.
+func _pad(delta: float) -> void:
+	if autoplay or opening or _over >= 0.0 or not Keys.pad:
+		return
+	var look := Keys.pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	# Slows a little over an enemy, so small corrections land.
+	var pull := (0.55 if _on_body else 1.0) * Settings.sensitivity * look.length() * delta
+	_yaw = wrapf(_yaw - look.x * 3.4 * pull, -PI, PI)
+	_pitch = clampf(_pitch - look.y * 2.1 * pull, deg_to_rad(-55.0), deg_to_rad(18.0))
+	var held := Keys.pad_axis(JOY_AXIS_TRIGGER_LEFT) > 0.5
+	if held != _trigger:
+		_trigger = held
+		_key(4, held)
 
 
 func _key(slot: int, down: bool) -> void:
@@ -174,10 +198,15 @@ func _read_order() -> Unit.Command:
 	var side := Input.get_axis("left", "right")
 	var ahead := Input.get_axis("back", "ahead")
 	var fwd := Vector2(-sin(_yaw), -cos(_yaw))
+	if Keys.pad:
+		var walk := Keys.pad_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+		side += walk.x
+		ahead -= walk.y
 	c.move = (fwd * ahead + Vector2(-fwd.y, fwd.x) * side).limit_length(1.0)
 	c.aim = aim_point()
 	c.press = _taps
-	if Input.is_action_pressed("slot0") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and aiming < 0:
+	var swing := Input.is_action_pressed("slot0") or (Keys.pad and Keys.pad_axis(JOY_AXIS_TRIGGER_RIGHT) > 0.4)
+	if swing and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and aiming < 0:
 		c.press |= 1
 	c.vow = _vow
 	c.recall = _recall
@@ -193,6 +222,7 @@ func aim_point() -> Vector2:
 	var dir := -camera.global_basis.z
 	var best := 1e9
 	var found := Vector2.INF
+	var help := 0.75 if Keys.pad else 0.25  # a stick is coarser than a mouse
 	for u in world.units:
 		if not u.alive or u.team == me.team:
 			continue
@@ -202,10 +232,11 @@ func aim_point() -> Vector2:
 		if along < 2.0 or along > best or along > 45.0:
 			continue
 		var near := from + dir * along
-		if Vector2(near.x - mid.x, near.z - mid.z).length() < u.radius + 0.25 and absf(near.y - mid.y) < v.height * 0.55:
+		if Vector2(near.x - mid.x, near.z - mid.z).length() < u.radius + help and absf(near.y - mid.y) < v.height * 0.55:
 			best = along
 			found = u.pos
-	if found != Vector2.INF:
+	_on_body = found != Vector2.INF
+	if _on_body:
 		return found
 	var far := 45.0
 	if dir.y < -0.03:
@@ -226,6 +257,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_pad(delta)
 	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	if not autoplay and not opening and me.alive and me.can_act() and not (me.acting and me.act_released):
 		# The player's own body answers the mouse now, not at the next tick.
@@ -331,6 +363,9 @@ func shake(amount: float, at := Vector3.INF) -> void:
 	if at != Vector3.INF:
 		amount *= clampf(1.4 - at.distance_to(camera.position) / 22.0, 0.0, 1.0)
 	_shake = clampf(_shake + amount, 0.0, 1.0)
+	if Keys.pad and amount > 0.05 and not autoplay:
+		for id in Input.get_connected_joypads():
+			Input.start_joy_vibration(id, minf(amount, 0.7), minf(amount * 0.8, 0.6), 0.16)
 
 
 func _show_reach() -> void:

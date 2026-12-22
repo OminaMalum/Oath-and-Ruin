@@ -2,21 +2,24 @@
 
 A third person fantasy MOBA. Three champions a side, one lane, two flanks, and a
 bound Colossus in the court. Break the enemy Oathstone. A match takes about
-twelve minutes against bots.
+eleven minutes against bots. Four champions: Oathwarden (frontline), Ruinscribe
+(spellcaster), Thornwright (marksman) and Lanternkeeper (support).
 
 Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 
 ## Controls
 
-| Key | What it does |
-| --- | --- |
-| W A S D, mouse | Move and aim |
-| Left mouse | Basic attack |
-| Q E F R | Abilities. Hold to aim, release to cast. Right mouse cancels |
-| 1 2 3 | Swear a vow when one is offered |
-| T | Return home |
-| Tab | Scoreboard |
-| Esc | Pause and settings |
+| Key | Controller | What it does |
+| --- | --- | --- |
+| W A S D, mouse | Left stick, right stick | Move and aim |
+| Left mouse | RT | Basic attack |
+| Q E F R | LB RB A LT | Abilities. Hold to aim, release to cast. Right mouse (or B) cancels |
+| 1 2 3 | Direction pad left, up, right | Swear a vow when one is offered |
+| T | Direction pad down | Return home |
+| Tab | View | Scoreboard |
+| Esc | Menu | Pause and settings |
+
+Every key can be changed in Settings.
 
 ## How the code is laid out
 
@@ -24,9 +27,11 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
   node, and tells the rest of the game what happened through one signal.
   People, bots and (later) network clients all drive it with the same `Command`.
   - `kits.gd` holds every champion, unit and vow. Tune numbers here.
+  - `bot.gd` plays a champion through the same commands a person uses.
   - `field.gd` holds the shape of the arena. The art is built from these numbers.
 - `view/` draws it: `battle.gd` (camera, input, events), `stage.gd` (the arena),
-  `figure.gd` and `posture.gd` (animation), `fx.gd`, `sounds.gd`.
+  `figure.gd` and `posture.gd` (animation), `opening.gd` (the shots before a match),
+  `fx.gd`, `sounds.gd`.
 - `ui/` is the interface. `look.gd` has the colours, fonts and drawing helpers.
 - `main.gd` is the menu, settings, pause and results.
 - `tools/` builds assets and checks the game. It is not exported.
@@ -37,6 +42,7 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 godot --headless --path . -s tools/tests.gd              # the rules
 godot --headless --path . -s tools/soak.gd -- 8          # eight whole bot matches
 godot --path . --fixed-fps 60 -s tools/input_check.gd    # menu, keys, pause, results
+godot --headless --path . --fixed-fps 30 -s tools/full_match.gd -- 1 lanternkeeper   # one match through the real game
 godot --path . -s tools/play_shots.gd -- out=DIR champ=thornwright until=heartseeker
 ```
 

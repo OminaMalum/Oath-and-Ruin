@@ -8,7 +8,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": ""}
+	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": "", "pad": ""}
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	Settings.load_file()
@@ -22,6 +22,7 @@ func _run() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	var s: PackedStringArray = o.size.split("x")
 	root.size = Vector2i(int(s[0]), int(s[1]))
+	Keys.pad = o.pad != ""
 	if o.page in ["menu", "settings", "keys"]:
 		main._pick = ""
 		main.choose(o.champ, false)

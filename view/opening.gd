@@ -89,7 +89,9 @@ func _place() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if (e is InputEventKey or e is InputEventMouseButton) and e.is_pressed() and not e.is_echo():
+	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo():
+		if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START:
+			return
 		if e is InputEventKey and e.physical_keycode == KEY_ESCAPE:
 			return
 		get_viewport().set_input_as_handled()

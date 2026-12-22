@@ -34,6 +34,62 @@ func _wait(n: int) -> void:
 		await process_frame
 
 
+func _button(b: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = b
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _stick(a: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = a
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+func _controller(main: Main, b: Battle) -> void:
+	var me := b.me
+	for i in 5:
+		me.cooldowns[i] = 0.0
+	me.pos = me.home * 0.8
+	var from := me.pos
+	var ahead := Vector2(-sin(b._yaw), -cos(b._yaw))
+	_stick(JOY_AXIS_LEFT_Y, -1.0)
+	await _wait(30)
+	_stick(JOY_AXIS_LEFT_Y, 0.0)
+	_ok("the left stick walks", (me.pos - from).dot(ahead) > 1.5)
+	_ok("the screen names the controller's buttons", Keys.label("slot1") == "LB")
+	var yaw := b._yaw
+	_stick(JOY_AXIS_RIGHT_X, 1.0)
+	await _wait(20)
+	_stick(JOY_AXIS_RIGHT_X, 0.0)
+	_ok("the right stick looks", absf(angle_difference(yaw, b._yaw)) > 0.5)
+	_button(JOY_BUTTON_LEFT_SHOULDER, true)
+	await _wait(4)
+	_ok("holding LB aims", b.aiming == 1)
+	_button(JOY_BUTTON_LEFT_SHOULDER, false)
+	await _wait(6)
+	_ok("letting go casts", me.cooldowns[1] > 1.0)
+	await _wait(60)
+	_stick(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await _wait(8)
+	_stick(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_ok("the right trigger attacks", me.cooldowns[0] > 0.0)
+	_button(JOY_BUTTON_START, true)
+	_button(JOY_BUTTON_START, false)
+	await _wait(4)
+	_ok("Menu pauses and selects a button", paused and root.gui_get_focus_owner() is Button)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	await _wait(4)
+	_ok("A presses it", not paused)
+	_key(KEY_W, true)
+	_key(KEY_W, false)
+	await _wait(2)
+	_ok("and a key gives the keyboard back", Keys.label("slot1") == "Q")
+
+
 func _run() -> void:
 	RenderingServer.render_loop_enabled = false
 	var main: Main = load("res://main.tscn").instantiate()
@@ -101,6 +157,7 @@ func _run() -> void:
 	_key(KEY_2, false)
 	await _wait(5)
 	_ok("2 swears the second vow", me.vows.size() == 1 and me.offers.is_empty())
+	await _controller(main, b)
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
 	await _wait(3)
