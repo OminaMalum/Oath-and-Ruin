@@ -264,6 +264,8 @@ func _keep(n: Node3D, want: bool, build: Callable) -> Node3D:
 
 
 func _shine(delta: float) -> void:
+	if u.kind == Unit.Kind.COLOSSUS:
+		figure.wear(1.0 - u.hp / u.max_hp)
 	if _flash_t > 0.0:
 		_flash_t -= delta
 		_white.set_shader_parameter("x", 0.7)

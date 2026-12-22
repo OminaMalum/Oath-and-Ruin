@@ -21,7 +21,7 @@ const HOURS := [
 		"zenith": Color(0.23, 0.38, 0.55), "middle": Color(0.60, 0.68, 0.72), "horizon": Color(0.98, 0.80, 0.58), "cloud_lit": Color(1.0, 0.90, 0.78), "cloud_dark": Color(0.50, 0.50, 0.60), "exposure": 1.0, "fire": 1.0},
 	{"name": "Dusk", "tilt": -23.0, "sun": Color(1.0, 0.68, 0.46), "power": 2.1, "fill": Color(0.60, 0.58, 0.78), "fill_power": 0.70, "fog": Color(0.70, 0.46, 0.46),
 		"zenith": Color(0.13, 0.15, 0.36), "middle": Color(0.52, 0.36, 0.52), "horizon": Color(1.0, 0.55, 0.30), "cloud_lit": Color(1.0, 0.58, 0.44), "cloud_dark": Color(0.30, 0.24, 0.42), "exposure": 1.05, "fire": 1.7},
-	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.42, "fog": Color(0.22, 0.27, 0.29),
+	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.56, "fog": Color(0.22, 0.27, 0.29),
 		"zenith": Color(0.03, 0.065, 0.11), "middle": Color(0.09, 0.15, 0.19), "horizon": Color(0.27, 0.36, 0.38), "cloud_lit": Color(0.40, 0.46, 0.48), "cloud_dark": Color(0.07, 0.095, 0.11), "exposure": 1.06, "fire": 3.0},
 ]
 
@@ -466,6 +466,15 @@ func _ground() -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	add_child(node)
+	# Level earth under the banks, seen where a bank thins out for the camera.
+	var under := PlaneMesh.new()
+	under.size = Vector2(130, 210)
+	under.material = m
+	var bed := MeshInstance3D.new()
+	bed.mesh = under
+	bed.position.y = -0.06
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bed)
 
 
 func _steps(far: float, near: float) -> PackedFloat32Array:

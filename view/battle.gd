@@ -337,6 +337,12 @@ func follow(u: Unit) -> void:
 	_settle()
 
 
+## The Colossus is close enough to matter: its own bar goes up.
+func boss_near() -> bool:
+	var c := world.colossus
+	return c != null and c.alive and not opening and _over < 0.0 and c.pos.distance_to(me.pos) < 24.0
+
+
 ## Sets the camera straight behind the player after a jump across the map.
 func _settle() -> void:
 	_yaw = me.yaw
@@ -367,7 +373,8 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	_snap = false
 	var pos := pivot + tilt.z * _arm
 	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
-	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 if _over < 0.0 and not opening else 0.0))
+	var deep := clampf(0.4 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	var t := Time.get_ticks_msec() * 0.001

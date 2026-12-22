@@ -42,6 +42,8 @@ var _cloth: SpringBoneSimulator3D
 var _legs_only := 0.0
 var _last_at := Vector3.ZERO
 var _dead := false
+## The light the free Colossus is bound with.
+const PACT := Color(0.62, 0.14, 1.0)
 static var _mats := {}
 
 
@@ -112,7 +114,14 @@ func _light_lantern() -> void:
 			hand.add_child(lamp)
 
 
-func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:
+func _tune(m: StandardMaterial3D, kind: String) -> Material:
+	if key == "colossus" and kind == "stone":
+		var body := ShaderMaterial.new()
+		body.shader = load("res://view/shaders/colossus.gdshader")
+		for pair: Array in [["stone", "rubble.jpg"], ["stone_n", "rubble_n.jpg"], ["brush", "brush.jpg"]]:
+			body.set_shader_parameter(pair[0], Stage.tex(pair[1]))
+		body.set_shader_parameter("light", PACT if team == 2 else GLOW[team])
+		return body
 	# A thin rim keeps every figure readable against dark stone.
 	m.rim_enabled = true
 	m.rim = 0.35
@@ -126,8 +135,8 @@ func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:
 		"glow":
 			m.albedo_color = GLOW[team]
 			m.emission_enabled = true
-			m.emission = GLOW[team]
-			m.emission_energy_multiplier = 2.6
+			m.emission = PACT if key == "colossus" and team == 2 else GLOW[team]
+			m.emission_energy_multiplier = 2.6 if key != "colossus" else 1.5
 			m.rim_enabled = false
 		"steel", "darksteel", "gold":
 			m.metallic_specular = 0.6
@@ -136,14 +145,13 @@ func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:
 			m.roughness = 0.75
 			m.uv1_triplanar = true
 			m.uv1_scale = Vector3.ONE * 2.2
-		"stone", "moss":
-			var stone := kind == "stone"
-			m.albedo_texture = Stage.tex("rubble.jpg" if stone else "brush.jpg")
-			m.albedo_color = Color(0.66, 0.76, 0.92) if stone else Color(0.20, 0.23, 0.07)
+		"moss":
+			m.albedo_texture = Stage.tex("brush.jpg")
+			m.albedo_color = Color(0.20, 0.23, 0.07)
 			m.normal_enabled = true
-			m.normal_texture = Stage.tex("rubble_n.jpg" if stone else "plaster_n.jpg")
+			m.normal_texture = Stage.tex("plaster_n.jpg")
 			m.normal_scale = 1.2
-			m.uv1_scale = Vector3.ONE * (0.8 if stone else 3.0)
+			m.uv1_scale = Vector3.ONE * 3.0
 			m.roughness = 1.0
 			m.rim = 0.15
 		"void":
@@ -155,6 +163,13 @@ func _weave(m: StandardMaterial3D) -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.95
 	m.detail_enabled = false
+
+
+## How worn down the Colossus is, 0 to 1: its seams burn brighter.
+func wear(part: float) -> void:
+	for m: Material in _mats.values():
+		if m is ShaderMaterial:
+			m.set_shader_parameter("wound", part)
 
 
 ## A brief white flash over the whole figure.

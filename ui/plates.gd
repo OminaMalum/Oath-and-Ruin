@@ -76,8 +76,8 @@ func _draw() -> void:
 		if u != battle.me and not Field.clear_line(eye.u.pos, u.pos, 0.05):
 			continue
 		var spot := cam.unproject_position(top)
-		if u.kind == Unit.Kind.COLOSSUS:
-			spot.y = maxf(spot.y, 128.0)
+		if u.kind == Unit.Kind.COLOSSUS and battle.boss_near():
+			continue
 		var k := clampf(1.25 - far / 55.0, 0.65, 1.1)
 		if u.is_champion() and u != battle.me:
 			champions.append({"u": u, "at": spot, "k": k, "far": far})
