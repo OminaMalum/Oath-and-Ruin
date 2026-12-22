@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "step_aside.gdshaderinc"
+#include "night.gdshaderinc"
 // The whole floor in one surface: worn paving down the lane, turf and earth in
 // the flanks, leaves blown into the corners. mask: R paved, G near a wall, B court.
 uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -64,7 +65,7 @@ void fragment() {
 		vec4 l = leaves(p * (4.2 + float(i) * 0.9) + float(i) * 17.3, many);
 		c = mix(c, l.rgb * mix(0.75, 1.1, fine), l.a);
 	}
-	ALBEDO = c;
+	ALBEDO = mix(moonlit(c), c, k * 0.7);
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), mix(texture(stone_n, p / 4.2).rgb, texture(slab_n, p.yx / 4.6).rgb, court), k);
 	NORMAL_MAP_DEPTH = 0.8;
 	ROUGHNESS = mix(0.95, 0.72, k * (1.0 - fine * 0.4));

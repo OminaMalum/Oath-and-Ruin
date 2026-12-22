@@ -344,6 +344,7 @@ func set_hour(i: int) -> void:
 	env.ambient_light_color = h.fill
 	env.ambient_light_energy = h.fill_power
 	env.fog_light_color = h.fog
+	RenderingServer.global_shader_parameter_set("night", [0.0, 0.15, 1.0][i])
 	var sky := env.sky.sky_material as ShaderMaterial
 	for k: String in ["zenith", "middle", "horizon", "cloud_lit", "cloud_dark"]:
 		sky.set_shader_parameter(k, h[k])

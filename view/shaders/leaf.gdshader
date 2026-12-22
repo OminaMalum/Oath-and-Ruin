@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
 #include "step_aside.gdshaderinc"
+#include "night.gdshaderinc"
 // Foliage cards. The texture only gives the cut-out; colour comes from the
 // season and the light, so one tree mesh makes a whole autumn.
 uniform sampler2D cut : source_color, filter_linear_mipmap;
@@ -24,7 +25,7 @@ void fragment() {
 	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec4 t = texture(cut, UV);
 	vec3 c = mix(low, high, clamp(h * 0.9 + (r - 0.5) * 0.7 + (NORMAL.y) * 0.1, 0.0, 1.0));
-	ALBEDO = mix(c, t.rgb, use_texture);
+	ALBEDO = moonlit(mix(c, t.rgb, use_texture));
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.45;
 	BACKLIGHT = ALBEDO * 0.55;
