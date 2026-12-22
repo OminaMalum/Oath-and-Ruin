@@ -70,6 +70,12 @@ ICONS = {
     "cinder_dash": p("M8 32H44M4 48H36M12 64H44", 6, False) + p("M48 20L90 48L48 76L60 48Z"),
     "ash_veil": p("M12 62C12 48 26 44 32 48C34 32 60 30 64 46C78 42 88 54 82 66C78 76 20 76 12 62Z", 6, False) + c(30, 24, 5) + c(50, 16, 6) + c(68, 26, 4) + p("M24 86H72", 5, False),
     "last_debt": p("M48 8C68 8 80 22 80 40C80 52 74 58 70 62V76H26V62C22 58 16 52 16 40C16 22 28 8 48 8Z", 6, False) + c(35, 42, 7) + c(61, 42, 7) + p("M40 76V88M56 76V88", 6, False),
+    # Chainbound
+    "pactlash": p("M14 84C10 52 34 40 48 48C62 56 80 48 78 24", 8, False) + p("M62 30L80 8L90 34L78 28Z") + c(14, 84, 7),
+    "debt_collector": p("M48 6V34", 8, False) + c(48, 12, 8, 6) + p("M48 34V58C48 72 58 82 70 78C80 74 82 62 76 52", 9, False) + p("M64 56L78 38L88 60Z"),
+    "chain_traverse": g(p("M-13 0A13 8 0 1 0 13 0A13 8 0 1 0 -13 0", 5, False), "translate(20 74) rotate(-40)") + g(p("M-13 0A13 8 0 1 0 13 0A13 8 0 1 0 -13 0", 5, False), "translate(38 58) rotate(-40)") + p("M50 48L70 30", 7, False) + p("M88 12L58 20L80 42Z"),
+    "break_the_seal": p("M22 26A34 34 0 1 0 74 26", 7, False) + p("M40 6L56 6L50 22L60 22L42 46L46 30L36 30Z") + p("M48 58V78M36 70L48 80L60 70", 6, False),
+    "covenant_severed": c(48, 48, 9) + "".join(g(p("M0 -42V-24", 7, False) + p("M-8 -26L0 -14L8 -26Z"), f"translate(48 48) rotate({a})") for a in range(0, 360, 60)),
     # Vows
     "ruin": p("M52 6L24 52H44L36 90L74 40H52Z"),
     "iron": p("M8 30H30V24H86V38C70 38 62 46 60 58L70 70V80H26V70L36 58C34 48 22 44 8 30Z"),

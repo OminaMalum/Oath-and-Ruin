@@ -3,7 +3,7 @@ class_name Kits
 
 const S := Ability.Shape
 
-const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper", "ashrunner"]
+const ORDER: Array[String] = ["oathwarden", "ruinscribe", "thornwright", "lanternkeeper", "ashrunner", "chainbound"]
 ## Ability slots: 0 basic, 1 Q, 2 E, 3 F, 4 R.
 const ULT_LEVEL := 4
 const MAX_LEVEL := 10
@@ -45,10 +45,18 @@ const CHAMPIONS := {
 	"ashrunner": {
 		"title": "Ashrunner", "name": "Neris Vale", "role": "Duelist",
 		"line": "She burned the archive. The debts did not burn with it.",
-		"hp": 980.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
+		"hp": 1090.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
 		"passive": "Exposed Seam",
 		"passive_text": "Her blows from behind deal 35% more to champions.",
 		"beat": "Turn to face her and stay near your friends. She breaks if she is held.",
+	},
+	"chainbound": {
+		"title": "Chainbound", "name": "Veyra Sable", "role": "Catcher",
+		"line": "She stole the chain that enforced the contracts. It still tightens.",
+		"hp": 1180.0, "speed": 6.2, "radius": 0.45, "melee": true, "difficulty": 2,
+		"passive": "Borrowed Momentum",
+		"passive_text": "After her chain moves her or drags a foe, her next lash hits 60% harder.",
+		"beat": "Keep soldiers between you and her. The hook stops at the first body.",
 	},
 }
 
@@ -78,7 +86,7 @@ const ABILITIES := {
 			"clip": "Sword_Attack", "clip_at": 0.62, "text": "Strike the ground. Enemies around you are stunned and allies gain a great shield."},
 	],
 	"ruinscribe": [
-		{"id": "arcane_bolt", "title": "Arcane Bolt", "shape": S.BOLT, "basic": true, "damage": 47.0, "windup": 0.16, "recover": 0.2,
+		{"id": "arcane_bolt", "title": "Arcane Bolt", "shape": S.BOLT, "basic": true, "damage": 45.0, "windup": 0.16, "recover": 0.2,
 			"cooldown": 0.8, "walk": 0.75, "reach": 19.0, "speed": 34.0, "width": 0.35,
 			"clip": "Spell_Simple_Shoot", "clip_at": 0.13, "text": "A quick bolt along your aim."},
 		{"id": "binding_glyph", "title": "Binding Glyph", "shape": S.ZONE, "damage": 95.0, "windup": 0.24, "recover": 0.18,
@@ -95,7 +103,7 @@ const ABILITIES := {
 			"clip": "OverhandThrow", "clip_at": 0.52, "text": "Speak the word that ends things. A wide circle collapses after a moment."},
 	],
 	"thornwright": [
-		{"id": "longbow", "title": "Longbow", "shape": S.BOLT, "basic": true, "damage": 50.0, "windup": 0.24, "recover": 0.16,
+		{"id": "longbow", "title": "Longbow", "shape": S.BOLT, "basic": true, "damage": 47.0, "windup": 0.24, "recover": 0.16,
 			"cooldown": 0.92, "walk": 0.7, "reach": 23.0, "speed": 48.0, "width": 0.3, "tag": "quarry",
 			"clip": "bow", "clip_at": 0.24, "text": "A long, fast arrow. Marks the champion it hits."},
 		{"id": "heartseeker", "title": "Heartseeker", "shape": S.BOLT, "damage": 120.0, "windup": 0.7, "recover": 0.22,
@@ -129,7 +137,7 @@ const ABILITIES := {
 			"clip": "Spell_Simple_Enter", "clip_at": 0.4, "text": "Call the fire back. Allies are healed and freed from stuns and slows. Enemies burn."},
 	],
 	"ashrunner": [
-		{"id": "twin_knives", "title": "Twin Knives", "shape": S.ARC, "basic": true, "damage": 52.0, "windup": 0.13, "recover": 0.13,
+		{"id": "twin_knives", "title": "Twin Knives", "shape": S.ARC, "basic": true, "damage": 56.0, "windup": 0.13, "recover": 0.13,
 			"cooldown": 0.52, "walk": 0.9, "reach": 3.0, "arc": 110.0, "tag": "seam", "ai": "close",
 			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Quick cuts in front of you. From behind they deal 35% more."},
 		{"id": "ember_knife", "title": "Ember Knife", "shape": S.BOLT, "damage": 80.0, "windup": 0.2, "recover": 0.14,
@@ -144,6 +152,23 @@ const ABILITIES := {
 		{"id": "last_debt", "title": "Last Debt", "shape": S.DASH, "damage": 170.0, "windup": 0.3, "recover": 0.2,
 			"cooldown": 60.0, "walk": 0.3, "reach": 12.0, "speed": 40.0, "width": 1.1, "tag": "last_debt", "ai": "finish",
 			"clip": "Sword_Dash", "clip_at": 0.3, "text": "A long, deadly rush. It hits harder the more health the champion has lost, up to double."},
+	],
+	"chainbound": [
+		{"id": "pactlash", "title": "Pactlash", "shape": S.ARC, "basic": true, "damage": 72.0, "windup": 0.24, "recover": 0.18,
+			"cooldown": 0.85, "walk": 0.8, "reach": 5.0, "arc": 70.0, "ai": "close",
+			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Crack the chain in front of you. It reaches farther than a sword."},
+		{"id": "debt_collector", "title": "Debt Collector", "shape": S.BOLT, "damage": 80.0, "windup": 0.3, "recover": 0.3,
+			"cooldown": 12.0, "walk": 0.3, "reach": 15.0, "speed": 32.0, "width": 0.45, "stun": 0.35, "tag": "hook", "ai": "hook",
+			"clip": "Spell_Simple_Shoot", "clip_at": 0.13, "text": "Throw the hook. The first enemy it bites is dragged to your feet."},
+		{"id": "chain_traverse", "title": "Chain Traverse", "shape": S.DASH, "windup": 0.16, "recover": 0.08,
+			"cooldown": 13.0, "walk": 0.3, "reach": 11.0, "speed": 26.0, "width": 0.6, "tag": "over", "ai": "dive",
+			"clip": "Sword_Dash", "clip_at": 0.3, "text": "Swing to the spot you aim at, over walls and over enemies."},
+		{"id": "break_the_seal", "title": "Break the Seal", "shape": S.NOVA, "damage": 85.0, "windup": 0.28, "recover": 0.2,
+			"cooldown": 10.0, "walk": 0.3, "radius": 5.0, "reach": 5.0, "slow": 0.45, "slow_t": 1.6, "push": -1.8, "ai": "close",
+			"clip": "Spell_Simple_Enter", "clip_at": 0.2, "text": "Whip the chain round you. Enemies are pulled in and slowed."},
+		{"id": "covenant_severed", "title": "Covenant Severed", "shape": S.ZONE, "damage": 210.0, "windup": 0.35, "recover": 0.25,
+			"cooldown": 62.0, "walk": 0.0, "reach": 12.0, "radius": 5.5, "delay": 0.85, "stun": 1.1, "tag": "gather", "ai": "zone",
+			"clip": "Spell_Simple_Enter", "clip_at": 0.2, "text": "Chains rise in a circle. Enemies inside are dragged to its heart and held."},
 	],
 }
 
@@ -180,13 +205,20 @@ const BOT_VOWS := {
 	"thornwright": ["ruin", "embers", "echo", "siege", "hunt"],
 	"lanternkeeper": ["hours", "defiance", "iron", "wind", "thorns"],
 	"ashrunner": ["hunt", "blood", "ruin", "defiance", "wind"],
+	"chainbound": ["iron", "blood", "defiance", "hunt", "ruin"],
 }
 
 static var _cache := {}
 
 
+## Both sides of a match: `first` and two friends against the other three.
+static func sides(first: String, random_seed: int) -> Array:
+	var ours := party(first, random_seed)
+	var theirs := ORDER.filter(func(k: String) -> bool: return k not in ours)
+	return [ours, theirs]
+
+
 ## Three champions for a side. `first` leads and the seed picks who joins.
-## Both sides bring the same three, so no match is lost on the pick.
 static func party(first: String, random_seed: int) -> Array[String]:
 	var others := ORDER.filter(func(k: String) -> bool: return k != first)
 	var a := posmod(random_seed, others.size())

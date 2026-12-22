@@ -28,6 +28,9 @@ var _stone: Node3D
 var _step_t := 0.0
 var _gone := -1.0
 var _heal_ready := true
+var _leap := 1.0  ## Share of a jump that is done.
+var _leap_time := 1.0
+var _leap_high := 0.0
 static var _white: ShaderMaterial
 
 
@@ -111,7 +114,7 @@ func tick(alpha: float, delta: float) -> void:
 		return
 	var p := u.last_pos.lerp(u.pos, alpha)
 	var was := position
-	position = Vector3(p.x, 0, p.y)
+	position = Vector3(p.x, _air(delta), p.y)
 	var moved := Vector2(position.x - was.x, position.z - was.z) / maxf(delta, 0.0001)
 	if moved.length() < 40.0:
 		_vel = _vel.lerp(moved, 1.0 - exp(-14.0 * delta))
@@ -125,6 +128,22 @@ func tick(alpha: float, delta: float) -> void:
 	_steps(delta)
 	_status()
 	_shine(delta)
+
+
+## Carries the body through the air. The simulation stays flat.
+func leap(seconds: float, high: float) -> void:
+	_leap = 0.0
+	_leap_time = seconds
+	_leap_high = high
+
+
+func _air(delta: float) -> float:
+	if _leap >= 1.0:
+		return 0.0
+	_leap = minf(1.0, _leap + delta / _leap_time)
+	if _leap >= 1.0:
+		fx.dust(Vector3(position.x, 0.2, position.z), 12, 1.2, 2.5)
+	return sin(_leap * PI) * _leap_high
 
 
 func _bow(delta: float) -> void:

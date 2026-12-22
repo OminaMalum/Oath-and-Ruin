@@ -5,7 +5,7 @@ extends Node
 const SKILLS := ["Squire", "Knight", "Oathbreaker"]
 const GRAPHICS := ["Low", "Medium", "High", "Ultra"]
 const LINEUP := Kits.ORDER
-const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3], "ashrunner": ["Sword_Regular_B", 0.3]}
+const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3], "ashrunner": ["Sword_Regular_B", 0.3], "chainbound": ["Spell_Simple_Enter", 0.3]}
 
 var stage: Stage
 var battle: Battle
@@ -240,7 +240,7 @@ func choose(key: String, loud := true) -> void:
 	for i in LINEUP.size():
 		var f: Figure = _cast[LINEUP[i]]
 		var slot := posmod(i - at, LINEUP.size())
-		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.6), Vector3(2.9, 0, 30.4), Vector3(-3.5, 0, 30.0), Vector3(-1.9, 0, 32.4)][slot]
+		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.2, 0, 31.4), Vector3(2.0, 0, 28.6), Vector3(-5.0, 0, 28.0), Vector3(-3.5, 0, 30.2), Vector3(-1.9, 0, 32.4)][slot]
 		if loud:
 			f.create_tween().tween_property(f, "position", spot, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
@@ -248,7 +248,7 @@ func choose(key: String, loud := true) -> void:
 	if loud:
 		var fl: Array = FLOURISH[key]
 		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
-		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing"}[key], -10.0)
+		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing", "chainbound": "swing_heavy"}[key], -10.0)
 	_card(key)
 
 
@@ -368,8 +368,8 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 	_clear()
 	_sounds.stop("amb_wind")
 	stage.set_hour(Settings.hour - 1 if Settings.hour > 0 else random_seed % Stage.HOURS.size())
-	var side := Kits.party(key, random_seed)
-	battle = Battle.create([side, side], random_seed, skill, auto)
+	var sides := Kits.sides(key, random_seed)
+	battle = Battle.create(sides, random_seed, skill, auto)
 	while battle.world.time < warp and battle.world.winner < 0:
 		battle.world.step()
 	if watch:

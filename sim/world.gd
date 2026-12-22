@@ -51,6 +51,7 @@ var cores: Array[Unit] = []
 var score := PackedInt32Array([0, 0])
 var winner := -1
 var colossus: Unit
+var _heart := Vector2.ZERO  ## Middle of the zone that is striking now.
 var colossus_at := COLOSSUS_FIRST
 var font_at := 30.0
 var first_blood := false
@@ -302,6 +303,10 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 		power *= 1.4
 		u.keen_t = 0.0
 		big = true
+	if a.basic and u.keen_t > 0.0 and a.shape == Ability.Shape.ARC:
+		power *= 1.6
+		u.keen_t = 0.0
+		big = true
 	event.emit("release", {"unit": u, "ability": a, "dir": dir, "aim": aim, "big": big})
 	match a.shape:
 		Ability.Shape.BOLT:
@@ -337,6 +342,13 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 			u.dash_left = a.reach
 			u.dash_speed = a.speed
 			u.dash_hits.clear()
+			if a.tag == "over":
+				# Land on the aimed spot, or on the last open ground before it.
+				u.dash_left = clampf(to.length(), 3.0, a.reach)
+				while u.dash_left > 0.5 and Field.clearance(u.pos + way * u.dash_left) < u.radius:
+					u.dash_left -= 0.25
+				u.keen_t = 4.0
+				event.emit("swing", {"unit": u, "to": u.pos + way * u.dash_left})
 			if a.tag == "free_dash":
 				u.keen_t = 4.0
 			else:
@@ -638,7 +650,8 @@ func _move(u: Unit) -> void:
 	if u.dash_left > 0.0:
 		_step_dash(u)
 		return
-	if u.velocity != Vector2.ZERO:
+	# A swing cut short over a wall still has to come down on open ground.
+	if u.velocity != Vector2.ZERO or (u.keen_t > 0.0 and Field.clearance(u.pos) < 0.0):
 		u.pos = Field.push_out(u.pos + u.velocity * DT, u.radius)
 
 
@@ -646,7 +659,10 @@ func _step_dash(u: Unit) -> void:
 	var a := u.acting
 	var hop := minf(u.dash_speed * DT, u.dash_left)
 	u.dash_left -= hop
-	var next := Field.push_out(u.pos + u.dash_dir * hop, u.radius)
+	var over := a != null and a.tag == "over"
+	var next := u.pos + u.dash_dir * hop
+	if not over:
+		next = Field.push_out(next, u.radius)
 	if next.distance_to(u.pos) < hop * 0.35:
 		u.dash_left = 0.0
 	u.pos = next
@@ -755,6 +771,7 @@ func _step_zones() -> void:
 		z.strikes -= 1
 		event.emit("burst", {"zone": z})
 		var src := unit(z.owner)
+		_heart = z.pos
 		for t in enemies_near(z.team, z.pos, a.radius):
 			_strike(src, t, a, 1.0, (t.pos - z.pos).normalized())
 		if a.heal > 0.0 and src:
@@ -840,6 +857,11 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 		t.stun_t = maxf(t.stun_t, a.stun)
 		t.dash_left = 0.0
 		event.emit("stun", {"unit": t, "t": a.stun})
+	if a.tag == "hook" and not firm:
+		_drag(t, src, src.pos + (t.pos - src.pos).normalized() * (src.radius + t.radius + 0.9))
+		src.keen_t = 4.0
+	elif a.tag == "gather" and not firm:
+		_drag(t, src, t.pos - dir * maxf(0.0, dir.dot(t.pos - _heart) - 0.8))
 	if a.root > 0.0 and not firm:
 		t.root_t = maxf(t.root_t, a.root)
 	if a.slow > 0.0:
@@ -860,6 +882,19 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 				event.emit("echo", {"at": t.pos, "by": src})
 				for e in enemies_near(src.team, t.pos, 3.2):
 					_hurt(src, e, amount * 0.7, null)
+
+
+## Hauls a body to a spot on the end of a chain.
+func _drag(t: Unit, by: Unit, to: Vector2) -> void:
+	var way := to - t.pos
+	if not t.alive or way.length() < 0.3:
+		return
+	t.acting = null
+	t.recall_t = 0.0
+	t.dash_dir = way.normalized()
+	t.dash_left = way.length()
+	t.dash_speed = 24.0
+	event.emit("drag", {"unit": t, "by": by})
 
 
 func _slow(t: Unit, amount: float, seconds: float) -> void:

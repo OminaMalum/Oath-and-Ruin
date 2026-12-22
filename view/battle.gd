@@ -9,7 +9,7 @@ const START_PITCH := -0.227
 const ARM := 4.7
 const PIVOT := Vector3(0.78, 1.82, 0)
 const HUE := {
-	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52), "ashrunner": Color(0.74, 0.86, 1.0),
+	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52), "ashrunner": Color(0.74, 0.86, 1.0), "chainbound": Color(1.0, 0.42, 0.72),
 	"soldier": Color(0.95, 0.9, 0.8), "acolyte": Color(0.9, 0.8, 0.6), "colossus": Color(0.75, 0.6, 1.0), "tower": Color(1, 0.8, 0.5),
 }
 ## Abilities that show their reach while the key is held and fire on release.
@@ -415,6 +415,14 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 	if not src.u.is_champion():
 		hue = Figure.GLOW[b.team]
 	var n := Node3D.new()
+	if b.ability.tag == "hook":
+		var from := src.muzzle()
+		add_child(n)
+		n.position = from
+		var c := Chain.make(src.muzzle, func() -> Vector3: return n.position if is_instance_valid(n) else src.muzzle(), hue, true)
+		add_child(c)
+		_bolts[b.id] = {"node": n, "bolt": b, "off": from - Vector3(b.pos.x, 0, b.pos.y), "hue": hue, "chain": c}
+		return
 	var arrow := src.u.key == "thornwright"
 	var length := 2.2
 	var width := 0.12
@@ -511,6 +519,8 @@ func _on_event(what: String, d: Dictionary) -> void:
 		"bolt_end":
 			var b: World.Bolt = d.bolt
 			if _bolts.has(b.id):
+				if _bolts[b.id].has("chain"):
+					_reel(_bolts[b.id].chain, _bolts[b.id].node.position)
 				_bolts[b.id].node.queue_free()
 				_bolts.erase(b.id)
 		"wall_hit":
@@ -569,6 +579,10 @@ func _on_event(what: String, d: Dictionary) -> void:
 			fx.beam(a, b, 0.5, HUE.ruinscribe, 0.35)
 			fx.ring(b, 2.2, HUE.ruinscribe)
 			sounds.at("dash", v.position, -4.0, 1.25)
+		"swing":
+			_swing(d.unit, d.to)
+		"drag":
+			_haul(d.unit, d.by)
 		"stun":
 			sounds.at("stun", views[d.unit.id].position, -8.0)
 			if d.unit == me:
@@ -770,10 +784,68 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			sounds.at("cast_heavy", v.position, -4.0, 1.2)
 			fx.flash(v.muzzle(), hue, 4.0, 7.0, 0.3)
 			fx.burst(v.muzzle(), hue, 20, 5.0, 0.12, 0.4, Vector3(dir.x, 0.2, dir.y), 50.0)
+		"pactlash":
+			# The chain itself is the blade: its end runs along the sweep.
+			var back := v.cut
+			var half := deg_to_rad(a.arc) * 0.6
+			var c := Chain.make(v.muzzle, v.muzzle, hue)
+			c.to = func() -> Vector3:
+				var k := clampf(c.age / 0.19, 0.0, 1.0)
+				var turn := yaw + lerpf(-half, half, 1.0 - k if back else k)
+				var far := a.reach * (0.55 + 0.45 * sin(k * PI))
+				return v.position + Vector3(-sin(turn) * far, 1.1, -cos(turn) * far)
+			c.left = 0.19
+			c.sag = -0.25
+			add_child(c)
+			fx.slash(v.position + Vector3(0, 1.1, 0), yaw, a.reach, a.arc * (1.3 if big else 1.0), hue, 0.3 if big else 0.22, back)
+			sounds.at("chain_lash", v.position, -3.0 if big else -6.0, 0.85 if big else 1.0)
+			if big:
+				fx.flash(v.position + Vector3(dir.x * 3.0, 1.1, dir.y * 3.0), hue, 3.0, 6.0)
+		"debt_collector":
+			sounds.at("chain_throw", v.position, -2.0)
+			fx.flash(v.muzzle(), hue, 2.0, 4.0, 0.14)
+		"covenant_severed":
+			sounds.at("cast_heavy", v.position, -3.0, 0.8)
+			sounds.at("chain_pull", v.position, -3.0, 0.7)
 		"binding_glyph", "bramble", "lantern_light":
 			sounds.at("cast_bolt", v.position, -6.0, 0.7)
 	if own and a.basic:
 		_punch = maxf(_punch, 0.5)
+
+
+## A hook that caught nothing comes home.
+func _reel(c: Chain, at: Vector3) -> void:
+	c.to = func() -> Vector3: return at
+	c.let_go()
+
+
+## She throws the chain ahead and rides it, over whatever stands between.
+func _swing(u: Unit, to: Vector2) -> void:
+	var v: UnitView = views[u.id]
+	var hold := Vector3(to.x, 4.2, to.y)
+	var c := Chain.make(v.muzzle, func() -> Vector3: return hold, HUE[u.key], true)
+	c.until = func() -> bool: return u.dash_left <= 0.0 or not u.alive
+	add_child(c)
+	v.leap(maxf(u.pos.distance_to(to) / u.dash_speed, 0.05), 2.4)
+	fx.dust(v.position + Vector3(0, 0.2, 0), 14, 1.2, 3.0)
+	_trail(v, HUE[u.key])
+	sounds.at("chain_throw", v.position, -3.0, 1.2)
+	sounds.at("dash", v.position, -5.0, 0.9)
+
+
+## The chain stays on a body for as long as it is being pulled.
+func _haul(t: Unit, by: Unit) -> void:
+	var held: UnitView = views[t.id]
+	var hand: UnitView = views[by.id]
+	var c := Chain.make(hand.muzzle, held.chest, HUE.get(by.key, Color.WHITE), true)
+	c.until = func() -> bool: return t.dash_left <= 0.0 or not t.alive or not by.alive
+	c.left = 1.0
+	add_child(c)
+	_trail(held, HUE.get(by.key, Color.WHITE))
+	fx.dust(held.position + Vector3(0, 0.2, 0), 12, 1.2, 2.5)
+	sounds.at("chain_pull", held.position, 0.0)
+	if t == me or by == me:
+		shake(0.45)
 
 
 ## A run of light behind someone who charges.
@@ -818,6 +890,24 @@ func _on_burst(z: World.Zone) -> void:
 				sounds.at("heal", at, -5.0)
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.burst(at + Vector3(0, 0.2, 0), hue, 14, 3.0, 0.1, 0.8, Vector3.UP, 60.0, -2.0)
+		"covenant_severed":
+			# Chains leap from the rim and close on the middle.
+			for i in 9:
+				var way := Vector3(cos(i * TAU / 9.0), 0, sin(i * TAU / 9.0))
+				var rim := at + way * a.radius
+				var c := Chain.make(func() -> Vector3: return rim, func() -> Vector3: return rim, hue, true)
+				c.to = func() -> Vector3:
+					var k := clampf(c.age / 0.26, 0.0, 1.0)
+					return rim.lerp(at + Vector3(0, 1.3, 0), k) + Vector3(0, sin(k * PI) * 1.6, 0)
+				c.left = 0.85
+				add_child(c)
+			fx.ring(at, a.radius, hue, 0.6)
+			fx.spikes(at, a.radius, Color(0.20, 0.19, 0.22), 16, 0.7, 0.9)
+			fx.burst(at, hue, 60, 10.0, 0.18, 0.8, Vector3.UP, 60.0, 7.0)
+			fx.flash(at + Vector3(0, 1.5, 0), hue, 8.0, 13.0, 0.5)
+			sounds.at("area_land", at, 2.0, 0.75)
+			sounds.at("chain_pull", at, 3.0, 0.8)
+			shake(0.7, at)
 		"bramble":
 			fx.spikes(at, a.radius, Color(0.36, 0.31, 0.13), 34, a.linger, 1.1)
 			fx.dust(at, 16, 1.4, 3.0)
@@ -901,6 +991,24 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		sounds.at("cast_heavy", v.position, 3.0, 0.7)
 		sounds.at("area_land", v.position, 3.0, 0.7)
 		shake(0.9, v.position)
+	elif a.id == "break_the_seal":
+		# Two chains whip a full turn and draw in.
+		for side in 2:
+			var c := Chain.make(v.muzzle, v.muzzle, hue, true)
+			c.to = func() -> Vector3:
+				var k := clampf(c.age / 0.34, 0.0, 1.0)
+				var turn := v.figure.rotation.y + side * PI + k * TAU
+				var far := a.radius * (1.0 - 0.7 * k * k)
+				return v.position + Vector3(-sin(turn) * far, 0.9, -cos(turn) * far)
+			c.left = 0.34
+			add_child(c)
+			fx.slash(v.position + Vector3(0, 0.9 + side * 0.15, 0), v.figure.rotation.y + side * PI, a.radius, 200.0, hue, 0.36)
+		fx.dust(v.position, 24, 2.0, 5.0)
+		fx.flash(v.chest(), hue, 3.5, 8.0, 0.3)
+		sounds.at("chain_lash", v.position, -1.0, 0.75)
+		sounds.at("chain_pull", v.position, -2.0, 1.1)
+		if u == me:
+			shake(0.4)
 	elif a.id == "ash_veil":
 		fx.dust(v.position + Vector3(0, 0.5, 0), 44, 2.6, 5.0)
 		fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 34, 6.0, 0.08, 0.8, Vector3.UP, 120.0, 1.0)

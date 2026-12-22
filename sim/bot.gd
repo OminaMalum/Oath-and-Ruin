@@ -367,6 +367,16 @@ func _tend() -> bool:
 	return false
 
 
+## Nobody stands in the way of a shot that stops at the first body.
+func _open_shot(t: Unit, wide: float) -> bool:
+	for e in w.enemies_near(u.team, (u.pos + t.pos) * 0.5, u.pos.distance_to(t.pos) * 0.5 + 1.0):
+		if e != t:
+			var near := Geometry2D.get_closest_point_to_segment(e.pos, u.pos, t.pos)
+			if near.distance_to(e.pos) < e.radius + wide + 0.15:
+				return false
+	return true
+
+
 func _choose(t: Unit, d: float) -> int:
 	var held := t.stun_t > 0.2 or t.root_t > 0.2 or t.slow_t > 0.3
 	var foes := _count(1 - u.team, u.pos, 7.0)
@@ -385,6 +395,9 @@ func _choose(t: Unit, d: float) -> int:
 		match a.ai:
 			"dive":
 				if d > 3.0 and d < a.reach and not _under_tower(t.pos):
+					return i
+			"hook":
+				if d > 4.0 and d < a.reach * 0.8 and _open_shot(t, a.width) and not _under_tower(u.pos):
 					return i
 			"close":
 				if d < a.reach * 0.9:

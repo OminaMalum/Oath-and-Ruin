@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _parties, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -184,16 +184,33 @@ func _ashrunner() -> void:
 	_ok("cinder dash passes through a champion", w.champions[0].pos.y < 3.0 and w.champions[0].dealt > 50.0)
 
 
+func _chainbound() -> void:
+	var w := _duel("chainbound", "ruinscribe", Vector2(0, 10), Vector2(0, 0))
+	_run(w, 1.4, 2, Vector2(0, 0))
+	var d := w.champions[0].pos.distance_to(w.champions[1].pos)
+	_ok("the hook drags a champion to her feet", d < 2.6 and w.champions[0].pos.y > 9.0)
+	_ok("and readies a heavy lash", w.champions[0].keen_t > 0.0)
+	w = _duel("chainbound", "ruinscribe", Vector2(8.0, 25), Vector2(0, -40))
+	_run(w, 1.2, 4, Vector2(19, 25))
+	_ok("a swing crosses the wall between lane and flank", w.champions[0].pos.x > 14.0 and Field.clearance(w.champions[0].pos) > 0.0)
+	w = _duel("chainbound", "ruinscribe", Vector2(0, 10), Vector2(4, 0))
+	w.champions[0].level = 5
+	_run(w, 1.7, 16, Vector2(0, 0))
+	_ok("her circle drags foes to its heart", w.champions[1].pos.distance_to(Vector2(0, 0)) < 2.0)
+
+
 func _parties() -> void:
 	var fine := true
 	var out := {}
 	for k: String in Kits.ORDER:
-		for i in 12:
+		for i in 20:
 			var p := Kits.party(k, i)
+			var both: Array = Kits.sides(k, i)
+			fine = fine and (both[1] as Array).size() == 3 and p[0] not in both[1] and p[1] not in both[1] and p[2] not in both[1]
 			fine = fine and p.size() == 3 and p[0] == k and p[1] != p[2] and p[1] != k and p[2] != k
 			out[str(p)] = true
 	_ok("a party is three different champions, the pick first", fine)
-	_ok("every pick meets every partner", out.size() == 60)
+	_ok("every pick meets every partner", out.size() == 6 * 5 * 4)
 
 
 func _return() -> void:

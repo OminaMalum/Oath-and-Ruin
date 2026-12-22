@@ -10,8 +10,8 @@ func _init() -> void:
 	for m in range(first, first + n):
 		var w := World.new()
 		@warning_ignore("integer_division")
-		var side := Kits.party(Kits.ORDER[m % 5], m / 5)
-		w.start([side, side], m, -1)
+		var sides := Kits.sides(Kits.ORDER[m % 6], m / 6)
+		w.start(sides, m, -1)
 		var seen := {}
 		w.event.connect(func(what: String, d: Dictionary) -> void:
 			seen[what] = seen.get(what, 0) + 1

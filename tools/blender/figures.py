@@ -437,6 +437,109 @@ def ashrunner():
     return f
 
 
+def links(f, pts, r, wire, mat, bone, weights=None):
+    """A real chain along a line: each link turned a quarter from the last."""
+    pts = [Vector(p) for p in pts]
+    run = [0]
+    for a, b in zip(pts, pts[1:]): run.append(run[-1] + (b - a).length)
+    n = max(2, round(run[-1] / (r * 2.5)))
+    for i in range(n):
+        d = (i + .5) / n * run[-1]
+        k = next(j for j in range(1, len(run)) if d <= run[j] + 1e-6)
+        at = pts[k - 1].lerp(pts[k], (d - run[k - 1]) / max(run[k] - run[k - 1], 1e-6))
+        way = (pts[k] - pts[k - 1]).normalized()
+        M = Matrix.Translation(at) @ way.to_track_quat("Z", "X").to_matrix().to_4x4() @ Matrix.Rotation(rad(90 * (i % 2) + 20), 4, "Z")
+        loop = [M @ Vector((r * .72 * math.cos(t), 0, r * 1.5 * math.sin(t))) for t in [j / 8 * math.tau for j in range(9)]]
+        f.tube(loop, wire, mat, bone if not weights else weights(d / run[-1]), seg=5)
+
+
+def chainbound():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Female_Peasant.gltf")
+    def char(c):
+        g = c.mean(1, keepdims=True)
+        return (.05 + g * .40).clip(0, .4) * np.array([[1.0, .90, .97]])
+    recolor("Peasant_BaseColor", char)
+    a2, head = bring(BODY + "Superhero_Female_FullBody.gltf")
+    cut_head(head, 1.455)
+    a3, hair = bring(HAIR + "Hair_Long.gltf")
+    f = Figure(arm, body, "chainbound")
+    slim_legs(f, body, .85)
+    d = f.at("Head") - (a2.matrix_world @ a2.data.bones["Head"].head_local)
+    for o in head + hair:
+        o.parent = None
+        o.data.transform(Matrix.Translation(d) @ o.matrix_world); o.matrix_world = Matrix()
+        for m in list(o.modifiers): o.modifiers.remove(m)
+        o.modifiers.new("Armature", "ARMATURE").object = arm
+        if o in hair:
+            o.vertex_groups.clear(); g = o.vertex_groups.new(name="Head"); g.add(range(len(o.data.vertices)), 1, "REPLACE")
+    for a in (a2, a3):
+        if a: bpy.data.objects.remove(a)
+    f.meshes += head + hair
+    # Fiend blood: ash rose skin. Kept far from both team colours.
+    recolor("Female_Dark_BaseColor", lambda c: (c.mean(1, keepdims=True) * 1.25 + .06).clip(0, 1) * np.array([[.80, .56, .66]]))
+    recolor("Hair", lambda c: (c.mean(1, keepdims=True) * .7).clip(0, 1) * np.array([[.42, .34, .44]]))
+    wine, coal, horn = (.30, .13, .22), (.135, .125, .15), (.20, .165, .165)
+    H = f.at("Head")
+    for s, _ in sides():
+        # Horns sweep up, back, and round to a forward point: her outline from any side.
+        pts = [(s * .060, H.y - .045, 1.745), (s * .115, H.y - .005, 1.815), (s * .172, H.y + .075, 1.838), (s * .205, H.y + .155, 1.785), (s * .205, H.y + .185, 1.700), (s * .185, H.y + .150, 1.632), (s * .172, H.y + .092, 1.612)]
+        f.tube(pts, [.036, .035, .031, .026, .019, .011, .002], "bone", "Head", seg=9, color=horn)
+        for k in (1, 2, 3):
+            p, q = Vector(pts[k]), Vector(pts[k + 1]); w = (q - p).normalized() * .009
+            f.tube([p - w, p + w], [.040, .038, .034][k - 1], "gold", "Head", seg=9)
+        f.ball((s * .034, H.y - .108, 1.655), .0135, "glow", "Head", scale=(1.2, .7, .75))
+        f.prism([(-.008, .02), (.02, .035), (.115, .055), (.03, -.005), (0, -.018)] if s > 0 else [(.008, .02), (0, -.018), (-.03, -.005), (-.115, .055), (-.02, .035)], .014, "bone", "Head", color=(.60, .43, .50), M=Matrix.Translation((s * .078, H.y - .012, 1.645)))
+    # Sleeveless coat: high split collar, laced waist, long tails behind and open legs in front.
+    f.loft([(1.05, 0, .022, .150, .135), (1.13, 0, .02, .140, .125), (1.26, 0, .012, .166, .150), (1.36, 0, .02, .176, .148), (1.43, 0, .035, .150, .128)], "cloth", "spine_02", color=wine, seg=28, thick=.012, caps=False, weights=lambda o: _torso(o))
+    f.loft([(1.40, 0, .055, .135, .125), (1.47, 0, .07, .118, .110), (1.54, 0, .085, .142, .120)], "team", "spine_03", seg=26, thick=.012, caps=False, arc=(-42, 222), bevel=.004)
+    f.loft([(1.532, 0, .085, .143, .121), (1.548, 0, .085, .145, .123)], "gold", "spine_03", seg=26, thick=.006, caps=False, arc=(-42, 222))
+    for z, r in ((1.055, .160), (1.095, .154)): f.loft([(z - .015, 0, .02, r, r - .016), (z + .015, 0, .02, r - .002, r - .018)], "darkleather", "spine_01", seg=24, bevel=.005)
+    seal(f, "spine_01", Matrix.Translation((0, -.128, 1.075)), .036)
+    for s, _ in sides():
+        f.sheet([((s * .012, .165, 1.05), (s * .03, .26, .74), (s * .05, .36, .22)), ((s * .105, .135, 1.05), (s * .16, .22, .74), (s * .235, .30, .20)), ((s * .16, .03, 1.05), (s * .235, .06, .76), (s * .315, .10, .30))], "cloth", "skirt", "pelvis", links=4, rows=12, folds=.022, across=5, trim="gold", color=wine, hem=.035)
+    f.sheet([((-.085, .182, 1.06), (-.10, .285, .76), (-.12, .385, .34)), ((.085, .182, 1.06), (.10, .285, .76), (.12, .385, .34))], "team", "cape", "pelvis", links=4, rows=12, folds=.016, across=7, trim="gold", hem=.03)
+    f.sheet([((-.065, -.122, 1.05), (-.072, -.16, .84), (-.055, -.19, .58)), ((.065, -.122, 1.05), (.072, -.16, .84), (.055, -.19, .58))], "team", "stole", "pelvis", links=3, rows=8, folds=.008, across=5, trim="gold", hem=.02)
+    # A tail with a spade tip, on its own spring.
+    line = [(.0, .16, .98), (.03, .30, .86), (.07, .40, .66), (.12, .47, .46), (.18, .50, .28), (.25, .49, .16)]
+    names = f.chain("tail0", "pelvis", line)
+    def along(o, pts=line):
+        gs = [o.vertex_groups.new(name=n) for n in names]
+        P = [Vector(p) for p in pts]
+        for v in o.data.vertices:
+            k = min(range(len(names)), key=lambda i: ((P[i] + P[i + 1]) / 2 - v.co).length); gs[k].add([v.index], 1, "REPLACE")
+    f.tube([Vector(line[i // 3]).lerp(Vector(line[min(i // 3 + 1, 5)]), (i % 3) / 3) for i in range(16)], [.026 - .0011 * i for i in range(16)], "bone", seg=8, color=(.52, .33, .41), weights=along)
+    f.prism([(-.035, 0), (0, .02), (.035, 0), (.012, -.045), (0, -.10), (-.012, -.045)], .014, "bone", names[-1], color=horn, M=Matrix.Translation((.265, .488, .135)) @ Matrix.Rotation(rad(-50), 4, "Y"))
+    # The stolen chain: crossed on her back and chest, wound down the right arm.
+    links(f, [(-.165, .10, 1.42), (-.06, .182, 1.31), (.06, .178, 1.20), (.150, .10, 1.09)], .021, .0062, "steel", "spine_02")
+    links(f, [(-.150, .02, 1.43), (-.06, -.128, 1.35), (.06, -.150, 1.22), (.145, -.06, 1.10)], .021, .0062, "steel", "spine_02")
+    for s, sd in sides():
+        sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+        f.loft([(s * .43, el.y, el.z, .050, .050), (s * .56, el.y - .012, el.z - .004, .052, .050), (s * .70, ha.y, ha.z, .046, .042)], "darkleather", "lowerarm_" + sd, axis="x", seg=16, thick=.007, caps=False, bevel=.003)
+        f.loft([(s * .69, ha.y, ha.z, .052, .048), (s * .71, ha.y, ha.z, .052, .048)], "gold", "lowerarm_" + sd, axis="x", seg=16, thick=.005, caps=False)
+        f.loft([(.42, s * .094, .045, .062, .070), (.55, s * .096, .022, .070, .080)], "darksteel", "calf_" + sd, seg=18, thick=.008, caps=False, bevel=.004)
+        if s < 0:
+            # A gaoler's shoulder, spiked, on the chain arm only.
+            for x, r in ((.0, .094), (.05, .088), (.10, .080)):
+                f.loft([(s * (.165 + x), sh.y, sh.z + .012, r * .8, r * .78), (s * (.225 + x), sh.y, sh.z + .010, r, r * .96)], "darksteel", "upperarm_" + sd, axis="x", seg=20, thick=.008, caps=False, bevel=.003)
+            for x, h in ((.19, .085), (.25, .07)): f.tube([(s * x, sh.y + .01, sh.z + .08), (s * (x + .02), sh.y + .015, sh.z + .09 + h)], [.017, .001], "steel", "upperarm_" + sd, seg=7)
+            coil = [Vector((s * (.44 + .25 * i / 40), el.y - .008 + .066 * math.cos(i * .785), el.z - .004 + .066 * math.sin(i * .785))) for i in range(41)]
+            links(f, coil, .021, .0065, "steel", "lowerarm_" + sd)
+        else:
+            f.loft([(s * .17, sh.y, sh.z + .006, .070, .068), (s * .27, sh.y, sh.z, .060, .058)], "team", "upperarm_" + sd, axis="x", seg=18, thick=.008, caps=False)
+    # The loose end hangs from her fist and swings; a hook closes it.
+    p = fist(f, -1, "r")
+    drop = [p, p + Vector((0, 0, -.20)), p + Vector((0, 0, -.40)), p + Vector((0, 0, -.60)), p + Vector((0, 0, -.78))]
+    lash = f.chain("lash0", "hand_r", drop)
+    n = len(f.gear)
+    links(f, drop, .026, .008, "steel", None, weights=lambda t: lash[min(3, int(t * 4))])
+    end = drop[-1]
+    f.tube([end + Vector(q) for q in ((0, 0, .02), (0, 0, -.05), (.03, 0, -.12), (.095, 0, -.15), (.15, 0, -.11), (.155, 0, -.04))], [.014, .019, .021, .019, .013, .001], "darksteel", lash[-1], seg=8)
+    f.gem(end + Vector((0, 0, -.03)), .024, .035, "glow", lash[-1])
+    for o in f.gear[n:]: o["part"] = "Weapon"
+    return f
+
+
 def soldier():
     reset()
     arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
@@ -594,7 +697,7 @@ def colossus():
     return f
 
 
-ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, lanternkeeper=lanternkeeper, ashrunner=ashrunner, soldier=soldier, acolyte=acolyte, colossus=colossus)
+ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, lanternkeeper=lanternkeeper, ashrunner=ashrunner, chainbound=chainbound, soldier=soldier, acolyte=acolyte, colossus=colossus)
 
 if __name__ == "__main__":
     for name in (sys.argv[1:] or ALL):

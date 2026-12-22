@@ -1,12 +1,12 @@
 path,what,source,licence,made with
-assets/figures/*.glb,"Eight figures: Quaternius bodies and outfits, with armour, robes, cloaks and weapons of our own","https://quaternius.itch.io (Universal Base Characters, Modular Outfits Fantasy)","CC0 base, own work on top",tools/blender/figures.py
+assets/figures/*.glb,"Nine figures: Quaternius bodies and outfits, with armour, robes, cloaks and weapons of our own","https://quaternius.itch.io (Universal Base Characters, Modular Outfits Fantasy)","CC0 base, own work on top",tools/blender/figures.py
 assets/figures/*.jpg,"Outfit, skin and hair textures, recoloured",https://quaternius.itch.io,CC0,tools/blender/figures.py
 assets/figures/*.clips.res,Animation clips retargeted to each figure,https://quaternius.itch.io (Universal Animation Library 1 and 2),CC0,tools/bake_clips.gd
 assets/figures/brushed.png,Brushed metal roughness,own,own,script
 assets/stage/kit.glb,"Cathedral ruin kit: walls, arches, columns, spires, towers, core",own,own,tools/blender/stage_kit.py
 assets/stage/nature.glb,"Trees, plants, rocks, vines and props","https://quaternius.itch.io (Stylized Nature MegaKit, Fantasy Props MegaKit)",CC0,tools/blender/nature.py
 assets/stage/tex/*,"Stone, bark, leaf, wood and metal textures",https://quaternius.itch.io,CC0,"copied, resized"
-assets/sounds/*.wav,"All sounds, synthesized by our own scripts in the first PactFall build",own,own,"script, no samples and no AI"
+assets/sounds/*.wav,"All sounds, synthesized by our own scripts (chain sounds: tools/art/chain_sounds.py)",own,own,"script, no samples and no AI"
 assets/ui/logo_*.png,"PactFall logo, lettered in Forum",own,own,script
 "assets/ui/icons/*.svg, icon.svg","26 ability and vow icons, app icon",own,own,tools/art/icons.py
 assets/fonts/forum.woff2,Forum (titles),https://www.npmjs.com/package/@fontsource/forum,SIL OFL 1.1,licenses/FORUM_OFL.txt

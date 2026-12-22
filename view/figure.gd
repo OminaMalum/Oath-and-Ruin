@@ -5,7 +5,7 @@ extends Node3D
 
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
-const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
 ## idle, walk, run, run speed the clip was made for (m/s at scale 1).
 const GAIT := {
 	"oathwarden": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
@@ -13,6 +13,7 @@ const GAIT := {
 	"thornwright": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
 	"lanternkeeper": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"ashrunner": ["Sword_Idle", "Walk_Loop", "Sprint_Loop"],
+	"chainbound": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
 	"soldier": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
 	"acolyte": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"colossus": ["Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Walk_Fwd_Loop"],
@@ -22,6 +23,7 @@ const WALK_SPEED := 1.5
 const CLOTH := {
 	# stiffness, drag, gravity, joint radius
 	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [2.0, 0.42, 1.2, 0.03], "stole": [1.6, 0.42, 1.4, 0.02],
+	"tail": [2.6, 0.45, 0.7, 0.02], "lash": [0.25, 0.22, 3.2, 0.02],
 	"tabf": [1.6, 0.42, 1.4, 0.02], "tabb": [1.6, 0.42, 1.4, 0.02],
 }
 const LEGS: Array[String] = ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]

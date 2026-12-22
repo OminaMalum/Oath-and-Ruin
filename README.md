@@ -2,8 +2,9 @@
 
 A third person fantasy MOBA. Three champions a side, one lane, two flanks, and a
 bound Colossus in the court. Break the enemy Oathstone. A match takes about
-twelve minutes against bots. Five champions: Oathwarden (frontline), Ruinscribe
-(spellcaster), Thornwright (marksman), Lanternkeeper (support) and Ashrunner (duelist).
+twelve minutes against bots. Six champions: Oathwarden (frontline), Ruinscribe
+(spellcaster), Thornwright (marksman), Lanternkeeper (support),
+Ashrunner (duelist) and Chainbound (catcher). No champion appears on both sides.
 
 Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 

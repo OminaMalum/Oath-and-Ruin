@@ -50,6 +50,7 @@ func _run() -> void:
 	moves.append(["death", Vector2.ZERO, "die", 0, 0, [0.5, 1.6]])
 	var shots: Array[Image] = []
 	for m: Array in moves:
+		RenderingServer.render_loop_enabled = false  # only draw what is kept
 		f.rise()
 		var warm := 0.0
 		while warm < 0.7:
@@ -75,8 +76,10 @@ func _run() -> void:
 				elif m[4] > 0 and t >= float(m[4]):
 					f.follow_through()
 				await process_frame
+			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			shots.append(root.get_texture().get_image())
+			RenderingServer.render_loop_enabled = false
 	var cols := 8
 	var sheet := Image.create(300 * cols, 380 * ceili(shots.size() / float(cols)), false, Image.FORMAT_RGB8)
 	for i in shots.size():
