@@ -71,14 +71,24 @@ func _run() -> void:
 		b._yaw = -PI / 2
 		b.world.colossus_at = 0.0
 		o.page = ""
+	elif o.page == "tower":
+		b.world.champions[0].pos = Field.TOWERS[0] * Vector2(1, -1) + Vector2(3.0, 11.0)
+		b.me.hp = b.me.max_hp
+		b.me.yaw = 0.0
+		b._settle()
+		b.world._kill(null, b.world.towers[1][0])
+		o.page = ""
 	elif o.page == "win":
 		for t: Unit in b.world.towers[1]:
 			b.world._kill(null, t)
 		b.world._kill(b.me, b.world.cores[1])
-		RenderingServer.render_loop_enabled = false
-		for i in 100:
-			await process_frame
-		RenderingServer.render_loop_enabled = true
+		for i in 6:
+			RenderingServer.render_loop_enabled = false
+			for j in 24:
+				await process_frame
+			RenderingServer.render_loop_enabled = true
+			await _save(o, "win_%d" % i, i == 5)
+		return
 	if o.page:
 		for i in 6:
 			await process_frame

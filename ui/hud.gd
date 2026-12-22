@@ -8,6 +8,7 @@ const VOW_WIDE := 350.0
 
 var battle: Battle
 var plates: Plates
+var map: MiniMap
 
 var _face: Control
 var _feed: Array[Dictionary] = []
@@ -42,7 +43,7 @@ func _ready() -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.draw.connect(_paint)
 	add_child(_face)
-	var map := MiniMap.new()
+	map = MiniMap.new()
 	map.battle = battle
 	add_child(map)
 	map.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 26)
@@ -158,6 +159,7 @@ func on_event(what: String, d: Dictionary) -> void:
 				announce("%s awakens" % me.kit[4].title, "Press %s" % Keys.label("slot4"), Look.GOLD)
 		"victory":
 			_calls.clear()
+			map.visible = false
 			_call.t = 99.0
 
 
@@ -169,7 +171,8 @@ func _paint() -> void:
 	if w.winner >= 0:
 		var won := w.winner == battle.me.team
 		var k := clampf((battle._over - 1.0) * 1.2, 0.0, 1.0)
-		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1)
+		_band(Rect2(0, s.y * 0.24 - 160, s.x, 260), 0.78 * k)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1, false)
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "The enemy Oathstone is broken" if won else "Our Oathstone is broken", 34, Color(Look.IVORY, k), 1)
 		return
 	_score(s)

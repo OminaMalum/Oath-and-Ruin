@@ -713,7 +713,7 @@ func _on_burst(z: World.Zone) -> void:
 			sounds.at("cast_heavy", at, 2.0, 0.6)
 			shake(0.85, at)
 		"bramble":
-			fx.spikes(at, a.radius, Color(0.16, 0.15, 0.06), 34, a.linger, 1.1)
+			fx.spikes(at, a.radius, Color(0.36, 0.31, 0.13), 34, a.linger, 1.1)
 			fx.dust(at, 16, 1.4, 3.0)
 			fx.burst(at, hue, 16, 5.0, 0.08, 0.5, Vector3.UP, 50.0)
 			sounds.at("area_land", at, -4.0, 1.25)

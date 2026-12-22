@@ -274,6 +274,9 @@ func fall() -> void:
 	fx.flash(top, Figure.GLOW[u.team], 8.0, 16.0, 0.8)
 	fx.burst(top, Figure.GLOW[u.team], 60, 14.0, 0.3, 1.4)
 	fx.dust(position + Vector3(0, 0.5, 0), 40, 3.4, 5.0)
+	var last := u.kind == Unit.Kind.CORE
+	fx.add_child(Shards.make(position + _heart.position, Stage.gem(Figure.GLOW[u.team], 1.8), 34 if last else 16, 11.0 if last else 8.0, 1.0 if last else 0.6, 6.0 if last else 3.5))
+	fx.add_child(Shards.make(position + Vector3(0, height * 0.45, 0), Stage.rock(), 22, 6.0, 0.7, 6.0 if last else 3.5))
 	fx.ring(position, 9.0, Figure.GLOW[u.team], 0.8)
 	if u.kind == Unit.Kind.CORE:
 		# The match ends here, so the stone takes its time.
@@ -288,6 +291,13 @@ func fall() -> void:
 	for c in get_children():
 		if c is OmniLight3D or (c is MeshInstance3D and c != _stone):
 			c.visible = false
+	if last:
+		# The ring drops, leans, and stays there as a ruin.
+		var t := create_tween().set_parallel()
+		t.tween_property(_stone, "position:y", -0.8, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BOUNCE).set_delay(0.35)
+		t.tween_property(_stone, "rotation:z", 0.24, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.35)
+		t.tween_property(_stone, "rotation:x", -0.12, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.35)
+		t.chain().tween_callback(func() -> void: fx.dust(position + Vector3(0, 0.4, 0), 46, 4.2, 5.0))
 	if u.kind == Unit.Kind.TOWER:
 		var t := create_tween().set_parallel()
 		t.tween_property(_stone, "position:y", -6.4, 1.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)

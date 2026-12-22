@@ -89,6 +89,11 @@ static func _plain(file: String, tint := Color.WHITE, metal := 0.0, rough := 0.9
 	return _mats[id]
 
 
+## Bare broken stone, for pieces too small and too new to carry moss.
+static func rock() -> StandardMaterial3D:
+	return _plain("rubble.jpg", Color(0.78, 0.76, 0.72))
+
+
 ## Old gold: the wear shows in the shine, not as blots in the colour.
 static func _gilt() -> StandardMaterial3D:
 	if not _mats.has("gilt"):
