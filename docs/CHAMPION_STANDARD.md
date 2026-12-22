@@ -34,8 +34,8 @@ others do not matter yet.
 | Oathwarden | Yes, sets it | Shield straps on the inside |
 | Ruinscribe | 1, 2, 4, 5, 7 to 11 | Material contrast (3): the coat is one violet field. Shaped sleeves (6) |
 | Thornwright | 1 to 5, 7 to 11 | The quiver hides half the back (2); trousers are plain (6) |
-| Lanternkeeper | 1, 2, 4, 5, 7 to 11 | Robe is plain and pale (3); beard and hands need shape (6) |
-| Ashrunner | 1, 2, 4, 5, 7 to 11 | Richer jerkin (3), shaped cowl (6) |
+| Lanternkeeper | 1, 2, 4, 5, 7 to 11 | Robe is plain and pale (3); hands need shape (6) |
+| Ashrunner | 1, 2, 4, 5, 7 to 11 | Sleeves and trousers are plain (6) |
 | Chainbound | 1 to 5, 7 to 11 | Bare arm and hair need shape (6) |
 
 This is a judgement made from the pictures above, not a measured score. Update

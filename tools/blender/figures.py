@@ -364,7 +364,7 @@ def lanternkeeper():
     recolor("Peasant_BaseColor", wool)
     f = Figure(arm, body, "lanternkeeper")
     slim_legs(f, body, .66)
-    robe, dark, grey = (.57, .51, .40), (.23, .185, .145), (.58, .55, .50)
+    robe, dark, grey = (.44, .38, .285), (.23, .185, .145), (.58, .55, .50)
     H = f.at("Head")
     # A pilgrim's hat: a wide brim and a bent crown. It is the shape you know him by.
     f.ball((0, H.y - .03, 1.635), .10, "void", "Head", scale=(.92, .98, 1.15), sub=3)
@@ -378,9 +378,14 @@ def lanternkeeper():
     f.loft([(1.728, 0, 0, .318, .328), (1.742, 0, 0, .318, .328)], "gold", "Head", seg=30, thick=.006, caps=False)
     f.loft([(1.752, 0, 0, .132, .146), (1.82, 0, .006, .122, .134), (1.865, 0, .016, .112, .12), (1.895, 0, .038, .088, .092), (1.90, 0, .062, .052, .056), (1.895, 0, .075, .004, .004)], "cloth", "Head", seg=22, color=dark)
     f.loft([(1.765, 0, 0, .136, .150), (1.805, 0, .003, .128, .142)], "team", "Head", seg=24, thick=.006, caps=False)
-    # Beard: three overlapping locks, long enough to break the front of the robe.
-    for i, (x, z, l, r) in enumerate(((0, 1.60, .30, .062), (.045, 1.61, .22, .05), (-.045, 1.61, .24, .05))):
-        f.loft([(z - l, x * .6, -.17, .004, .004), (z - l * .7, x * .8, -.168, r * .55, r * .38), (z - l * .3, x, -.15, r, r * .6), (z, x, H.y - .085, r * .95, r * .8), (z + .035, x, H.y - .08, r * .5, r * .5)], "cloth", "Head", seg=12, color=grey)
+    # Beard and moustache in locks that taper, long enough to break the robe.
+    for row, (y, l, n) in enumerate(((.100, .34, 9), (.112, .29, 8), (.120, .21, 7))):
+        for i in range(n):
+            k = i / (n - 1) * 2 - 1; x = k * (.066 - row * .008); end = l * (1 - .45 * k * k) + locks.uniform(-.02, .02)
+            f.tube([(x, H.y - y + .035 * k * k, 1.622), (x * 1.06, -.150 - row * .012 + .03 * k * k, 1.622 - end * .35), (x * .85, -.196 - row * .012 + .03 * k * k, 1.622 - end * .72), (x * .5, -.226 - row * .010 + .03 * k * k, 1.622 - end)], [.016, .020, .015, .002], "cloth", "Head", seg=6, smooth=80, color=(grey, (.50, .47, .43), (.66, .63, .58))[(i + row) % 3])
+    for s, _ in sides():
+        f.tube([(s * .004, H.y - .142, 1.630), (s * .036, H.y - .150, 1.622), (s * .066, H.y - .132, 1.588), (s * .078, H.y - .120, 1.545)], [.013, .015, .011, .002], "cloth", "Head", seg=6, smooth=80, color=(.66, .63, .58))
+        f.tube([(s * .012, H.y - .128, 1.692), (s * .042, H.y - .130, 1.700), (s * .074, H.y - .100, 1.690)], [.008, .011, .004], "cloth", "Head", seg=6, smooth=80, color=(.66, .63, .58))
     # A long wool habit, closed in front, with a team scapular before and behind.
     ring = []
     for i in range(9):
@@ -396,6 +401,14 @@ def lanternkeeper():
     seal(f, "skirt4_2", Matrix.Translation((0, -.275, .55)), .05)
     for r, z in ((.196, 1.075), (.194, 1.045)): f.loft([(z - .012, 0, .02, r, r - .018), (z + .012, 0, .02, r, r - .018)], "rope", "spine_01", seg=22, bevel=.004)
     f.tube([(.10, -.185, 1.06), (.11, -.215, .92), (.105, -.225, .72)], [.011, .011, .014], "rope", "pelvis", seg=6)
+    for z in (.86, .79): f.ball((.108, -.219, z), .019, "rope", "pelvis", sub=1)
+    # Gold lines beside the scapular, a ring of keys and a prayer book at the belt.
+    f.box((-.215, -.075, .935), (.050, .125, .165), "leather", "pelvis", bevel=.006); f.box((-.218, -.075, .935), (.034, .131, .150), "page", "pelvis", bevel=.002)
+    f.box((-.243, -.075, .935), (.006, .030, .168), "gold", "pelvis", bevel=.002)
+    f.tube([(.198 + .034 * math.cos(t), -.090 + .012 * math.sin(t), .965 + .034 * math.sin(t)) for t in [i / 14 * math.tau for i in range(15)]], .0045, "darksteel", "pelvis", seg=5)
+    for i, l in enumerate((.12, .15, .10)):
+        x, y = .185 + i * .015, -.095 - i * .006
+        f.tube([(x, y, .935), (x + (i - 1) * .012, y, .935 - l)], .0055, "gold", "pelvis", seg=5); f.box((x + (i - 1) * .012 + .011, y, .945 - l), (.022, .007, .024), "gold", "pelvis", bevel=.001)
     # Short layered cape: broad shoulders, clear team colour from behind.
     for z, r, m, c in ((1.28, .335, "cloth", dark), (1.35, .315, "team", None)):
         f.loft([(z - .07, 0, .045, r, r * .80), (z + .03, 0, .05, r * .90, r * .72), (z + .10, 0, .055, r * .84, r * .66), (z + .15, 0, .055, r * .66, r * .56), (1.525, 0, .055, .13, .125)], m, "spine_03", seg=30, thick=.012, caps=False, color=c)
@@ -519,6 +532,10 @@ def ashrunner():
     # A close cowl swept back to a point, and a pale mask with two lit slits.
     f.ball((0, H.y - .02, 1.635), .098, "void", "Head", scale=(.9, .98, 1.15), sub=3)
     f.loft([(1.50, 0, .01, .105, .112), (1.58, 0, .0, .108, .122), (1.66, 0, -.005, .114, .134), (1.73, 0, .004, .106, .128), (1.782, 0, .02, .078, .096), (1.806, 0, .04, .012, .014)], "cloth", "Head", seg=26, arc=(-52, 232), thick=.012, caps=False, color=coal)
+    # A rolled edge round the face and three folds that run back to the point.
+    f.tube([(s * x, y, z) for s, x, y, z in ((-1, .068, -.090, 1.52), (-1, .078, -.108, 1.60), (-1, .078, -.112, 1.68), (-1, .060, -.098, 1.755), (-1, .030, -.070, 1.795), (1, 0, -.058, 1.806), (1, .030, -.070, 1.795), (1, .060, -.098, 1.755), (1, .078, -.112, 1.68), (1, .078, -.108, 1.60), (1, .068, -.090, 1.52))], .0125, "cloth", "Head", seg=7, color=(.23, .22, .245), smooth=80)
+    for s, x in ((1, .055), (-1, .055), (1, 0)):
+        f.tube([(s * x * .7, -.055, 1.80 - x * .3), (s * x * 1.5, .03, 1.775 - x * .5), (s * x, .12, 1.765 - x * .4), (0, .21, 1.71)], [.006, .013, .012, .004], "cloth", "Head", seg=6, color=coal, smooth=80)
     f.tube([(0, .05, 1.755), (0, .14, 1.755), (0, .22, 1.70), (0, .27, 1.62)], [.07, .05, .028, .003], "cloth", "Head", seg=10, color=coal)
     f.loft([(1.535, 0, -.03, .030, .092), (1.58, 0, -.03, .062, .100), (1.64, 0, -.028, .080, .104), (1.70, 0, -.024, .080, .106), (1.745, 0, -.016, .066, .100), (1.785, 0, .004, .040, .080)], "bone", "Head", seg=20, arc=(200, 340), thick=.01, caps=False, bevel=.003)
     for s, _ in sides():
@@ -531,6 +548,16 @@ def ashrunner():
         f.sheet([((s * .02, .165, 1.47), (s * .05, .29, 1.12), (s * .07, .38, .62)), ((s * .085, .155, 1.47), (s * .14, .28, 1.12), (s * .20, .36, .52))], "team", "cape", "spine_03", links=5, rows=14, folds=.016, across=5, trim="gold", hem=.05, border=True)
     # Fitted jerkin, crossed straps, a row of throwing knives.
     f.loft([(1.06, 0, .012, .142, .125), (1.14, 0, .008, .138, .122), (1.27, 0, .006, .165, .148), (1.38, 0, .015, .172, .145), (1.44, 0, .025, .145, .125)], "leather", "spine_02", color=hide, seg=26, thick=.01, caps=False, weights=lambda o: _torso(o))
+    # Studded strips over the hips and a stitched panel down the chest.
+    for i in range(12):
+        a = math.tau * (i + .5) / 12; c, d = math.sin(a), -math.cos(a); front = max(0, -d)
+        M = Matrix.Translation((.160 * c, .012 + .145 * d, 1.05)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(rad(-9), 4, "X")
+        bone = "thigh_l" if c > .5 else "thigh_r" if c < -.5 else "pelvis"
+        l = .15 - .03 * front
+        f.prism([(-.034, 0), (.034, 0), (.036, -l), (0, -l - .028), (-.036, -l)], .012, "darkleather" if i % 2 else "leather", bone, M=M, bevel=.003)
+        for z in (.05, l - .01): f.ball(M @ Vector((0, -.009, -z)), .0075, "gold", bone, sub=1)
+    for s, _ in sides():
+        f.tube([(s * .070, -.118, 1.415), (s * .082, -.146, 1.33), (s * .070, -.140, 1.22), (s * .058, -.120, 1.12)], .0055, "bone", "spine_02", seg=5, weights=lambda o: _torso(o))
     for z in (1.07, 1.10): f.loft([(z - .014, 0, .012, .152, .136), (z + .014, 0, .012, .151, .135)], "darkleather", "spine_01", seg=24, bevel=.005)
     seal(f, "spine_01", Matrix.Translation((0, -.132, 1.085)), .034)
     f.tube([(-.13, .09, 1.42), (-.10, -.10, 1.36), (.02, -.155, 1.25), (.13, -.06, 1.13), (.10, .10, 1.10)], .013, "darkleather", "spine_02", seg=6)
