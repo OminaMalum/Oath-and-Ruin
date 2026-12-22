@@ -12,10 +12,13 @@ var bow := 0.0
 ## 0 string straight, 1 full draw.
 var draw := 0.0
 var archer := false
+## How the shield is held now, so a fallen body can keep it.
+var shield_pose := Quaternion.IDENTITY
 
 var _flinch := Vector2.ZERO
 var _flinch_v := Vector2.ZERO
 var _legs := 0.0
+var _shield := INF
 var _lean := Vector2.ZERO
 var _ids := {}
 var _rest := {}
@@ -55,6 +58,27 @@ func _process_modification_with_delta(delta: float) -> void:
 	_turn("spine_03", tilt * Quaternion(Vector3.RIGHT, pitch * 0.5))
 	if archer:
 		_archer()
+	if _bone("shield_0") >= 0:
+		_hold_shield(dt)
+
+
+## Turns the shield about its own face so its top stays up while the arm swings.
+## In the rest pose the face looks up and the top points behind the figure.
+func _hold_shield(dt: float) -> void:
+	var sk := get_skeleton()
+	var b := _bone("shield_0")
+	var g := sk.get_bone_global_pose(sk.get_bone_parent(b)) * sk.get_bone_rest(b)
+	var turned := g.basis.orthonormalized() * sk.get_bone_global_rest(b).basis.orthonormalized().inverse()
+	var face := (turned * Vector3.UP).normalized()
+	var up := Vector3.UP.slide(face)
+	# Lying flat there is no up to find, so the last answer stands.
+	if up.length() > 0.2:
+		var want := (turned * Vector3.FORWARD).signed_angle_to(up, face)
+		_shield = want if is_inf(_shield) else lerp_angle(_shield, want, 1.0 - exp(-20.0 * dt))
+	if not is_inf(_shield):
+		g.basis = Basis(face, _shield) * g.basis
+	sk.set_bone_global_pose(b, g)
+	shield_pose = sk.get_bone_pose_rotation(b)
 
 
 func _archer() -> void:

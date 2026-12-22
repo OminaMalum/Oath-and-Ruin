@@ -30,6 +30,12 @@ def fist(f, s, side):
     p = h.lerp(m, .92); return Vector((p.x, p.y - .005, p.z - .038))
 
 
+def strap(f, at):
+    """A bone for a shield on the left forearm. The game turns it about its own
+    face so the top stays up whatever the arm does (posture.gd)."""
+    f.chain("shield", "lowerarm_l", [at, at + Vector((0, 0, .1))])
+
+
 def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02, border=False):
     cols = []
     for i in range(n):
@@ -274,10 +280,11 @@ def oathwarden():
     n = len(f.gear); shield()
     # Strapped to the forearm. In the T pose the back of the arm looks up.
     el, ha = f.at("lowerarm_l"), f.at("hand_l")
-    M = Matrix.Translation((el.x + .19, el.y - .02, el.z + .10)) @ Matrix.Rotation(rad(-90), 4, "X") @ Matrix.Rotation(rad(0), 4, "Y")
+    grip = Vector((el.x + .19, el.y - .02, el.z + .10)); strap(f, grip)
+    M = Matrix.Translation(grip) @ Matrix.Rotation(rad(-90), 4, "X") @ Matrix.Translation((0, -.025, -.13))
     for o in f.gear[n:]:
         o.data.transform(M); o["part"] = "Shield"; o.vertex_groups.clear()
-        g = o.vertex_groups.new(name="lowerarm_l"); g.add(range(len(o.data.vertices)), 1, "REPLACE")
+        g = o.vertex_groups.new(name="shield_0"); g.add(range(len(o.data.vertices)), 1, "REPLACE")
     return f
 
 
@@ -774,9 +781,10 @@ def soldier():
     f.loft([(0, 0, 0, .27, .27), (.02, 0, 0, .27, .27)], "team", seg=24, bevel=.006); f.loft([(-.004, 0, 0, .275, .275), (.026, 0, 0, .275, .275)], "steel", seg=24, thick=.022, caps=False)
     f.ball((0, 0, .02), .06, "steel", scale=(1, 1, .7)); seal(f, None, Matrix.Translation((0, 0, .028)) @ Matrix.Rotation(rad(90), 4, "X"), .15, "gold")
     el = f.at("lowerarm_l")
+    grip = Vector((el.x + .20, el.y - .02, el.z + .075)); strap(f, grip)
     for o in f.gear[n:]:
-        o.data.transform(Matrix.Translation((el.x + .20, el.y - .02, el.z + .075))); o["part"] = "Shield"; o.vertex_groups.clear()
-        o.vertex_groups.new(name="lowerarm_l").add(range(len(o.data.vertices)), 1, "REPLACE")
+        o.data.transform(Matrix.Translation(grip)); o["part"] = "Shield"; o.vertex_groups.clear()
+        o.vertex_groups.new(name="shield_0").add(range(len(o.data.vertices)), 1, "REPLACE")
     return f
 
 

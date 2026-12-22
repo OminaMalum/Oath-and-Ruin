@@ -329,6 +329,9 @@ func freeze_soon() -> void:
 	await get_tree().create_timer(0.15).timeout
 	_tree.active = false
 	posture.active = false
+	var held := skeleton.find_bone("shield_0")
+	if held >= 0:
+		skeleton.set_bone_pose_rotation(held, posture.shield_pose)
 	set_process(false)
 
 
