@@ -39,6 +39,8 @@ var _yaw := 0.0
 var _pitch := START_PITCH
 var _arm := ARM
 var _snap := false
+var _heat := 0.0  ## Rises with blows between champions near the player.
+var _fighting := false
 var _shake := 0.0
 var _punch := 0.0
 var _bolts := {}
@@ -264,6 +266,7 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_pad(delta)
+	_heat = maxf(0.0, _heat - delta * 0.18)
 	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 	if not autoplay and not opening and me.alive and me.can_act() and not (me.acting and me.act_released):
 		# The player's own body answers the mouse now, not at the next tick.
@@ -281,6 +284,29 @@ func _process(delta: float) -> void:
 		if _over > 5.5:
 			_over = -1e9
 			finished.emit(world.winner == me.team)
+
+
+func _warm(d: Dictionary) -> void:
+	var u: Unit = d.unit
+	var by: Unit = d.by
+	if u.kind == Unit.Kind.CORE and world.core_open(u.team):
+		_heat = 1.6
+	elif by and u.is_champion() and by.is_champion():
+		var near := 1.0 if u == me or by == me else (0.6 if u.pos.distance_to(me.pos) < 15.0 else 0.0)
+		_heat = minf(_heat + near * d.amount / (u.max_hp * 0.4), 1.6)
+
+
+## What the music should be playing.
+func mood() -> String:
+	if world.winner >= 0:
+		return "victory" if world.winner == me.team or watcher else "defeat"
+	if opening:
+		return "calm"
+	if _heat >= 1.0:
+		_fighting = true
+	elif _heat <= 0.3:
+		_fighting = false
+	return "fight" if _fighting else "calm"
 
 
 ## Moves the camera and the screen to another champion.
@@ -504,6 +530,7 @@ func _on_event(what: String, d: Dictionary) -> void:
 				shake(0.34 if d.big else 0.2)
 				_punch = 1.0
 		"hit":
+			_warm(d)
 			_on_hit(d)
 		"death":
 			_on_death(d.unit)
@@ -623,7 +650,6 @@ func _on_event(what: String, d: Dictionary) -> void:
 			aiming = -1
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			sounds.ear("core_fall", -4.0)
-			sounds.ear("victory" if d.team == me.team else "defeat", -4.0)
 	if hud:
 		hud.on_event(what, d)
 

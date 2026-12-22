@@ -16,6 +16,7 @@ var _menu_world: Node3D
 var _cast := {}
 var _pick := ""
 var _sounds: Sounds
+var _music: Music
 var _cam: Camera3D
 var _drift := 0.0
 var _slow_t := 0.0
@@ -33,6 +34,8 @@ func _ready() -> void:
 	add_child(stage)
 	_sounds = Sounds.new()
 	add_child(_sounds)
+	_music = Music.new()
+	add_child(_music)
 	_ui = CanvasLayer.new()
 	_ui.layer = 5
 	add_child(_ui)
@@ -42,6 +45,7 @@ func _ready() -> void:
 
 func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(Settings.volume, 0.0001)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(Settings.music, 0.0001) * 1.4))
 	if DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if Settings.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED
 		if DisplayServer.window_get_mode() != want and not OS.has_feature("editor"):
@@ -143,7 +147,8 @@ func open_menu() -> void:
 		battle.queue_free()
 		battle = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_sounds.loop("amb_wind", -16.0)
+	_sounds.loop("amb_wind", -20.0)
+	_music.play("menu")
 	if _menu_world == null:
 		_menu_world = Node3D.new()
 		add_child(_menu_world)
@@ -313,6 +318,8 @@ func _card(key: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if battle:
+		_music.play(battle.mood())
 	_watch_speed(delta)
 	if _menu_world and _menu_world.visible:
 		_drift += delta
@@ -444,6 +451,9 @@ func open_settings(back: Callable) -> void:
 	v.add_child(_row("Graphics", g))
 	v.add_child(_row("Volume", _slider(0.0, 1.0, Settings.volume, func(x: float) -> void:
 		Settings.volume = x
+		apply_settings())))
+	v.add_child(_row("Music", _slider(0.0, 1.0, Settings.music, func(x: float) -> void:
+		Settings.music = x
 		apply_settings())))
 	v.add_child(_row("Look speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
 	v.add_child(_row("Screen shake", _slider(0.0, 1.0, Settings.shake, func(x: float) -> void: Settings.shake = x)))

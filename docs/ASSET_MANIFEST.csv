@@ -11,3 +11,8 @@ assets/ui/logo_*.png,"PactFall logo, lettered in Forum",own,own,script
 "assets/ui/icons/*.svg, icon.svg","26 ability and vow icons, app icon",own,own,tools/art/icons.py
 assets/fonts/forum.woff2,Forum (titles),https://www.npmjs.com/package/@fontsource/forum,SIL OFL 1.1,licenses/FORUM_OFL.txt
 assets/fonts/atkinson*.woff2,Atkinson Hyperlegible (all reading text),https://www.npmjs.com/package/@fontsource/atkinson-hyperlegible,SIL OFL 1.1,licenses/ATKINSON_OFL.txt
+assets/music/menu.ogg,"Fantasy Orchestral Theme by Joth, 2016. Menu",https://opengameart.org/content/fantasy-orchestral-theme,CC0,"trimmed, levelled, ogg"
+assets/music/calm.ogg,"Lament for a Warrior's Soul by RandomMind, 2018. Between fights",https://opengameart.org/content/fantasy-lament-for-a-warriors-soul,CC0,"trimmed, levelled, ogg"
+assets/music/fight.ogg,"Determined Pursuit by Emma_MA, 2017. Fights",https://opengameart.org/content/determined-pursuit-epic-orchestra-loop,CC0,"levelled, ogg"
+assets/music/victory.ogg,"Medieval: Victory Theme by RandomMind, 2021",https://opengameart.org/content/medieval-victory-theme,CC0,"trimmed, levelled, ogg"
+assets/music/defeat.ogg,"Medieval: Defeat Theme by RandomMind, 2021",https://opengameart.org/content/medieval-defeat-theme,CC0,"trimmed, levelled, ogg"
