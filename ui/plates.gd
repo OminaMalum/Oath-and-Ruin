@@ -78,7 +78,7 @@ func _draw() -> void:
 		var spot := cam.unproject_position(top)
 		if u.kind == Unit.Kind.COLOSSUS and battle.boss_near():
 			continue
-		var k := clampf(1.25 - far / 55.0, 0.65, 1.1)
+		var k := clampf(1.25 - far / 55.0, 0.65, 1.1) * Settings.hud
 		if u.is_champion() and u != battle.me:
 			champions.append({"u": u, "at": spot, "k": k, "far": far})
 		else:
@@ -89,7 +89,7 @@ func _draw() -> void:
 			continue
 		var k: float = n.t
 		var p := cam.unproject_position(n.at) + Vector2(n.x, -70.0 * (1.0 - pow(1.0 - k, 3.0)))
-		var size := int((42 if n.big else 31) * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
+		var size := int((42 if n.big else 31) * Settings.hud * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
 		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.38, 0.26)
 		if n.big and n.mine:
 			c = Color(1.0, 0.78, 0.32)

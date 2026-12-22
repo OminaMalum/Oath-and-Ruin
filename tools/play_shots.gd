@@ -8,13 +8,14 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": "", "pad": "", "watch": ""}
+	var o := {"out": "/tmp", "champ": "oathwarden", "warp": "60", "shots": "6", "every": "0.5", "seed": "3", "page": "", "size": "960x540", "q": "0", "until": "", "pad": "", "watch": "", "hud": "1.0"}
 	for a in OS.get_cmdline_user_args():
 		o[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	Settings.load_file()
 	Settings.fullscreen = false
 	Settings.graphics = int(o.q)
 	Settings.champion = o.champ
+	Settings.hud = float(o.hud)
 	var main: Main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	Settings.graphics = int(o.q)

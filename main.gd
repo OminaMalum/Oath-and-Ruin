@@ -487,6 +487,8 @@ func open_settings(back: Callable) -> void:
 		Settings.music = x
 		apply_settings())))
 	v.add_child(_row("Look speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
+	v.add_child(_row("Field of view", _slider(54.0, 80.0, Settings.fov, func(x: float) -> void: Settings.fov = x)))
+	v.add_child(_row("Match text size", _slider(0.85, 1.2, Settings.hud, func(x: float) -> void: Settings.hud = x)))
 	v.add_child(_row("Screen shake", _slider(0.0, 1.0, Settings.shake, func(x: float) -> void: Settings.shake = x)))
 	var h := OptionButton.new()
 	h.add_item("Changes each match")

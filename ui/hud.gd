@@ -43,7 +43,6 @@ func _ready() -> void:
 	plates.battle = battle
 	add_child(plates)
 	_face = Control.new()
-	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.draw.connect(_paint)
 	add_child(_face)
@@ -51,10 +50,20 @@ func _ready() -> void:
 	map.battle = battle
 	add_child(map)
 	map.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 26)
+	map.pivot_offset = map.size
+	_fit()
 	announce("The Pact is broken", "Push with your soldiers. Break the enemy Oathstone.", Look.IVORY, 4.5)
 
 
+## Draws the whole layout larger or smaller, still pinned to the screen's edges.
+func _fit() -> void:
+	_face.scale = Vector2.ONE * Settings.hud
+	_face.size = _face.get_viewport_rect().size / Settings.hud
+	map.scale = _face.scale
+
+
 func _process(delta: float) -> void:
+	_fit()
 	if battle.opening:
 		return
 	var me := battle.me
@@ -235,7 +244,8 @@ func _paint() -> void:
 	if not w.practice:
 		_teams(s)
 	_feed_lines(s)
-	_goal(s)
+	if s.x > 1800.0 or not battle.boss_near():
+		_goal(s)
 	_boss(s)
 	_bar(s)
 	if battle.me.alive:
@@ -250,9 +260,9 @@ func _paint() -> void:
 	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 5 or battle.me.offers.size() > 0):
 		var line := _lesson_line()
 		var wide := Look.width(Look.bold, line, 30) + 60
-		var r := Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58)
+		var r := Rect2(maxf(s.x / 2 - wide / 2, 566.0 if battle.me.offers.size() > 0 else 0.0), s.y - 262, wide, 58)
 		Look.plate(_face, r, Look.INK, Look.GOLD, 10, 2.0)
-		Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 40), line, 30, Look.IVORY, 1, false)
+		Look.text(_face, Look.bold, Vector2(r.get_center().x, r.position.y + 40), line, 30, Look.IVORY, 1, false)
 	if battle.watcher and w.time < 14.0:
 		var tip := battle.watcher.line()
 		var wide := Look.width(Look.bold, tip, 28) + 60
@@ -505,7 +515,7 @@ func _banner(s: Vector2) -> void:
 	if _call.t > _call["for"] or not battle.me.alive:
 		return
 	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
-	var y := s.y * 0.215
+	var y := maxf(s.y * 0.215, 246.0 if battle.boss_near() else 0.0)
 	_band(Rect2(s.x / 2 - 620, y - 70, 1240, 146 if _call.sub else 104), 0.62 * k)
 	Look.text(_face, Look.title, Vector2(s.x / 2, y), _call.title, 64, Color(_call.c, k), 1)
 	var w := Look.width(Look.title, _call.title, 64) * 0.5 * k

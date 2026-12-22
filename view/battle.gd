@@ -85,7 +85,7 @@ func _ready() -> void:
 	world.event.connect(_on_event)
 	views[me.id].mine = true
 	camera = Camera3D.new()
-	camera.fov = 64.0
+	camera.fov = Settings.fov
 	camera.near = 0.08
 	camera.far = 420.0
 	add_child(camera)
@@ -381,7 +381,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var k := _shake * _shake
 	camera.position = pos
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
-	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
+	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 
 
