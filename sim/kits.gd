@@ -17,6 +17,7 @@ const CHAMPIONS := {
 		"hp": 1320.0, "speed": 6.0, "radius": 0.55, "melee": true, "difficulty": 1,
 		"passive": "Third swing",
 		"passive_text": "Every third mace swing hits harder, wider, and slows.",
+		"beat": "Keep away from him. His rush goes straight, so step to the side.",
 	},
 	"ruinscribe": {
 		"title": "Ruinscribe", "name": "Ilyra Voss", "role": "Spellcaster",
@@ -24,6 +25,7 @@ const CHAMPIONS := {
 		"hp": 780.0, "speed": 6.2, "radius": 0.45, "melee": false, "difficulty": 2,
 		"passive": "Marginalia",
 		"passive_text": "Glyphs inscribe champions. Lance an inscribed champion for bonus damage and a shield.",
+		"beat": "Leave the glyph before it fills. Then her lance hits far softer.",
 	},
 	"thornwright": {
 		"title": "Thornwright", "name": "Saela Briar", "role": "Marksman",
@@ -31,7 +33,15 @@ const CHAMPIONS := {
 		"hp": 760.0, "speed": 6.3, "radius": 0.45, "melee": false, "difficulty": 3,
 		"passive": "Patient Quarry",
 		"passive_text": "Arrows mark a champion up to three times. Heartseeker spends the marks for more damage.",
+		"beat": "Get close or break her line of sight. Her long draw is slow.",
 	},
+}
+
+## What to do next time, for the things on the field that are not champions.
+const BEAT := {
+	"tower": "Let your soldiers walk in first. The tower shoots them, not you.",
+	"colossus": "Step out of the circle when it lifts its arms.",
+	"soldier": "Soldiers hurt in numbers. Clear them before you fight.",
 }
 
 const ABILITIES := {

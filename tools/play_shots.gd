@@ -46,6 +46,9 @@ func _run() -> void:
 		b.autoplay = false
 		b.aiming = 1
 		Settings.taught = false
+	elif o.page == "death":
+		b.world._kill(b.world.champions[4], b.me)
+		o.page = ""
 	elif o.page == "results":
 		main.open_results(true)
 	elif o.page == "court":

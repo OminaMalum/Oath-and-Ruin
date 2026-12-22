@@ -26,6 +26,7 @@ var _hurt := 0.0
 var _hp_slow := 1.0
 var _wound: ColorRect
 var _killer := ""
+var _tip := ""
 var _lesson := 0
 var _lesson_t := 0.0
 
@@ -123,6 +124,8 @@ func on_event(what: String, d: Dictionary) -> void:
 				"me": d.by == me or d.unit == me or me in d.helpers})
 			if d.unit == me:
 				_killer = _feed[-1].by
+				var foe: Unit = d.by if d.by else d.src
+				_tip = Kits.CHAMPIONS[foe.key].beat if foe and foe.is_champion() else String(Kits.BEAT.get(foe.key if foe else "soldier", Kits.BEAT.soldier))
 			if d.by == me:
 				plates.killed()
 				var n := me.streak
@@ -173,10 +176,11 @@ func _paint() -> void:
 		Look.plate(_face, r, Look.INK, Look.GOLD, 10, 2.0)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 40), line, 30, Look.IVORY, 1, false)
 	if not battle.me.alive:
-		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 238), 0.6)
+		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 300), 0.6)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "You have fallen", 76, Look.IVORY, 1)
-		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer, 28, Look.DIM, 1)
+		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer if _killer else "", 28, Look.IVORY, 1)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40 + 130), str(ceili(battle.me.respawn)), 84, Look.GOLD, 1)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.40 + 186), _tip, 30, Look.IVORY, 1)
 	if battle.me.recall_t > 0.0:
 		var r := Rect2(s.x / 2 - 150, s.y * 0.66, 300, 12)
 		_face.draw_rect(r.grow(3), Look.PANEL)

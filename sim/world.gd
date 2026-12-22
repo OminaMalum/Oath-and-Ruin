@@ -224,9 +224,11 @@ func _run_champion(u: Unit, c: Unit.Command) -> void:
 		else:
 			u.recall_t -= DT
 			if u.recall_t <= 0.0:
-				event.emit("recall_done", {"unit": u, "from": u.pos})
+				var from := u.pos
 				u.pos = u.home
 				u.last_pos = u.home
+				u.face(-u.home)
+				event.emit("recall_done", {"unit": u, "from": from})
 	# A press during another action is kept for a moment, so inputs never vanish.
 	for slot in range(4, -1, -1):
 		if c.press & (1 << slot) and u.unlocked(slot) and u.cooldowns[slot] < 0.25:
@@ -909,6 +911,7 @@ func _revive(u: Unit) -> void:
 	u.alive = true
 	u.pos = u.home
 	u.last_pos = u.pos
+	u.face(-u.home)
 	u.hp = u.max_hp
 	u.shield = 0.0
 	u.hurt_t = 99.0

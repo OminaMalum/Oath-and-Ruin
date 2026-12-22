@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _colossus, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _colossus, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -130,6 +130,16 @@ func _roll() -> void:
 	_ok("a roll moves her sideways and readies an arrow", w.champions[0].pos.x > 4.0 and w.champions[0].keen_t > 0.0)
 
 
+func _return() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Vector2(0, 10), Vector2(0, -30))
+	var u := w.champions[0]
+	u.face(u.home)
+	w._kill(null, u)
+	_run(w, 8.0)
+	_ok("a fallen champion comes back", u.alive)
+	_ok("and faces the fight", u.facing().dot(-u.home.normalized()) > 0.99)
+
+
 func _colossus() -> void:
 	var w := _duel("oathwarden", "oathwarden", Vector2(20, 0), Vector2(0, -60))
 	w.colossus_at = 0.0
@@ -161,6 +171,7 @@ func _data() -> void:
 		for a in kit:
 			_ok(a.id + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % a.id))
 			_ok(a.id + " says what it does", a.text.length() > 10)
+		_ok(key + " says how to beat it", String(Kits.CHAMPIONS[key].beat).length() > 10)
 	for v: String in Kits.VOWS:
 		_ok(v + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % v))
 		_ok(v + " has a price", String(Kits.VOWS[v].price).length() > 5)

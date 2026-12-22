@@ -5,6 +5,7 @@ extends Node3D
 
 signal finished(won: bool)
 
+const START_PITCH := -0.227
 const ARM := 4.7
 const PIVOT := Vector3(0.78, 1.82, 0)
 const HUE := {
@@ -31,8 +32,9 @@ var _taps := 0
 var _vow := 0
 var _recall := false
 var _yaw := 0.0
-var _pitch := deg_to_rad(-13.0)
+var _pitch := START_PITCH
 var _arm := ARM
+var _snap := false
 var _shake := 0.0
 var _punch := 0.0
 var _bolts := {}
@@ -230,6 +232,14 @@ func _process(delta: float) -> void:
 			finished.emit(world.winner == me.team)
 
 
+## Sets the camera straight behind the player after a jump across the map.
+func _settle() -> void:
+	_yaw = me.yaw
+	_pitch = START_PITCH
+	_arm = 0.0
+	_snap = true
+
+
 func _frame_camera(delta: float, _alpha: float) -> void:
 	var v: UnitView = views[me.id]
 	if autoplay:
@@ -263,7 +273,8 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 			d += 0.15
 		if pivot.y + out.y * clear < 0.35:
 			clear = minf(clear, (pivot.y - 0.35) / maxf(-out.y, 0.01))
-	_arm = clear if clear < _arm else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
+	_arm = clear if clear < _arm or _snap else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
+	_snap = false
 	var pos := pivot + out * _arm
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
@@ -447,7 +458,7 @@ func _on_event(what: String, d: Dictionary) -> void:
 			views[d.unit.id].revive()
 			sounds.at("respawn", views[d.unit.id].position, -8.0)
 			if d.unit == me:
-				_yaw = me.yaw
+				_settle()
 		"zone":
 			var z: World.Zone = d.zone
 			var mode: int = {"bramble": 1, "thornstorm": 1, "colossus_slam": 4}.get(z.ability.id, 0)
@@ -518,7 +529,7 @@ func _on_event(what: String, d: Dictionary) -> void:
 					sounds.stop("recall")
 					if what == "recall_done":
 						sounds.ear("recall_done", -8.0)
-						_yaw = me.yaw
+						_settle()
 		"tower_lock":
 			var v: UnitView = views[d.unit.id]
 			var t: UnitView = views[d.target.id]
