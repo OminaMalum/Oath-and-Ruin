@@ -261,10 +261,36 @@ func _card(key: String) -> void:
 	if old:
 		old.name = "Gone"
 		old.queue_free()
-	var d: Dictionary = Kits.CHAMPIONS[key]
 	var col := _column(12)
 	col.name = "Card"
 	col.custom_minimum_size.x = 600
+	col.add_child(_kit(key))
+	var picks := HBoxContainer.new()
+	picks.add_theme_constant_override("separation", 12)
+	for k in LINEUP:
+		var b := _button("", choose.bind(k), 90, 90)
+		b.tooltip_text = Kits.CHAMPIONS[k].title
+		b.toggle_mode = true
+		b.button_pressed = k == key
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		b.draw.connect(func() -> void:
+			var on := b.button_pressed
+			var near := b.is_hovered() or b.has_focus()
+			Look.face(b, Rect2(Vector2(3, 3), b.size - Vector2(6, 6)), k, 0, Look.GOLD if on or near else Color(Look.GOLD, 0.35), Color.WHITE if on or near else Color(0.62, 0.62, 0.66), 10.0, 4.0 if on else 2.0))
+		picks.add_child(b)
+	col.add_child(picks)
+	_page.add_child(col)
+	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.offset_right = -70
+	col.offset_left = -670
+
+
+## Who a champion is and what every key does.
+func _kit(key: String) -> PanelContainer:
+	var d: Dictionary = Kits.CHAMPIONS[key]
 	var box := _panel()
 	var rows := _column(9)
 	box.add_child(rows)
@@ -304,28 +330,7 @@ func _card(key: String) -> void:
 		words.add_child(t)
 		row.add_child(words)
 		rows.add_child(row)
-	col.add_child(box)
-	var picks := HBoxContainer.new()
-	picks.add_theme_constant_override("separation", 12)
-	for k in LINEUP:
-		var b := _button("", choose.bind(k), 90, 90)
-		b.tooltip_text = Kits.CHAMPIONS[k].title
-		b.toggle_mode = true
-		b.button_pressed = k == key
-		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		b.draw.connect(func() -> void:
-			var on := b.button_pressed
-			var near := b.is_hovered() or b.has_focus()
-			Look.face(b, Rect2(Vector2(3, 3), b.size - Vector2(6, 6)), k, 0, Look.GOLD if on or near else Color(Look.GOLD, 0.35), Color.WHITE if on or near else Color(0.62, 0.62, 0.66), 10.0, 4.0 if on else 2.0))
-		picks.add_child(b)
-	col.add_child(picks)
-	_page.add_child(col)
-	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	col.offset_right = -70
-	col.offset_left = -670
+	return box
 
 
 func _process(delta: float) -> void:
@@ -432,10 +437,11 @@ func _centre(node: Control) -> void:
 func open_pause() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	battle.hud.visible = false
 	_clear()
 	_shade()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 60)
+	row.add_theme_constant_override("separation", 34)
 	var v := _column()
 	v.add_child(_label("Paused", 72, Look.IVORY, Look.title))
 	v.add_child(_button("Resume", _resume))
@@ -453,12 +459,21 @@ func open_pause() -> void:
 		line.add_child(a)
 		line.add_child(_label(k[1], 26))
 		keys.add_child(line)
+	for id: String in battle.me.vows:
+		var vow: Dictionary = Kits.VOWS[id]
+		keys.add_child(_label(vow.title, 34, Look.GOLD, Look.title))
+		var terms := _label("%s %s" % [vow.gain, vow.price], 23)
+		terms.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		terms.custom_minimum_size.x = 600
+		keys.add_child(terms)
 	row.add_child(box)
+	row.add_child(_kit(battle.me.key))
 	_centre(row)
 
 
 func _resume() -> void:
 	_clear()
+	battle.hud.visible = true
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
