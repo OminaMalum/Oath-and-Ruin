@@ -1,0 +1,949 @@
+class_name World
+extends RefCounted
+## The whole match as plain data, stepped 60 times a second. It never touches a
+## node, so it runs the same in the game, in a test and (later) on a server.
+## Everything the player should see or hear leaves through `event`.
+
+signal event(what: String, d: Dictionary)
+
+const DT := 1.0 / 60.0
+const WAVE_EVERY := 24.0
+const COLOSSUS_FIRST := 150.0
+const COLOSSUS_AGAIN := 170.0
+const FONT_EVERY := 40.0
+const LAST_HOUR := 420.0
+
+class Bolt:
+	extends RefCounted
+	var id := 0
+	var team := 0
+	var owner := 0
+	var ability: Ability
+	var pos := Vector2.ZERO
+	var last_pos := Vector2.ZERO
+	var dir := Vector2.ZERO
+	var left := 0.0
+	var power := 1.0
+	var target := 0
+	var hits: Array[int] = []
+
+class Zone:
+	extends RefCounted
+	var id := 0
+	var team := 0
+	var owner := 0
+	var ability: Ability
+	var pos := Vector2.ZERO
+	var t := 0.0
+	var strikes := 1
+	var linger := 0.0
+
+var time := 0.0
+var units: Array[Unit] = []
+var by_id := {}
+var champions: Array[Unit] = []
+var bolts: Array[Bolt] = []
+var zones: Array[Zone] = []
+var towers: Array = [[], []]
+var cores: Array[Unit] = []
+var score := PackedInt32Array([0, 0])
+var winner := -1
+var colossus: Unit
+var colossus_at := COLOSSUS_FIRST
+var font_at := 30.0
+var first_blood := false
+var rng := RandomNumberGenerator.new()
+var skill := 1.0
+
+var _next_id := 1
+var _wave_at := 4.0
+var _wave := 0
+
+
+func start(lineups: Array, random_seed: int, player_slot := 0) -> void:
+	Field.setup()
+	rng.seed = random_seed
+	for team in 2:
+		var side := side_of(team)
+		for i in Field.TOWERS.size():
+			var at := Field.TOWERS[i]
+			var t := _spawn(Unit.Kind.TOWER, "tower", team, Vector2(at.x, at.y * side))
+			t.label = "Outer tower" if i == 0 else "Inner tower"
+			towers[team].append(t)
+		var c := _spawn(Unit.Kind.CORE, "core", team, Vector2(Field.CORE.x, Field.CORE.y * side))
+		c.label = "Oathstone"
+		cores.append(c)
+	for team in 2:
+		for i in lineups[team].size():
+			var key: String = lineups[team][i]
+			var at := Vector2((i - 1) * 2.6, Field.SPAWN.y * side_of(team))
+			var u := _spawn(Unit.Kind.CHAMPION, key, team, at)
+			var d: Dictionary = Kits.CHAMPIONS[key]
+			u.label = d.title
+			u.kit = Kits.abilities(key)
+			u.is_bot = not (team == 0 and i == player_slot)
+			u.brain = Bot.new(self, u, i)
+			champions.append(u)
+
+
+## +1 for Oath (its base is at +y), -1 for Ruin.
+static func side_of(team: int) -> float:
+	return 1.0 if team == 0 else -1.0
+
+
+func unit(id: int) -> Unit:
+	return by_id.get(id)
+
+
+func _spawn(kind: Unit.Kind, key: String, team: int, at: Vector2) -> Unit:
+	var u := Unit.new()
+	u.id = _next_id
+	_next_id += 1
+	u.kind = kind
+	u.key = key
+	u.team = team
+	u.pos = at
+	u.last_pos = at
+	u.home = at
+	u.face(Vector2(0, -side_of(team)))
+	var d: Dictionary = Kits.CHAMPIONS[key] if kind == Unit.Kind.CHAMPION else Kits.UNITS[key]
+	u.base_hp = d.hp
+	u.base_speed = d.speed
+	u.radius = d.radius
+	if kind != Unit.Kind.CHAMPION and Kits.attack(key):
+		u.kit = [Kits.attack(key)]
+	u.max_hp = d.hp
+	u.hp = d.hp
+	units.append(u)
+	by_id[u.id] = u
+	event.emit("spawn", {"unit": u})
+	return u
+
+
+# --- The tick ---------------------------------------------------------------
+
+## `orders` maps a unit id to its Command. Champions without one play themselves.
+func step(orders := {}) -> void:
+	if winner >= 0:
+		return
+	time += DT
+	_waves()
+	_wild()
+	for u in units:
+		u.last_pos = u.pos
+		if u.alive:
+			_timers(u)
+		elif u.is_champion():
+			u.respawn -= DT
+			if u.respawn <= 0.0:
+				_revive(u)
+	for u in units:
+		if not u.alive:
+			continue
+		match u.kind:
+			Unit.Kind.CHAMPION:
+				_run_champion(u, orders[u.id] if orders.has(u.id) else u.brain.think())
+			Unit.Kind.TOWER:
+				_run_tower(u)
+			Unit.Kind.MINION, Unit.Kind.COLOSSUS:
+				_run_soldier(u)
+		_move(u)
+	_separate()
+	_step_bolts()
+	_step_zones()
+	_sweep()
+
+
+func _timers(u: Unit) -> void:
+	for i in 5:
+		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - DT)
+	u.stun_t -= DT
+	u.root_t -= DT
+	u.slow_t -= DT
+	u.guard_t -= DT
+	u.haste_t -= DT
+	u.inscribed_t -= DT
+	u.keen_t -= DT
+	u.struck_champion_t -= DT
+	u.defy_cd -= DT
+	u.hurt_t += DT
+	u.quarry_t -= DT
+	if u.quarry_t <= 0.0:
+		u.quarry = 0
+	u.shield_t -= DT
+	if u.shield_t <= 0.0:
+		u.shield = 0.0
+	u.swing_t -= DT
+	if u.swing_t <= 0.0:
+		u.swing = 0
+	if u.burn_t > 0.0:
+		u.burn_t -= DT
+		_hurt(unit(u.burn_by), u, u.burn * DT, null)
+	if u.is_champion() and u.alive:
+		var regen := 0.0
+		if u.hurt_t > 6.0:
+			regen = 0.022 * u.mod("regen")
+		if u.pos.distance_to(u.home) < 9.0:
+			regen = 0.22
+		u.hp = minf(u.max_hp, u.hp + u.max_hp * regen * DT)
+		_gain_xp(u, 2.2 * DT)
+	elif u.kind == Unit.Kind.COLOSSUS and u.team == 2 and u.hurt_t > 7.0:
+		u.hp = minf(u.max_hp, u.hp + 120.0 * DT)
+	if u.expires > 0.0 and time > u.expires:
+		_kill(null, u)
+
+
+# --- Champions --------------------------------------------------------------
+
+func _run_champion(u: Unit, c: Unit.Command) -> void:
+	if c.vow > 0:
+		take_vow(u, c.vow - 1)
+	var move := c.move.limit_length(1.0)
+	var busy := u.acting != null
+	if u.can_act() and not (busy and u.act_released):
+		u.face(c.aim - u.pos)
+	if c.recall and not busy and u.recall_t <= 0.0 and u.pos.distance_to(u.home) > 9.0:
+		u.recall_t = 5.0
+		event.emit("recall", {"unit": u})
+	if u.recall_t > 0.0:
+		if move.length_squared() > 0.04 or c.press or u.hurt_t < 0.1 or u.stun_t > 0.0:
+			u.recall_t = 0.0
+			event.emit("recall_stop", {"unit": u})
+		else:
+			u.recall_t -= DT
+			if u.recall_t <= 0.0:
+				event.emit("recall_done", {"unit": u, "from": u.pos})
+				u.pos = u.home
+				u.last_pos = u.home
+	# A press during another action is kept for a moment, so inputs never vanish.
+	for slot in range(4, -1, -1):
+		if c.press & (1 << slot) and u.unlocked(slot) and u.cooldowns[slot] < 0.25:
+			if slot > 0 or u.queued <= 0:
+				u.queued = slot
+				u.queued_t = 0.25
+			break
+	u.queued_t -= DT
+	if u.queued_t <= 0.0:
+		u.queued = -1
+	_act(u, c.aim, move)
+	if u.queued >= 0 and u.can_act() and u.cooldowns[u.queued] <= 0.0:
+		var slot := u.queued
+		# Escapes cancel a recovery. Nothing cancels a windup.
+		var free := u.acting == null or (u.act_released and slot > 0 and u.kit[slot].ai == "escape")
+		if free and not (u.root_t > 0.0 and u.kit[slot].shape in [Ability.Shape.DASH, Ability.Shape.BLINK]):
+			u.queued = -1
+			_begin(u, slot, c.aim)
+	u.velocity = move * u.speed() if u.can_act() and u.root_t <= 0.0 else Vector2.ZERO
+
+
+func _begin(u: Unit, slot: int, aim: Vector2) -> void:
+	var a := u.kit[slot]
+	u.acting = a
+	u.act_slot = slot
+	u.act_t = 0.0
+	u.act_released = false
+	u.act_aim = aim
+	u.recall_t = 0.0
+	if a.tag == "third_swing":
+		u.swing = u.swing % 3 + 1
+		u.swing_t = 2.5
+	if not (u.is_champion() and u.pos.distance_to(u.home) < 0.0):
+		u.cooldowns[slot] = u.cooldown_of(slot)
+	event.emit("begin", {"unit": u, "ability": a, "slot": slot})
+
+
+func _act(u: Unit, aim: Vector2, move := Vector2.ZERO) -> void:
+	if u.acting == null:
+		return
+	if u.stun_t > 0.0:
+		if not u.act_released:
+			event.emit("broken", {"unit": u})
+		u.acting = null
+		return
+	u.act_t += DT
+	if not u.act_released:
+		u.act_aim = aim
+		if u.act_t >= u.acting.windup:
+			u.act_released = true
+			_release(u, u.acting, aim, move)
+	elif u.act_t >= u.acting.windup + u.acting.recover and u.dash_left <= 0.0:
+		u.acting = null
+
+
+func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
+	var to := aim - u.pos
+	var dir := to.normalized() if to.length() > 0.05 else u.facing()
+	var power := 1.0
+	var big := false
+	if a.tag == "third_swing" and u.swing == 3:
+		power = 1.5
+		big = true
+	if a.basic and u.keen_t > 0.0 and a.shape == Ability.Shape.BOLT:
+		power *= 1.4
+		u.keen_t = 0.0
+		big = true
+	event.emit("release", {"unit": u, "ability": a, "dir": dir, "aim": aim, "big": big})
+	match a.shape:
+		Ability.Shape.BOLT:
+			var b := Bolt.new()
+			b.id = _next_id
+			_next_id += 1
+			b.team = u.team
+			b.owner = u.id
+			b.ability = a
+			b.pos = u.pos + dir * (u.radius * 0.5)
+			b.last_pos = b.pos
+			b.dir = dir
+			b.left = a.reach
+			b.power = power
+			if u.kind != Unit.Kind.CHAMPION:
+				b.target = u.target
+			bolts.append(b)
+			event.emit("bolt", {"bolt": b, "big": big})
+		Ability.Shape.ARC:
+			var reach := a.reach * (1.15 if big else 1.0)
+			var half := deg_to_rad(a.arc * (1.35 if big else 1.0)) * 0.5
+			var struck := false
+			for t in enemies_near(u.team, u.pos, reach):
+				var d := t.pos - u.pos
+				if absf(dir.angle_to(d)) <= half + atan2(t.radius, maxf(d.length(), 0.3)):
+					_strike(u, t, a, power, dir, big)
+					struck = true
+			if struck:
+				event.emit("connect", {"unit": u, "ability": a, "big": big})
+		Ability.Shape.DASH:
+			var way := move.normalized() if a.tag == "free_dash" and move.length() > 0.1 else dir
+			u.dash_dir = way
+			u.dash_left = a.reach
+			u.dash_speed = a.speed
+			u.dash_hits.clear()
+			if a.tag == "free_dash":
+				u.keen_t = 4.0
+			else:
+				u.face(way)
+		Ability.Shape.BLINK:
+			var way := move.normalized() if move.length() > 0.1 else dir
+			var from := u.pos
+			var far := a.reach
+			while far > 0.5 and Field.clearance(from + way * far) < u.radius:
+				far -= 0.25
+			u.pos = from + way * far
+			u.last_pos = u.pos
+			event.emit("blink", {"unit": u, "from": from, "to": u.pos})
+		Ability.Shape.ZONE:
+			var z := Zone.new()
+			z.id = _next_id
+			_next_id += 1
+			z.team = u.team
+			z.owner = u.id
+			z.ability = a
+			z.pos = u.pos + to.limit_length(a.reach)
+			z.t = a.delay
+			z.strikes = a.strikes
+			zones.append(z)
+			event.emit("zone", {"zone": z})
+		Ability.Shape.NOVA:
+			for t in enemies_near(u.team, u.pos, a.radius):
+				if a.damage > 0.0:
+					_strike(u, t, a, power, (t.pos - u.pos).normalized())
+			for f in champions:
+				if f.team == u.team and f.alive and f.pos.distance_to(u.pos) <= a.radius:
+					if a.guard > 0.0:
+						f.guard = a.guard
+						f.guard_t = a.guard_t
+					if a.shield > 0.0:
+						give_shield(f, a.shield * _growth(u), a.shield_t)
+			event.emit("nova", {"unit": u, "ability": a})
+
+
+func give_shield(u: Unit, amount: float, seconds: float) -> void:
+	u.shield = maxf(u.shield, amount)
+	u.shield_t = maxf(u.shield_t, seconds)
+	event.emit("shield", {"unit": u})
+
+
+func take_vow(u: Unit, choice: int) -> void:
+	if u.offers.is_empty() or choice >= u.offers.size():
+		return
+	var v := u.offers[choice]
+	u.vows.append(v)
+	u.offers.clear()
+	u.recompute()
+	event.emit("vow", {"unit": u, "vow": v})
+	if u.owed > 0:
+		u.owed -= 1
+		_offer(u)
+
+
+func _offer(u: Unit) -> void:
+	if not u.offers.is_empty():
+		u.owed += 1
+		return
+	var pool: Array[String] = []
+	for v: String in Kits.VOWS:
+		if v not in u.vows:
+			pool.append(v)
+	for i in 3:
+		var pick := rng.randi_range(0, pool.size() - 1)
+		u.offers.append(pool[pick])
+		pool.remove_at(pick)
+	event.emit("offer", {"unit": u})
+
+
+func _gain_xp(u: Unit, amount: float) -> void:
+	if u.level >= Kits.MAX_LEVEL:
+		return
+	u.xp += amount
+	while u.level < Kits.MAX_LEVEL and u.xp >= Kits.xp_to_next(u.level):
+		u.xp -= Kits.xp_to_next(u.level)
+		u.level += 1
+		u.recompute()
+		event.emit("level", {"unit": u})
+		if u.level in Kits.VOW_LEVELS:
+			_offer(u)
+
+
+func _share_xp(killer_team: int, at: Vector2, amount: float) -> void:
+	var near: Array[Unit] = []
+	for c in champions:
+		if c.team == killer_team and c.alive and c.pos.distance_to(at) < 24.0:
+			near.append(c)
+	for c in near:
+		# Sharing costs less than it splits, so walking together is not a mistake.
+		_gain_xp(c, amount * [1.0, 0.7, 0.55][mini(near.size(), 3) - 1])
+
+
+# --- Towers, soldiers and the Colossus ---------------------------------------
+
+func _run_tower(u: Unit) -> void:
+	var a := u.kit[0]
+	var t := unit(u.target)
+	if t and (not t.alive or t.pos.distance_to(u.pos) > a.reach + t.radius):
+		t = null
+	var best := t
+	# A champion who strikes a champion under the tower becomes the target.
+	for c in champions:
+		if c.team != u.team and c.alive and c.struck_champion_t > 0.0 and c.pos.distance_to(u.pos) < a.reach:
+			best = c
+			break
+	if best == null:
+		var score_best := 1e9
+		for e in enemies_near(u.team, u.pos, a.reach):
+			var s := e.pos.distance_to(u.pos) + (100.0 if e.is_champion() else 0.0)
+			if s < score_best:
+				score_best = s
+				best = e
+	var id := best.id if best else 0
+	if id != u.target and best and best.is_champion():
+		event.emit("tower_lock", {"unit": u, "target": best})
+	u.target = id
+	if u.acting:
+		_act(u, best.pos if best else u.act_aim)
+	elif best and u.cooldowns[0] <= 0.0:
+		_begin(u, 0, best.pos)
+
+
+func _run_soldier(u: Unit) -> void:
+	var a := u.kit[0]
+	u.velocity = Vector2.ZERO
+	if u.stun_t > 0.0:
+		u.acting = null
+		return
+	u.think_t -= DT
+	if u.think_t <= 0.0:
+		u.think_t = 0.25
+		u.target = _soldier_target(u)
+	var t := unit(u.target)
+	if t and not t.alive:
+		t = null
+	if u.acting:
+		_act(u, t.pos if t else u.act_aim)
+		return
+	var goal: Vector2
+	if t:
+		var gap := t.pos.distance_to(u.pos) - t.radius
+		if gap <= a.reach * 0.92:
+			u.face(t.pos - u.pos)
+			if u.cooldowns[0] <= 0.0:
+				_begin(u, 0, t.pos)
+			return
+		goal = t.pos
+	elif u.team == 2:
+		if u.pos.distance_to(u.home) < 0.4:
+			u.face(Vector2(-1, 0))
+			return
+		goal = u.home
+	else:
+		var s := side_of(u.team)
+		goal = Vector2(u.lane_x, u.pos.y - 6.0 * s)
+		if absf(u.pos.x) > Field.LANE - 0.5 and absf(u.pos.y) < 56.0:
+			# Walk out of the court to the lane before turning to the enemy.
+			goal = Vector2(0, 11.0 * signf(u.pos.y + 0.01)) if absf(u.pos.y) > 8.0 and absf(u.pos.y) < 14.0 else Vector2(u.pos.x, 11.0 * (1.0 if u.pos.y >= 0.0 else -1.0))
+	var dir := (goal - u.pos).normalized()
+	for list: Array in towers:
+		for w: Unit in list:
+			var d := u.pos - w.pos
+			var room := w.radius + u.radius + 1.0
+			if w.alive and w != t and d.length() < room + 1.0:
+				var around := Vector2(-d.y, d.x).normalized()
+				dir = (dir + around * signf(around.dot(dir) + 0.01) + d.normalized() * 0.5).normalized()
+	u.face(u.facing().lerp(dir, 0.15))
+	u.velocity = dir * u.speed()
+
+
+func _soldier_target(u: Unit) -> int:
+	var wild := u.team == 2
+	var siege := u.kind == Unit.Kind.COLOSSUS and not wild
+	var sight := 11.0
+	if wild and u.pos.distance_to(u.home) > 13.0:
+		return 0
+	var best := 0
+	var best_s := 1e9
+	for e in enemies_near(u.team, u.pos, sight):
+		if e.team == 2 or (wild and (not e.is_champion() or u.hurt_t > 6.0)):
+			continue
+		if e.kind == Unit.Kind.CORE and not core_open(e.team):
+			continue
+		if e.kind == Unit.Kind.TOWER and not tower_open(e):
+			continue
+		var s := e.pos.distance_to(u.pos)
+		if siege:
+			s += 0.0 if e.is_structure() else 6.0
+		elif e.is_champion():
+			s += -4.0 if e.struck_champion_t > 0.0 else 3.0
+		elif e.is_structure():
+			s += 2.0
+		if e.id == u.target:
+			s -= 1.0
+		if s < best_s:
+			best_s = s
+			best = e.id
+	return best
+
+
+func _waves() -> void:
+	if time < _wave_at:
+		return
+	_wave_at += WAVE_EVERY
+	_wave += 1
+	for team in 2:
+		var s := side_of(team)
+		var melee := 3 + (1 if time > 300.0 else 0)
+		for i in melee + 2:
+			var front := i < melee
+			var key := "soldier" if front else "acolyte"
+			var x: float = (i - (melee - 1) * 0.5) * 1.5 if front else (i - melee - 0.5) * 2.2
+			var u := _spawn(Unit.Kind.MINION, key, team, Vector2(x, (59.0 if front else 61.0) * s))
+			u.lane_x = clampf(x, -3.0, 3.0)
+			u.base_hp *= 1.0 + 0.06 * minf(time / 60.0, 12.0)
+			u.max_hp = u.base_hp
+			u.hp = u.base_hp
+	event.emit("wave", {"n": _wave})
+
+
+func _wild() -> void:
+	if time > colossus_at and colossus == null:
+		colossus = _spawn(Unit.Kind.COLOSSUS, "colossus", 2, Field.COURT)
+		colossus.label = "Bound Colossus"
+		colossus.face(Vector2(-1, 0))
+		colossus.base_hp += 220.0 * time / 60.0
+		colossus.max_hp = colossus.base_hp
+		colossus.hp = colossus.base_hp
+		colossus.hurt_t = 99.0
+		event.emit("colossus", {"unit": colossus})
+	if time > font_at:
+		for c in champions:
+			if c.alive and c.pos.distance_to(Field.FONT) < 3.4 and (c.hp < c.max_hp * 0.98 or not c.is_bot):
+				font_at = time + FONT_EVERY
+				c.hp = minf(c.max_hp, c.hp + c.max_hp * 0.35)
+				c.haste = 0.3
+				c.haste_t = 4.0
+				event.emit("font", {"unit": c})
+				break
+	if absf(time - LAST_HOUR) < DT * 0.5:
+		event.emit("last_hour", {})
+
+
+## How much harder soldiers hit structures as the match runs long, so it ends.
+func tide() -> float:
+	return 1.0 + clampf((time - LAST_HOUR) / 60.0, 0.0, 8.0) * 0.4
+
+
+# --- Movement ---------------------------------------------------------------
+
+func _move(u: Unit) -> void:
+	if u.is_structure():
+		return
+	if u.dash_left > 0.0:
+		_step_dash(u)
+		return
+	if u.velocity != Vector2.ZERO:
+		u.pos = Field.push_out(u.pos + u.velocity * DT, u.radius)
+
+
+func _step_dash(u: Unit) -> void:
+	var a := u.acting
+	var hop := minf(u.dash_speed * DT, u.dash_left)
+	u.dash_left -= hop
+	var next := Field.push_out(u.pos + u.dash_dir * hop, u.radius)
+	if next.distance_to(u.pos) < hop * 0.35:
+		u.dash_left = 0.0
+	u.pos = next
+	if a == null or a.damage <= 0.0:
+		return
+	for t in enemies_near(u.team, u.pos, a.width + 0.3):
+		if t.id in u.dash_hits:
+			continue
+		u.dash_hits.append(t.id)
+		_strike(u, t, a, 1.0, u.dash_dir)
+		event.emit("connect", {"unit": u, "ability": a, "big": true})
+		if t.is_champion() or t.is_structure() or t.kind == Unit.Kind.COLOSSUS:
+			u.dash_left = 0.0
+
+
+func _separate() -> void:
+	var n := units.size()
+	for i in n:
+		var a := units[i]
+		if not a.alive:
+			continue
+		for j in range(i + 1, n):
+			var b := units[j]
+			var room := a.radius + b.radius
+			var dy := a.pos.y - b.pos.y
+			if dy > room or dy < -room or not b.alive:
+				continue
+			var d := a.pos - b.pos
+			var l := d.length()
+			if l >= room or a.dash_left > 0.0 or b.dash_left > 0.0:
+				if not (l < room and (a.is_structure() or b.is_structure())):
+					continue
+			var fix := (d / l if l > 0.01 else Vector2(1, 0)) * (room - l)
+			var wa := 0.0 if a.is_structure() else (0.15 if a.kind == Unit.Kind.COLOSSUS else (0.35 if a.is_champion() else 1.0))
+			var wb := 0.0 if b.is_structure() else (0.15 if b.kind == Unit.Kind.COLOSSUS else (0.35 if b.is_champion() else 1.0))
+			if wa + wb <= 0.0:
+				continue
+			var give := 1.0 if a.is_structure() or b.is_structure() else 0.3
+			if wa > 0.0:
+				a.pos = Field.push_out(a.pos + fix * give * wa / (wa + wb), a.radius)
+			if wb > 0.0:
+				b.pos = Field.push_out(b.pos - fix * give * wb / (wa + wb), b.radius)
+
+
+# --- Shots and zones --------------------------------------------------------
+
+func _step_bolts() -> void:
+	for i in range(bolts.size() - 1, -1, -1):
+		var b := bolts[i]
+		b.last_pos = b.pos
+		var homing := unit(b.target)
+		if homing and homing.alive:
+			b.dir = (homing.pos - b.pos).normalized()
+			b.left = 5.0
+		elif b.target:
+			b.target = 0
+			b.left = minf(b.left, 3.0)
+		var hop := minf(b.ability.speed * DT, b.left)
+		b.left -= hop
+		var next := b.pos + b.dir * hop
+		var done := b.left <= 0.0
+		if homing == null and Field.clearance(next) < 0.05:
+			done = true
+			event.emit("wall_hit", {"bolt": b, "at": next})
+		var src := unit(b.owner)
+		var first: Unit = null
+		var first_d := 1e9
+		for t in enemies_near(b.team, (b.pos + next) * 0.5, hop * 0.5 + b.ability.width):
+			if t.id in b.hits or (homing and t != homing):
+				continue
+			var near := Geometry2D.get_closest_point_to_segment(t.pos, b.pos, next)
+			if near.distance_to(t.pos) > t.radius + b.ability.width:
+				continue
+			if b.ability.pierce:
+				b.hits.append(t.id)
+				_strike(src, t, b.ability, b.power, b.dir)
+			elif b.pos.distance_to(t.pos) < first_d:
+				first_d = b.pos.distance_to(t.pos)
+				first = t
+		if first:
+			_strike(src, first, b.ability, b.power, b.dir)
+			next = first.pos - b.dir * first.radius
+			done = true
+		b.pos = next
+		if done:
+			event.emit("bolt_end", {"bolt": b, "hit": first})
+			bolts.remove_at(i)
+
+
+func _step_zones() -> void:
+	for i in range(zones.size() - 1, -1, -1):
+		var z := zones[i]
+		var a := z.ability
+		z.t -= DT
+		if z.linger > 0.0:
+			z.linger -= DT
+			for t in enemies_near(z.team, z.pos, a.radius):
+				if not t.is_structure():
+					_slow(t, a.slow, 0.25)
+			if z.linger <= 0.0:
+				event.emit("zone_end", {"zone": z})
+				zones.remove_at(i)
+			continue
+		if z.t > 0.0:
+			continue
+		z.strikes -= 1
+		event.emit("burst", {"zone": z})
+		var src := unit(z.owner)
+		for t in enemies_near(z.team, z.pos, a.radius):
+			_strike(src, t, a, 1.0, (t.pos - z.pos).normalized())
+		if z.strikes > 0:
+			z.t = 0.42
+		elif a.linger > 0.0:
+			z.linger = a.linger
+		else:
+			event.emit("zone_end", {"zone": z})
+			zones.remove_at(i)
+
+
+# --- Damage -----------------------------------------------------------------
+
+func _growth(u: Unit) -> float:
+	return 1.0 + 0.07 * (u.level - 1)
+
+
+func tower_open(t: Unit) -> bool:
+	var list: Array = towers[t.team]
+	return t == list[0] or not list[0].alive
+
+
+func core_open(team: int) -> bool:
+	return not towers[team][0].alive and not towers[team][1].alive
+
+
+## An ability landing on a target: damage, then whatever else it does.
+func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := false) -> void:
+	if src == null or not t.alive:
+		return
+	if (t.kind == Unit.Kind.TOWER and not tower_open(t)) or (t.kind == Unit.Kind.CORE and not core_open(t.team)):
+		event.emit("blocked", {"unit": t, "by": src})
+		return
+	var amount := a.damage * power
+	if src.is_champion():
+		amount *= _growth(src) * src.mod("damage") * (src.mod("basic") if a.basic else src.mod("skill"))
+		if t.is_structure():
+			amount *= src.mod("siege") * (0.75 if a.basic else 0.45)
+			if not _soldiers_near(src.team, t.pos):
+				amount *= 0.35
+		elif t.is_champion():
+			amount *= src.mod("duel") * (src.mod("execute") if t.hp < t.max_hp * 0.5 else src.mod("opener"))
+			match a.tag:
+				"inscribe":
+					t.inscribed_t = 5.0
+				"read_clause":
+					if t.inscribed_t > 0.0:
+						t.inscribed_t = 0.0
+						amount *= 1.6
+						give_shield(src, 110.0 * _growth(src), 3.5)
+						event.emit("clause", {"unit": t, "by": src})
+				"quarry":
+					t.quarry = mini(3, t.quarry + 1)
+					t.quarry_t = 6.0
+				"spend_quarry":
+					amount *= 1.0 + 0.25 * t.quarry
+					t.quarry = 0
+	elif src.kind == Unit.Kind.MINION:
+		amount *= 1.0 + 0.05 * time / 60.0
+		if t.is_structure():
+			amount *= 1.5 * tide()
+		elif t.is_champion():
+			amount *= 0.75
+	elif src.kind == Unit.Kind.COLOSSUS and src.team != 2:
+		amount *= 3.0 * tide() if t.is_structure() else 0.8
+	elif src.kind == Unit.Kind.TOWER and not t.is_champion():
+		amount *= 1.35 if t.kind == Unit.Kind.MINION else 1.0
+	_hurt(src, t, amount, a, big)
+	if not t.alive or t.is_structure():
+		return
+	var firm := t.kind == Unit.Kind.COLOSSUS
+	if a.stun > 0.0 and not firm:
+		t.stun_t = maxf(t.stun_t, a.stun)
+		t.dash_left = 0.0
+		event.emit("stun", {"unit": t, "t": a.stun})
+	if a.root > 0.0 and not firm:
+		t.root_t = maxf(t.root_t, a.root)
+	if a.slow > 0.0:
+		_slow(t, a.slow, a.slow_t)
+	if big and a.tag == "third_swing":
+		_slow(t, 0.3, 1.0)
+	if a.push > 0.0 and not firm:
+		var goal := t.pos + dir * a.push
+		t.pos = Field.push_out(goal, t.radius) if Field.clear_line(t.pos, goal, t.radius * 0.5) else t.pos
+	if a.basic and src.is_champion():
+		if src.mods.has("burn"):
+			t.burn = amount * src.mods.burn / 3.0
+			t.burn_t = 3.0
+			t.burn_by = src.id
+		if src.mods.has("echo"):
+			src.echo_count += 1
+			if src.echo_count % 4 == 0:
+				event.emit("echo", {"at": t.pos, "by": src})
+				for e in enemies_near(src.team, t.pos, 3.2):
+					_hurt(src, e, amount * 0.7, null)
+
+
+func _slow(t: Unit, amount: float, seconds: float) -> void:
+	if t.slow_t <= 0.0 or amount >= t.slow:
+		t.slow = amount
+		t.slow_t = maxf(t.slow_t, seconds)
+
+
+func _hurt(src: Unit, t: Unit, amount: float, a: Ability, big := false) -> void:
+	if not t.alive or amount <= 0.0 or winner >= 0:
+		return
+	if t.kind == Unit.Kind.TOWER and not tower_open(t) or t.kind == Unit.Kind.CORE and not core_open(t.team):
+		return
+	amount *= t.mod("taken")
+	if t.guard_t > 0.0:
+		amount *= 1.0 - t.guard
+	t.hurt_t = 0.0
+	if src and src.is_champion():
+		src.dealt += amount
+		if t.is_champion():
+			t.hurt_by[src.id] = time
+			src.struck_champion_t = 2.0
+			if t.mods.has("thorns") and a != null:
+				_hurt(t, src, amount * t.mods.thorns, null)
+		if src.mods.has("leech") and src.alive:
+			src.hp = minf(src.max_hp, src.hp + amount * src.mods.leech * (1.0 if t.is_champion() else 0.375))
+	var soaked := minf(t.shield, amount)
+	t.shield -= soaked
+	t.hp -= amount - soaked
+	if a != null:
+		event.emit("hit", {"unit": t, "by": src, "amount": amount, "ability": a, "big": big, "soaked": soaked > 0.0})
+	elif src and src.is_champion() and amount > 4.0:
+		event.emit("hit", {"unit": t, "by": src, "amount": amount, "ability": null, "big": false, "soaked": false})
+	if t.mods.has("defy") and t.defy_cd <= 0.0 and t.hp > 0.0 and t.hp < t.max_hp * 0.35:
+		t.defy_cd = 40.0
+		give_shield(t, t.max_hp * t.mods.defy, 4.0)
+	if t.hp <= 0.0:
+		_kill(src, t)
+
+
+func _kill(src: Unit, t: Unit) -> void:
+	t.alive = false
+	t.hp = 0.0
+	t.acting = null
+	t.dash_left = 0.0
+	t.recall_t = 0.0
+	t.velocity = Vector2.ZERO
+	event.emit("death", {"unit": t, "by": src})
+	if t.is_champion():
+		_champion_down(src, t)
+		return
+	if t.kind == Unit.Kind.COLOSSUS and t.team == 2:
+		colossus = null
+		colossus_at = time + COLOSSUS_AGAIN
+		if src and src.team < 2:
+			_share_xp(src.team, t.pos, Kits.UNITS.colossus.xp)
+			var c := _spawn(Unit.Kind.COLOSSUS, "colossus", src.team, Field.push_out(t.pos, 1.6))
+			c.label = "Bound Colossus"
+			c.base_hp = 2600.0 + 200.0 * time / 60.0
+			c.max_hp = c.base_hp
+			c.hp = c.base_hp
+			c.expires = time + 100.0
+			event.emit("bound", {"unit": c, "team": src.team, "by": src})
+		return
+	if t.team < 2 and Kits.UNITS.has(t.key):
+		_share_xp(1 - t.team, t.pos, Kits.UNITS[t.key].xp)
+	if t.kind == Unit.Kind.TOWER:
+		event.emit("tower_down", {"unit": t, "by": src})
+		for c in champions:
+			if c.team != t.team:
+				_gain_xp(c, 60.0)
+	elif t.kind == Unit.Kind.CORE:
+		winner = 1 - t.team
+		event.emit("victory", {"team": winner})
+
+
+func _champion_down(src: Unit, t: Unit) -> void:
+	t.deaths += 1
+	t.streak = 0
+	t.respawn = minf(5.0 + time / 60.0 * 1.6 + t.level * 0.4, 26.0)
+	t.stun_t = 0.0
+	t.burn_t = 0.0
+	var killer := src if src and src.is_champion() else null
+	var helpers: Array[Unit] = []
+	for id: int in t.hurt_by:
+		if time - t.hurt_by[id] < 9.0:
+			var h := unit(id)
+			if killer == null:
+				killer = h
+			elif h != killer:
+				helpers.append(h)
+	t.hurt_by.clear()
+	score[1 - t.team] += 1
+	if killer:
+		killer.kills += 1
+		killer.streak += 1
+		_gain_xp(killer, 90.0 + 12.0 * t.level)
+		for h in helpers:
+			h.assists += 1
+			_gain_xp(h, 50.0 + 6.0 * t.level)
+	event.emit("kill", {"unit": t, "by": killer, "src": src, "helpers": helpers, "first": not first_blood})
+	first_blood = true
+
+
+func _revive(u: Unit) -> void:
+	u.alive = true
+	u.pos = u.home
+	u.last_pos = u.pos
+	u.hp = u.max_hp
+	u.shield = 0.0
+	u.hurt_t = 99.0
+	u.slow_t = 0.0
+	u.root_t = 0.0
+	u.guard_t = 0.0
+	u.queued = -1
+	event.emit("revive", {"unit": u})
+
+
+## Drops dead units that never come back.
+func _sweep() -> void:
+	for i in range(units.size() - 1, -1, -1):
+		var u := units[i]
+		if not u.alive and not u.is_champion() and not u.is_structure():
+			units.remove_at(i)
+			by_id.erase(u.id)
+
+
+# --- Questions --------------------------------------------------------------
+
+func enemies_near(team: int, at: Vector2, reach: float) -> Array[Unit]:
+	var found: Array[Unit] = []
+	for u in units:
+		if u.team == team or not u.alive:
+			continue
+		var dy := u.pos.y - at.y
+		var r := reach + u.radius
+		if dy > r or dy < -r:
+			continue
+		if u.pos.distance_squared_to(at) <= r * r:
+			found.append(u)
+	return found
+
+
+func _soldiers_near(team: int, at: Vector2) -> bool:
+	for u in units:
+		if u.team == team and u.alive and (u.kind == Unit.Kind.MINION or u.kind == Unit.Kind.COLOSSUS) and u.pos.distance_squared_to(at) < 196.0:
+			return true
+	return false
+
+
+## How far along the lane a team's soldiers have pushed, as a y position.
+func front(team: int) -> float:
+	var s := side_of(team)
+	var best := 58.0
+	for u in units:
+		if u.team == team and u.alive and u.kind != Unit.Kind.CHAMPION and not u.is_structure() and absf(u.pos.x) < Field.LANE:
+			best = minf(best, u.pos.y * s)
+	return best * s

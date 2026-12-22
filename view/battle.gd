@@ -1,0 +1,762 @@
+class_name Battle
+extends Node3D
+## A match being played: steps the World, turns input into Commands, and turns
+## the World's events into pictures and sound.
+
+signal finished(won: bool)
+
+const ARM := 4.7
+const PIVOT := Vector3(0.78, 1.82, 0)
+const HUE := {
+	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36),
+	"soldier": Color(0.95, 0.9, 0.8), "acolyte": Color(0.9, 0.8, 0.6), "colossus": Color(0.75, 0.6, 1.0), "tower": Color(1, 0.8, 0.5),
+}
+## Abilities that show their reach while the key is held and fire on release.
+const AIMED: Array[Ability.Shape] = [Ability.Shape.ZONE, Ability.Shape.BOLT, Ability.Shape.ARC]
+
+var world: World
+var me: Unit
+var autoplay := false
+var fx: Fx
+var sounds: Sounds
+var hud: Hud
+var camera: Camera3D
+var views := {}
+## Slot whose reach is being shown, or -1.
+var aiming := -1
+var locked := true
+
+var _order := Unit.Command.new()
+var _taps := 0
+var _vow := 0
+var _recall := false
+var _yaw := 0.0
+var _pitch := deg_to_rad(-13.0)
+var _arm := ARM
+var _shake := 0.0
+var _punch := 0.0
+var _bolts := {}
+var _zones := {}
+var _ghosts: Array[UnitView] = []
+var _reticle: MeshInstance3D
+var _over := -1.0
+var _was_hurt := 0.0
+
+
+static func create(lineups: Array, random_seed: int, skill: int, auto := false) -> Battle:
+	var b := Battle.new()
+	b.autoplay = auto
+	b.world = World.new()
+	b.world.skill = [0.55, 0.8, 1.0][skill]
+	b.fx = Fx.new()
+	b.sounds = Sounds.new()
+	b.world.start(lineups, random_seed, -1 if auto else 0)
+	b.me = b.world.champions[0]
+	return b
+
+
+func _ready() -> void:
+	add_child(fx)
+	add_child(sounds)
+	for u in world.units:
+		_on_event("spawn", {"unit": u})
+		if not u.alive:
+			views[u.id].fall()
+	world.event.connect(_on_event)
+	views[me.id].mine = true
+	camera = Camera3D.new()
+	camera.fov = 64.0
+	camera.near = 0.08
+	camera.far = 420.0
+	add_child(camera)
+	camera.make_current()
+	_yaw = me.yaw
+	hud = Hud.new()
+	hud.battle = self
+	add_child(hud)
+	sounds.loop("amb_wind", -20.0)
+	sounds.ear("horn_start", -8.0)
+	_leaves()
+	_frame_camera(1.0, 0.0)
+
+
+## Leaves on the wind around the camera.
+func _leaves() -> void:
+	var p := Fx.particles("dust", 46, 7.0, 0.11, Color(0.85, 0.42, 0.12, 0.95), 1.0)
+	var m := p.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(16, 3, 16)
+	m.direction = Vector3(1, -0.2, 0.4)
+	m.spread = 20
+	m.initial_velocity_min = 0.6
+	m.initial_velocity_max = 1.8
+	m.gravity = Vector3(0, -0.35, 0)
+	m.turbulence_enabled = true
+	m.turbulence_noise_strength = 1.4
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.10, 0.055)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = mat
+	p.draw_pass_1 = quad
+	m.angle_min = 0
+	m.angle_max = 360
+	m.particle_flag_rotate_y = true
+	p.preprocess = 6.0
+	p.visibility_aabb = AABB(Vector3(-30, -10, -30), Vector3(60, 20, 60))
+	p.name = "Leaves"
+	add_child(p)
+
+
+# --- Input ------------------------------------------------------------------
+
+func _unhandled_input(e: InputEvent) -> void:
+	if autoplay or _over >= 0.0:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var k := 0.0022 * Settings.sensitivity
+		_yaw = wrapf(_yaw - e.relative.x * k, -PI, PI)
+		_pitch = clampf(_pitch - e.relative.y * k, deg_to_rad(-55.0), deg_to_rad(18.0))
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
+		aiming = -1
+	elif e is InputEventKey and not e.echo:
+		var slot := [KEY_NONE, KEY_Q, KEY_E, KEY_F, KEY_R].find(e.physical_keycode)
+		if slot > 0:
+			_key(slot, e.pressed)
+		elif e.pressed:
+			match e.physical_keycode:
+				KEY_1, KEY_2, KEY_3:
+					_vow = e.physical_keycode - KEY_0
+				KEY_T:
+					_recall = true
+
+
+func _key(slot: int, down: bool) -> void:
+	var a := me.kit[slot]
+	if down:
+		if not me.alive or not me.unlocked(slot) or me.cooldowns[slot] > 0.3:
+			sounds.ear("ui_back", -6.0, 0.8)
+			hud.refuse(slot)
+			return
+		if a.shape in AIMED:
+			aiming = slot
+		else:
+			_taps |= 1 << slot
+	elif aiming == slot:
+		aiming = -1
+		_taps |= 1 << slot
+
+
+func _read_order() -> Unit.Command:
+	var c := _order
+	var side := Input.get_axis("left", "right")
+	var ahead := Input.get_axis("back", "ahead")
+	var fwd := Vector2(-sin(_yaw), -cos(_yaw))
+	c.move = (fwd * ahead + Vector2(-fwd.y, fwd.x) * side).limit_length(1.0)
+	c.aim = aim_point()
+	c.press = _taps
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and aiming < 0:
+		c.press |= 1
+	c.vow = _vow
+	c.recall = _recall
+	_taps = 0
+	_vow = 0
+	_recall = false
+	return c
+
+
+## The point under the crosshair: a body if the ray touches one, else the floor.
+func aim_point() -> Vector2:
+	var from := camera.global_position
+	var dir := -camera.global_basis.z
+	var best := 1e9
+	var found := Vector2.INF
+	for u in world.units:
+		if not u.alive or u.team == me.team:
+			continue
+		var v: UnitView = views[u.id]
+		var mid := v.position + Vector3(0, v.height * 0.5, 0)
+		var along := (mid - from).dot(dir)
+		if along < 2.0 or along > best or along > 45.0:
+			continue
+		var near := from + dir * along
+		if Vector2(near.x - mid.x, near.z - mid.z).length() < u.radius + 0.25 and absf(near.y - mid.y) < v.height * 0.55:
+			best = along
+			found = u.pos
+	if found != Vector2.INF:
+		return found
+	var far := 45.0
+	if dir.y < -0.03:
+		far = minf(far, from.y / -dir.y)
+	var hit := from + dir * far
+	return Vector2(hit.x, hit.z)
+
+
+# --- The clock --------------------------------------------------------------
+
+func _physics_process(_delta: float) -> void:
+	if world.winner >= 0:
+		return
+	if autoplay:
+		world.step()
+	else:
+		world.step({me.id: _read_order()})
+
+
+func _process(delta: float) -> void:
+	var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+	if not autoplay and me.alive and me.can_act() and not (me.acting and me.act_released):
+		# The player's own body answers the mouse now, not at the next tick.
+		me.face(aim_point() - me.pos)
+	for v: UnitView in views.values():
+		v.tick(alpha, delta)
+	for i in range(_ghosts.size() - 1, -1, -1):
+		_ghosts[i].tick(alpha, delta)
+	_fly(alpha, delta)
+	_frame_camera(delta, alpha)
+	_show_reach()
+	($Leaves as Node3D).position = camera.position + Vector3(0, 0.5, 0)
+	if _over >= 0.0:
+		_over += delta
+		if _over > 5.5:
+			_over = -1e9
+			finished.emit(world.winner == me.team)
+
+
+func _frame_camera(delta: float, _alpha: float) -> void:
+	var v: UnitView = views[me.id]
+	if autoplay:
+		_yaw = lerp_angle(_yaw, me.yaw, 1.0 - exp(-5.0 * delta))
+	var focus := v.position
+	var arm := ARM
+	if _over >= 0.0:
+		var core := world.cores[1 - world.winner]
+		focus = Vector3(core.pos.x, 2.0, core.pos.y)
+		_yaw += delta * 0.12
+		_pitch = lerpf(_pitch, deg_to_rad(-14.0), delta)
+		arm = 12.0
+	elif not me.alive:
+		arm = 7.5
+	var turn := Basis(Vector3.UP, _yaw)
+	var tilt := turn * Basis(Vector3.RIGHT, _pitch)
+	var pivot := focus + Vector3(0, PIVOT.y, 0) + turn * Vector3(PIVOT.x, 0, 0)
+	# Walls push the camera in at once and let it back out slowly.
+	var out := tilt.z
+	var clear := arm
+	if _over < 0.0:
+		var side_ok := Field.clearance(Vector2(pivot.x, pivot.z))
+		if side_ok < 0.3:
+			pivot -= turn * Vector3(clampf(0.3 - side_ok, 0.0, PIVOT.x), 0, 0)
+		var d := 0.3
+		while d < arm:
+			var p := pivot + out * d
+			if Field.clearance(Vector2(p.x, p.z)) < 0.28 and p.y < 5.0:
+				clear = maxf(d - 0.15, 0.7)
+				break
+			d += 0.15
+		if pivot.y + out.y * clear < 0.35:
+			clear = minf(clear, (pivot.y - 0.35) / maxf(-out.y, 0.01))
+	_arm = clear if clear < _arm else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
+	var pos := pivot + out * _arm
+	_shake = maxf(0.0, _shake - delta * 2.6)
+	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
+	var t := Time.get_ticks_msec() * 0.001
+	var k := _shake * _shake
+	camera.position = pos
+	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
+	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
+	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
+	v.figure.visible = _arm > 0.95
+
+
+func shake(amount: float, at := Vector3.INF) -> void:
+	if at != Vector3.INF:
+		amount *= clampf(1.4 - at.distance_to(camera.position) / 22.0, 0.0, 1.0)
+	_shake = clampf(_shake + amount, 0.0, 1.0)
+
+
+func _show_reach() -> void:
+	if _reticle:
+		_reticle.queue_free()
+		_reticle = null
+	if aiming < 0 or not me.alive:
+		aiming = -1
+		return
+	var a := me.kit[aiming]
+	var aim := aim_point()
+	var from: Vector3 = views[me.id].position
+	var c := Color(0.95, 0.9, 0.75, 0.9)
+	match a.shape:
+		Ability.Shape.ZONE:
+			_reticle = Fx.mark(a.radius, c, 3)
+			var p := me.pos + (aim - me.pos).limit_length(a.reach)
+			_reticle.position = Vector3(p.x, 0.09, p.y)
+		Ability.Shape.ARC:
+			_reticle = Fx.mark(a.reach, c, 3)
+			_reticle.position = from + Vector3(0, 0.09, 0)
+		_:
+			_reticle = MeshInstance3D.new()
+			var q := PlaneMesh.new()
+			q.size = Vector2(a.width * 2.0, a.reach)
+			q.center_offset = Vector3(0, 0, -a.reach * 0.5)
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(c, 0.22)
+			q.material = m
+			_reticle.mesh = q
+			_reticle.position = from + Vector3(0, 0.09, 0)
+			var d := aim - me.pos
+			_reticle.rotation.y = atan2(-d.x, -d.y)
+	add_child(_reticle)
+
+
+# --- Shots in the air -------------------------------------------------------
+
+func _make_bolt(b: World.Bolt, big: bool) -> void:
+	var src: UnitView = views.get(b.owner)
+	var hue: Color = HUE.get(src.u.key, Color.WHITE)
+	if not src.u.is_champion():
+		hue = Figure.GLOW[b.team]
+	var n := Node3D.new()
+	var arrow := src.u.key == "thornwright"
+	var length := 2.2
+	var width := 0.12
+	match b.ability.id:
+		"unmaking_lance":
+			length = 6.0
+			width = 0.42
+		"heartseeker":
+			length = 7.0
+			width = 0.28
+		"tower_shot":
+			length = 3.4
+			width = 0.42
+		"arcane_bolt":
+			width = 0.2
+	if big:
+		width *= 1.8
+	n.add_child(Fx.streak(length, width, hue))
+	var body := MeshInstance3D.new()
+	if arrow:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0
+		c.bottom_radius = 0.022
+		c.height = 0.85
+		c.radial_segments = 5
+		body.mesh = c
+		body.rotation.x = -PI / 2
+		body.position.z = 0.3
+		body.material_override = Stage.glow(Color(0.85, 0.8, 0.6), 0.5)
+	else:
+		var s := SphereMesh.new()
+		s.radius = width * 0.75
+		s.height = width * (1.5 if b.ability.id != "unmaking_lance" else 5.0)
+		s.radial_segments = 12
+		s.rings = 6
+		body.mesh = s
+		body.rotation.x = PI / 2
+		body.material_override = Stage.glow(hue.lightened(0.45), 4.0)
+	n.add_child(body)
+	if src.u.is_champion() or b.ability.id == "tower_shot":
+		var l := OmniLight3D.new()
+		l.light_color = hue
+		l.light_energy = 1.3
+		l.omni_range = 4.0
+		n.add_child(l)
+	add_child(n)
+	var from := src.muzzle()
+	n.position = from
+	_bolts[b.id] = {"node": n, "bolt": b, "off": from - Vector3(b.pos.x, 0, b.pos.y), "hue": hue}
+
+
+func _fly(alpha: float, delta: float) -> void:
+	for id: int in _bolts:
+		var d: Dictionary = _bolts[id]
+		var b: World.Bolt = d.bolt
+		var p := b.last_pos.lerp(b.pos, alpha)
+		var off: Vector3 = d.off
+		var target := world.unit(b.target)
+		if target and views.has(b.target):
+			var left := maxf(target.pos.distance_to(p), 0.1)
+			off.y = lerpf(off.y, 1.2, clampf(b.ability.speed * delta / left, 0.0, 1.0))
+			off.x = lerpf(off.x, 0.0, delta * 6.0)
+			off.z = lerpf(off.z, 0.0, delta * 6.0)
+		else:
+			off = off.lerp(Vector3(0, 1.15, 0), 1.0 - exp(-9.0 * delta))
+		d.off = off
+		var n: Node3D = d.node
+		var at := Vector3(p.x, 0, p.y) + off
+		var way := at - n.position
+		if way.length_squared() > 0.0004 and absf(way.normalized().y) < 0.98:
+			n.look_at_from_position(at, at + way)
+		else:
+			n.position = at
+
+
+func _on_event(what: String, d: Dictionary) -> void:
+	match what:
+		"spawn":
+			var u: Unit = d.unit
+			var v := UnitView.make(u, fx, sounds)
+			views[u.id] = v
+			add_child(v)
+		"bolt":
+			_make_bolt(d.bolt, d.big)
+		"bolt_end":
+			var b: World.Bolt = d.bolt
+			if _bolts.has(b.id):
+				_bolts[b.id].node.queue_free()
+				_bolts.erase(b.id)
+		"wall_hit":
+			var b: World.Bolt = d.bolt
+			var at := Vector3(d.at.x, 1.15, d.at.y)
+			var hue: Color = _bolts[b.id].hue if _bolts.has(b.id) else Color.WHITE
+			fx.burst(at, hue, 8, 3.5, 0.08, 0.35, Vector3(-b.dir.x, 0.4, -b.dir.y), 50.0)
+			fx.dust(at, 4, 0.5, 1.0)
+		"begin":
+			_on_begin(d.unit, d.ability)
+		"release":
+			_on_release(d.unit, d.ability, d.dir, d.big)
+		"broken":
+			views[d.unit.id].broken()
+		"connect":
+			if d.unit == me:
+				shake(0.34 if d.big else 0.2)
+				_punch = 1.0
+		"hit":
+			_on_hit(d)
+		"death":
+			_on_death(d.unit)
+		"revive":
+			views[d.unit.id].revive()
+			sounds.at("respawn", views[d.unit.id].position, -8.0)
+			if d.unit == me:
+				_yaw = me.yaw
+		"zone":
+			var z: World.Zone = d.zone
+			var mode: int = {"bramble": 1, "thornstorm": 1, "colossus_slam": 4}.get(z.ability.id, 0)
+			var hue := Color(0.55, 0.95, 0.88) if z.team == me.team else Color(1.0, 0.42, 0.2)
+			var m := Fx.mark(z.ability.radius, hue, mode)
+			m.position = Vector3(z.pos.x, 0.06, z.pos.y)
+			add_child(m)
+			m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, z.ability.delay).from(0.0)
+			_zones[z.id] = m
+		"burst":
+			_on_burst(d.zone)
+		"zone_end":
+			var z: World.Zone = d.zone
+			if _zones.has(z.id):
+				var m: MeshInstance3D = _zones[z.id]
+				_zones.erase(z.id)
+				var t := m.create_tween()
+				t.tween_property(Fx.mat(m), "shader_parameter/fade", 0.0, 0.3)
+				t.tween_callback(m.queue_free)
+		"nova":
+			_on_nova(d.unit, d.ability)
+		"blink":
+			var v: UnitView = views[d.unit.id]
+			var a := Vector3(d.from.x, 1.0, d.from.y)
+			var b := Vector3(d.to.x, 1.0, d.to.y)
+			fx.burst(a, HUE.ruinscribe, 26, 4.0, 0.14, 0.6, Vector3.UP, 180.0, -1.0)
+			fx.burst(b, HUE.ruinscribe, 26, 4.0, 0.14, 0.6, Vector3.UP, 180.0, -1.0)
+			fx.beam(a, b, 0.5, HUE.ruinscribe, 0.35)
+			fx.ring(b, 2.2, HUE.ruinscribe)
+			sounds.at("dash", v.position, -4.0, 1.25)
+		"stun":
+			sounds.at("stun", views[d.unit.id].position, -8.0)
+			if d.unit == me:
+				shake(0.5)
+		"shield":
+			sounds.at("shield", views[d.unit.id].position, -10.0)
+		"clause":
+			var v: UnitView = views[d.unit.id]
+			fx.burst(v.chest(), HUE.ruinscribe, 30, 7.0, 0.16, 0.6)
+			fx.ring(v.position, 2.4, HUE.ruinscribe)
+		"echo":
+			var p := Vector3(d.at.x, 0.8, d.at.y)
+			fx.ring(p, 3.2, Fx.GOLD, 0.35)
+			fx.burst(p, Fx.GOLD, 16, 6.0)
+		"level":
+			var v: UnitView = views[d.unit.id]
+			fx.lift(v, Fx.GOLD)
+			if d.unit == me:
+				sounds.ear("level_up", -8.0)
+		"offer":
+			if d.unit == me:
+				sounds.ear("flourish", -10.0)
+		"vow":
+			var v: UnitView = views[d.unit.id]
+			fx.lift(v, Color(1.0, 0.5, 0.3), 40, 1.3)
+			fx.ring(v.position, 2.6, Fx.GOLD, 0.6)
+			if d.unit == me:
+				sounds.ear("upgrade", -6.0)
+		"recall", "recall_stop", "recall_done":
+			var v: UnitView = views[d.unit.id]
+			v.recall(what == "recall")
+			if what == "recall_done":
+				fx.lift(v, Figure.GLOW[d.unit.team], 40)
+			if d.unit == me:
+				if what == "recall":
+					sounds.loop("recall", -10.0)
+				else:
+					sounds.stop("recall")
+					if what == "recall_done":
+						sounds.ear("recall_done", -8.0)
+						_yaw = me.yaw
+		"tower_lock":
+			var v: UnitView = views[d.unit.id]
+			var t: UnitView = views[d.target.id]
+			fx.beam(v.muzzle(), t.chest(), 0.10, Figure.GLOW[d.unit.team], 0.6)
+			if d.target == me:
+				sounds.ear("ward_rise", -6.0, 1.4)
+		"tower_down":
+			sounds.at("tower_fall", views[d.unit.id].position, 4.0)
+			shake(0.8, views[d.unit.id].position)
+			sounds.ear("horn_ally" if d.unit.team != me.team else "horn_enemy", -9.0)
+		"colossus":
+			sounds.ear("objective", -8.0)
+			fx.dust(views[d.unit.id].position, 40, 3.0, 5.0)
+		"bound":
+			sounds.ear("flourish_big" if d.team == me.team else "horn_enemy", -8.0)
+			fx.ring(views[d.unit.id].position, 7.0, Figure.GLOW[d.team], 0.8)
+			fx.lift(views[d.unit.id], Figure.GLOW[d.team], 60, 1.6)
+		"font":
+			fx.lift(views[d.unit.id], Color(0.4, 1.0, 0.8), 40)
+			sounds.at("heal", views[d.unit.id].position, -4.0)
+		"kill":
+			if d.unit.team != me.team:
+				sounds.ear("kill_ally", -7.0, 1.12 if d.by == me else 1.0)
+			else:
+				sounds.ear("kill_enemy", -9.0)
+		"victory":
+			_over = 0.0
+			aiming = -1
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			sounds.ear("core_fall", -4.0)
+			sounds.ear("victory" if d.team == me.team else "defeat", -4.0)
+	if hud:
+		hud.on_event(what, d)
+
+
+func _on_begin(u: Unit, a: Ability) -> void:
+	var v: UnitView = views[u.id]
+	v.begin(a)
+	var hue: Color = HUE.get(u.key, Color.WHITE)
+	if a.windup >= 0.35 and u.is_champion():
+		# A long windup gathers light in the hand: the warning an enemy reads.
+		var p := Fx.particles("spark", 16, 0.35, 0.12, hue, 3.0)
+		var m := p.process_material as ParticleProcessMaterial
+		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+		m.emission_sphere_radius = 0.7
+		m.radial_accel_min = -14.0
+		m.radial_accel_max = -9.0
+		m.gravity = Vector3.ZERO
+		v.add_child(p)
+		p.global_position = v.muzzle()
+		get_tree().create_timer(a.windup, false).timeout.connect(p.queue_free)
+	match a.id:
+		"heartseeker":
+			sounds.at("cast_arrow", v.position, -4.0, 0.6)
+		"thornstorm", "unmaking_word", "unbroken_oath":
+			sounds.at("ward_rise", v.position, -4.0)
+		"colossus_slam":
+			sounds.at("cast_heavy", v.position, -2.0, 0.6)
+
+
+func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
+	var v: UnitView = views[u.id]
+	v.release(a)
+	var hue: Color = HUE.get(u.key, Color.WHITE)
+	var yaw := atan2(-dir.x, -dir.y)
+	var chest := v.chest()
+	var own := u == me
+	match a.id:
+		"mace":
+			fx.slash(v.position + Vector3(0, 1.25, 0), yaw, a.reach * (1.15 if big else 1.0), a.arc * (1.25 if big else 0.9), hue, 0.3 if big else 0.22, u.swing == 2, [0.18, -0.2, 0.05][u.swing - 1])
+			sounds.at("swing_heavy" if big else "swing", v.position, -5.0)
+			if big:
+				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.0
+				fx.dust(p, 14, 1.4, 3.5)
+				fx.ring(p, 2.2, hue, 0.35)
+		"judgement":
+			fx.slash(v.position + Vector3(0, 1.3, 0), yaw, a.reach, a.arc * 1.25, hue, 0.34, false, 0.1)
+			var p := v.position + Vector3(dir.x, 0, dir.y) * 2.8
+			fx.dust(p, 20, 1.8, 5.0)
+			fx.burst(p + Vector3(0, 0.3, 0), hue, 26, 8.0, 0.12, 0.5, Vector3(dir.x, 0.7, dir.y), 45.0)
+			fx.flash(p + Vector3(0, 0.8, 0), hue, 4.0, 7.0)
+			sounds.at("cast_heavy", v.position, -2.0)
+			if own:
+				shake(0.4)
+		"soldier_hit":
+			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach, 100.0, Color(0.9, 0.88, 0.8, 0.5), 0.2)
+			sounds.at("swing", v.position, -16.0, 1.2)
+		"shield_rush":
+			fx.dust(v.position + Vector3(0, 0.2, 0), 14, 1.3, 3.0)
+			_trail(v, hue)
+			sounds.at("dash", v.position, -3.0, 0.8)
+		"hunters_roll":
+			fx.dust(v.position + Vector3(0, 0.2, 0), 10, 1.0, 2.5)
+			sounds.at("dash", v.position, -6.0, 1.1)
+		"longbow", "heartseeker", "thornstorm":
+			sounds.at("cast_arrow", v.position, -3.0, 0.85 if a.id != "longbow" else 1.0)
+			fx.burst(v.muzzle(), hue, 6 if a.basic else 18, 3.0, 0.07, 0.25, Vector3(dir.x, 0.1, dir.y), 30.0)
+			if a.id == "heartseeker":
+				fx.flash(chest, hue, 3.0, 5.0)
+				if own:
+					shake(0.3)
+			if a.id == "thornstorm":
+				for i in 5:
+					var h := v.muzzle()
+					fx.beam(h, h + Vector3(dir.x * 3.0 + i * 0.3 - 0.6, 11.0, dir.y * 3.0), 0.1, hue, 0.4)
+		"tower_shot":
+			sounds.at("tower_shot", v.position, 0.0)
+			fx.flash(v.muzzle(), Figure.GLOW[u.team], 3.0, 7.0)
+		"acolyte_bolt":
+			sounds.at("cast_bolt", v.position, -16.0, 0.8)
+		"arcane_bolt":
+			sounds.at("cast_bolt", v.position, -5.0)
+			fx.flash(v.muzzle(), hue, 1.4, 3.5, 0.14)
+		"unmaking_lance":
+			sounds.at("cast_heavy", v.position, -2.0, 1.4)
+			fx.flash(v.muzzle(), hue, 5.0, 8.0, 0.3)
+			fx.burst(v.muzzle(), hue, 24, 6.0, 0.12, 0.4, Vector3(dir.x, 0, dir.y), 40.0)
+			if own:
+				shake(0.35)
+		"binding_glyph", "bramble":
+			sounds.at("cast_bolt", v.position, -6.0, 0.7)
+	if own and a.basic:
+		_punch = maxf(_punch, 0.5)
+
+
+## A run of light behind someone who charges.
+func _trail(v: UnitView, hue: Color) -> void:
+	var p := Fx.particles("spark", 40, 0.35, 0.3, hue, 1.6)
+	var m := p.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = 0.5
+	m.gravity = Vector3.ZERO
+	p.position.y = 1.0
+	v.add_child(p)
+	get_tree().create_timer(0.36, false).timeout.connect(func() -> void: p.emitting = false)
+	get_tree().create_timer(0.9, false).timeout.connect(p.queue_free)
+
+
+func _on_burst(z: World.Zone) -> void:
+	var a := z.ability
+	var at := Vector3(z.pos.x, 0.05, z.pos.y)
+	var hue: Color = HUE.get(world.unit(z.owner).key if world.unit(z.owner) else "", Color.WHITE)
+	var near := me.pos.distance_to(z.pos)
+	match a.id:
+		"binding_glyph":
+			fx.ring(at, a.radius, hue)
+			fx.spikes(at, a.radius, Color(0.20, 0.12, 0.30), 15, 0.35, 1.5)
+			fx.burst(at, hue, 34, 7.0, 0.14, 0.6, Vector3.UP, 40.0, 5.0)
+			fx.flash(at + Vector3(0, 1, 0), hue, 5.0, 8.0, 0.3)
+			sounds.at("area_land", at, -3.0)
+		"unmaking_word":
+			fx.ring(at, a.radius * 1.2, hue, 0.7)
+			fx.ring(at, a.radius * 0.7, hue.lightened(0.4), 0.45)
+			fx.spikes(at, a.radius, Color(0.14, 0.08, 0.22), 38, 0.7, 2.6)
+			fx.beam(at + Vector3(0.2, 15, 0), at, 2.2, hue, 0.7)
+			fx.burst(at, hue, 70, 13.0, 0.22, 0.9, Vector3.UP, 60.0, 7.0)
+			fx.flash(at + Vector3(0, 2, 0), hue, 11.0, 15.0, 0.6)
+			sounds.at("area_land", at, 4.0, 0.6)
+			sounds.at("cast_heavy", at, 2.0, 0.6)
+			shake(0.85, at)
+		"bramble":
+			fx.spikes(at, a.radius, Color(0.16, 0.15, 0.06), 34, a.linger, 1.1)
+			fx.dust(at, 16, 1.4, 3.0)
+			fx.burst(at, hue, 16, 5.0, 0.08, 0.5, Vector3.UP, 50.0)
+			sounds.at("area_land", at, -4.0, 1.25)
+		"thornstorm":
+			for i in 13:
+				var k := i * 2.399 + z.strikes
+				var r := a.radius * sqrt((i + 0.5) / 13.0)
+				var p := at + Vector3(cos(k) * r, 0, sin(k) * r)
+				fx.beam(p + Vector3(-1.5, 9.0, 1.0), p, 0.09, hue, 0.28)
+			fx.spikes(at, a.radius, Color(0.30, 0.22, 0.10), 13, 0.5, 0.7)
+			fx.dust(at, 10, 1.4, 3.0)
+			sounds.at("hit_bolt", at, 0.0, 0.8)
+			sounds.at("cast_arrow", at, -4.0, 1.3)
+			shake(0.2, at)
+			# The warning refills for the next wave.
+			if z.strikes > 0 and _zones.has(z.id):
+				var m: MeshInstance3D = _zones[z.id]
+				m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, 0.4).from(0.0)
+		_:
+			fx.ring(at, a.radius, hue, 0.5)
+			fx.dust(at, 26, 2.2, 6.0)
+			fx.spikes(at, a.radius * 0.8, Color(0.30, 0.28, 0.27), 12, 0.3, 0.7)
+			sounds.at("hit_heavy", at, 2.0, 0.55)
+			shake(0.6 if near < 8.0 else 0.0, at)
+
+
+func _on_nova(u: Unit, a: Ability) -> void:
+	var v: UnitView = views[u.id]
+	var hue: Color = HUE[u.key]
+	fx.ring(v.position, a.radius, hue, 0.6)
+	if a.id == "unbroken_oath":
+		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.35)
+		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 1.6, hue, 0.6)
+		fx.burst(v.position, hue, 70, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
+		fx.dust(v.position, 30, 2.6, 7.0)
+		fx.flash(v.chest(), hue, 10.0, 14.0, 0.5)
+		sounds.at("cast_heavy", v.position, 3.0, 0.7)
+		sounds.at("area_land", v.position, 3.0, 0.7)
+		shake(0.9, v.position)
+	else:
+		fx.lift(v, hue, 40, 0.9)
+		sounds.at("buff", v.position, -3.0)
+		for f in world.champions:
+			if f != u and f.team == u.team and f.alive and f.pos.distance_to(u.pos) < a.radius:
+				fx.lift(views[f.id], hue)
+
+
+func _on_hit(d: Dictionary) -> void:
+	var v: UnitView = views[d.unit.id]
+	var by: Unit = d.by
+	var a: Ability = d.ability
+	if a == null or by == null:
+		return
+	var from := Vector3(by.pos.x, 0, by.pos.y)
+	var heavy: bool = d.big or not a.basic
+	v.hit(from, heavy)
+	var at := v.chest()
+	if v.u.is_structure():
+		at = v.position + (from - v.position).normalized() * v.u.radius + Vector3(0, 1.4, 0)
+	var hue: Color = HUE.get(by.key, Color.WHITE)
+	var near := at.distance_squared_to(camera.position) < 900.0 if camera else false
+	if near:
+		var dir := (at - from).normalized()
+		fx.burst(at, hue.lightened(0.3), 20 if heavy else 9, 8.0 if heavy else 5.0, 0.09, 0.32, dir + Vector3(0, 0.4, 0), 50.0)
+		if by.is_champion() or v.u == me:
+			fx.flash(at, hue, 2.2 if heavy else 1.0, 4.0, 0.14)
+	var loud := 0.0 if by == me or v.u == me else -9.0
+	match a.shape:
+		Ability.Shape.ARC, Ability.Shape.DASH:
+			sounds.at("hit_heavy" if heavy else "hit_melee", at, (-2.0 if by.is_champion() else -14.0) + loud)
+		Ability.Shape.BOLT:
+			sounds.at("hit_heavy" if heavy else "hit_bolt", at, (-3.0 if by.is_champion() else -13.0) + loud)
+	if v.u == me:
+		shake(clampf(float(d.amount) / me.max_hp * 4.0, 0.08, 0.7))
+
+
+func _on_death(u: Unit) -> void:
+	var v: UnitView = views[u.id]
+	v.fall()
+	if u.is_champion():
+		sounds.at("death_champion", v.position, 0.0, 0.9 if u.key == "oathwarden" else 1.1)
+		fx.burst(v.chest(), Figure.GLOW[u.team], 40, 5.0, 0.16, 1.2, Vector3.UP, 60.0, -2.0)
+		return
+	if u.is_structure():
+		return
+	sounds.at("death_minion", v.position, -12.0)
+	# The dead stay a moment after the World forgets them.
+	views.erase(u.id)
+	_ghosts.append(v)
+	get_tree().create_timer(4.0, false).timeout.connect(func() -> void:
+		_ghosts.erase(v)
+		v.queue_free())

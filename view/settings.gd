@@ -1,0 +1,32 @@
+class_name Settings
+## Player choices, saved in user://settings.cfg.
+
+const PATH := "user://settings.cfg"
+
+static var graphics := 2
+static var volume := 0.8
+static var sensitivity := 1.0
+static var fullscreen := true
+static var skill := 1
+static var champion := "oathwarden"
+
+
+static func load_file() -> void:
+	var c := ConfigFile.new()
+	if c.load(PATH) != OK:
+		return
+	graphics = clampi(int(c.get_value("s", "graphics", graphics)), 0, 3)
+	volume = clampf(float(c.get_value("s", "volume", volume)), 0.0, 1.0)
+	sensitivity = clampf(float(c.get_value("s", "sensitivity", sensitivity)), 0.2, 3.0)
+	fullscreen = bool(c.get_value("s", "fullscreen", fullscreen))
+	skill = clampi(int(c.get_value("s", "skill", skill)), 0, 2)
+	champion = str(c.get_value("s", "champion", champion))
+	if champion not in Kits.ORDER:
+		champion = Kits.ORDER[0]
+
+
+static func save_file() -> void:
+	var c := ConfigFile.new()
+	for k: String in ["graphics", "volume", "sensitivity", "fullscreen", "skill", "champion"]:
+		c.set_value("s", k, {"graphics": graphics, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
+	c.save(PATH)

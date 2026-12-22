@@ -1,0 +1,311 @@
+class_name Figure
+extends Node3D
+## A character on screen: the model, its materials, its animation graph and its
+## cloth. Knows nothing about the match; UnitView tells it what to do.
+
+const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
+const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
+## idle, walk, run, run speed the clip was made for (m/s at scale 1).
+const GAIT := {
+	"oathwarden": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
+	"ruinscribe": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
+	"thornwright": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
+	"soldier": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
+	"acolyte": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
+	"colossus": ["Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Walk_Fwd_Loop"],
+}
+const RUN_SPEED := 5.2
+const WALK_SPEED := 1.5
+const CLOTH := {
+	# stiffness, drag, gravity, joint radius
+	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [2.0, 0.42, 1.2, 0.03], "stole": [1.6, 0.42, 1.4, 0.02],
+	"tabf": [1.6, 0.42, 1.4, 0.02], "tabb": [1.6, 0.42, 1.4, 0.02],
+}
+const LEGS: Array[String] = ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]
+
+var key := ""
+var team := 0
+var skeleton: Skeleton3D
+var posture: Posture
+var meshes: Array[MeshInstance3D] = []
+var arrow: MeshInstance3D
+
+var _tree: AnimationTree
+var _slot := 0
+var _clips: AnimationLibrary
+var _cloth: SpringBoneSimulator3D
+var _legs_only := 0.0
+var _last_at := Vector3.ZERO
+var _dead := false
+static var _mats := {}
+
+
+static func make(figure: String, team_id: int, full := true) -> Figure:
+	var f := Figure.new()
+	f.key = figure
+	f.team = team_id
+	f._build(full)
+	return f
+
+
+func _build(full: bool) -> void:
+	var model: Node3D = (load("res://assets/figures/%s.glb" % key) as PackedScene).instantiate()
+	model.rotation.y = PI
+	model.scale = Vector3.ONE * SCALE[key]
+	add_child(model)
+	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		meshes.append(m)
+		_dress(m)
+		if String(m.name).begins_with("Arrow"):
+			arrow = m
+			m.visible = false
+	_clips = load("res://assets/figures/%s.clips.res" % key)
+	var player := AnimationPlayer.new()
+	skeleton.get_parent().add_child(player)
+	player.add_animation_library("", _clips)
+	player.root_node = player.get_path_to(skeleton.get_parent())
+	_graph(player)
+	posture = Posture.new()
+	posture.archer = key == "thornwright"
+	skeleton.add_child(posture)
+	_hang_cloth(full)
+
+
+# --- Materials --------------------------------------------------------------
+
+func _dress(m: MeshInstance3D) -> void:
+	for i in m.mesh.get_surface_count():
+		var src := m.mesh.surface_get_material(i) as BaseMaterial3D
+		var id := "%s:%s:%d" % [key, src.resource_name, team]
+		if not _mats.has(id):
+			_mats[id] = _tune(src.duplicate(), String(src.resource_name).get_slice(".", 0))
+		m.set_surface_override_material(i, _mats[id])
+
+
+func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:
+	# A thin rim keeps every figure readable against dark stone.
+	m.rim_enabled = true
+	m.rim = 0.35
+	m.rim_tint = 0.4
+	match kind:
+		"team":
+			m.albedo_color = TEAM[team]
+			_weave(m)
+		"cloth":
+			_weave(m)
+		"glow":
+			m.albedo_color = GLOW[team]
+			m.emission_enabled = true
+			m.emission = GLOW[team]
+			m.emission_energy_multiplier = 2.6
+			m.rim_enabled = false
+		"steel", "darksteel", "gold":
+			m.metallic_specular = 0.6
+			m.roughness_texture = load("res://assets/figures/brushed.png")
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.roughness = 0.75
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3.ONE * 2.2
+		"void":
+			m.rim_enabled = false
+	return m
+
+
+func _weave(m: StandardMaterial3D) -> void:
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.95
+	m.detail_enabled = false
+
+
+## A brief white flash over the whole figure.
+func overlay(mat: Material) -> void:
+	for m in meshes:
+		m.material_overlay = mat
+
+
+# --- Animation --------------------------------------------------------------
+
+func _graph(player: AnimationPlayer) -> void:
+	var g := AnimationNodeBlendTree.new()
+	for side: String in ["", "2"]:
+		var space := AnimationNodeBlendSpace1D.new()
+		space.min_space = 0.0
+		space.max_space = 1.0
+		space.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_INDEPENDENT if "SYNC_MODE_INDEPENDENT" in AnimationNodeBlendSpace1D else 0
+		var gait: Array = GAIT[key]
+		for i in 3:
+			var a := AnimationNodeAnimation.new()
+			a.animation = gait[i]
+			space.add_blend_point(a, [0.0, 0.45, 1.0][i], -1, ["idle", "walk", "run"][i])
+		g.add_node("gait" + side, space)
+		var ts := AnimationNodeTimeScale.new()
+		g.add_node("pace" + side, ts)
+		g.connect_node("pace" + side, 0, "gait" + side)
+	var last := "pace"
+	for i in 2:
+		var a := AnimationNodeAnimation.new()
+		a.animation = "Sword_Idle"
+		g.add_node("act%d" % i, a)
+		var ts := AnimationNodeTimeScale.new()
+		g.add_node("rate%d" % i, ts)
+		g.connect_node("rate%d" % i, 0, "act%d" % i)
+		var shot := AnimationNodeOneShot.new()
+		shot.fadein_time = 0.07
+		shot.fadeout_time = 0.22
+		shot.sync = true
+		g.add_node("shot%d" % i, shot)
+		g.connect_node("shot%d" % i, 0, last)
+		g.connect_node("shot%d" % i, 1, "rate%d" % i)
+		last = "shot%d" % i
+	var legs := AnimationNodeBlend2.new()
+	legs.sync = true
+	legs.filter_enabled = true
+	for b in LEGS:
+		legs.set_filter_path(NodePath("Skeleton3D:" + b), true)
+	g.add_node("legs", legs)
+	g.connect_node("legs", 0, last)
+	g.connect_node("legs", 1, "pace2")
+	g.connect_node("output", 0, "legs")
+	_tree = AnimationTree.new()
+	_tree.tree_root = g
+	player.get_parent().add_child(_tree)
+	_tree.anim_player = _tree.get_path_to(player)
+	_tree.active = true
+
+
+## Called every frame. `v` is the velocity in the figure's own space:
+## x to its right, y forward, in m/s.
+func stride(v: Vector2, delta: float) -> void:
+	if _dead:
+		return
+	var s := v.length() / float(SCALE[key])
+	var turn := 0.0
+	var back := false
+	if s > 0.3:
+		turn = atan2(-v.x, v.y)
+		if absf(turn) > deg_to_rad(110.0):
+			back = true
+			turn = wrapf(turn + PI, -PI, PI)
+	posture.legs = turn
+	posture.lean = Vector2(v.x * 0.012, v.y * 0.02)
+	var mix := clampf(s / RUN_SPEED, 0.0, 1.0) if key != "colossus" else clampf(s / 0.6, 0.0, 1.0)
+	mix = move_toward(_tree["parameters/gait/blend_position"], mix, delta * 6.0)
+	var pace := 1.0
+	if key == "colossus":
+		pace = lerpf(1.0, clampf(s / 0.75, 0.7, 2.2), mix)
+	elif s > 0.3:
+		pace = clampf(s / lerpf(WALK_SPEED, RUN_SPEED, clampf(mix, 0.2, 1.0)), 0.6, 1.5)
+	if back:
+		pace = -pace
+	_legs_only = move_toward(_legs_only, 1.0 if s > 0.4 else 0.0, delta * 7.0)
+	for side: String in ["", "2"]:
+		_tree["parameters/gait%s/blend_position" % side] = mix
+		_tree["parameters/pace%s/scale" % side] = pace
+	_tree["parameters/legs/blend_amount"] = _legs_only
+
+
+## Plays a clip so that the moment `at` in it lands `lead` seconds from now.
+func act(clip: String, at: float, lead: float, hold := false, rest := 1.0) -> void:
+	if _dead or not _clips.has_animation(clip):
+		return
+	_slot = 1 - _slot
+	var g := _tree.tree_root as AnimationNodeBlendTree
+	(g.get_node("act%d" % _slot) as AnimationNodeAnimation).animation = clip
+	(g.get_node("shot%d" % _slot) as AnimationNodeOneShot).fadeout_time = 0.0 if hold else 0.25 * rest
+	_tree["parameters/rate%d/scale" % _slot] = clampf(at / maxf(lead, 0.02), 0.3, 6.0)
+	_tree["parameters/shot%d/request" % _slot] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
+	if _slot == 0:
+		_tree["parameters/shot1/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT
+
+
+## After the strike lands the clip plays out at its own speed.
+func follow_through(rate := 1.0) -> void:
+	_tree["parameters/rate%d/scale" % _slot] = rate
+
+
+func stop_act() -> void:
+	for i in 2:
+		_tree["parameters/shot%d/request" % i] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT
+
+
+## Statues: settle into the first pose, then stop costing anything.
+func freeze_soon() -> void:
+	await get_tree().create_timer(0.15).timeout
+	_tree.active = false
+	posture.active = false
+	set_process(false)
+
+
+func die() -> void:
+	_legs_only = 0.0
+	_tree["parameters/legs/blend_amount"] = 0.0
+	posture.legs = 0.0
+	posture.bow = 0.0
+	act("Death01", 1.0, 0.8, true)
+	_dead = true
+	var slot := _slot
+	get_tree().create_timer(1.75, false).timeout.connect(func() -> void:
+		if _dead and is_instance_valid(_tree):
+			_tree["parameters/rate%d/scale" % slot] = 0.0)
+
+
+func rise() -> void:
+	_dead = false
+	stop_act()
+
+
+# --- Cloth ------------------------------------------------------------------
+
+func _hang_cloth(full: bool) -> void:
+	var roots: Array[int] = []
+	for b in skeleton.get_bone_count():
+		var n := skeleton.get_bone_name(b)
+		if n.ends_with("_0") and CLOTH.has(n.trim_suffix("_0").rstrip("0123456789")):
+			roots.append(b)
+	if roots.is_empty():
+		return
+	_cloth = SpringBoneSimulator3D.new()
+	_cloth.setting_count = roots.size()
+	for i in roots.size():
+		var n := skeleton.get_bone_name(roots[i])
+		var c: Array = CLOTH[n.trim_suffix("_0").rstrip("0123456789")]
+		var end := roots[i]
+		while not skeleton.get_bone_children(end).is_empty():
+			end = skeleton.get_bone_children(end)[0]
+		_cloth.set_root_bone(i, roots[i])
+		_cloth.set_end_bone(i, end)
+		_cloth.set_extend_end_bone(i, true)
+		_cloth.set_end_bone_direction(i, SpringBoneSimulator3D.BONE_DIRECTION_FROM_PARENT)
+		_cloth.set_end_bone_length(i, skeleton.get_bone_rest(end).origin.length())
+		_cloth.set_stiffness(i, c[0])
+		_cloth.set_drag(i, c[1])
+		_cloth.set_gravity(i, c[2])
+		_cloth.set_radius(i, c[3])
+	skeleton.add_child(_cloth)
+	if not full:
+		return
+	for pair: Array in [["pelvis", "spine_02", 0.175], ["spine_02", "neck_01", 0.19], ["thigh_l", "calf_l", 0.125], ["thigh_r", "calf_r", 0.125], ["calf_l", "foot_l", 0.11], ["calf_r", "foot_r", 0.11]]:
+		var a := skeleton.find_bone(pair[0])
+		var b := skeleton.find_bone(pair[1])
+		var cap := SpringBoneCollisionCapsule3D.new()
+		var rest := skeleton.get_bone_global_rest(a)
+		var to := rest.affine_inverse() * skeleton.get_bone_global_rest(b).origin
+		cap.bone = a
+		cap.radius = pair[2]
+		cap.height = to.length() + cap.radius * 2.0
+		cap.position_offset = to * 0.5
+		cap.rotation_offset = Quaternion(Vector3.UP, to.normalized())
+		_cloth.add_child(cap)
+
+
+func _process(_delta: float) -> void:
+	# A blink or a respawn must not drag the cloak across the map.
+	if _cloth and global_position.distance_squared_to(_last_at) > 6.0:
+		_cloth.reset()
+	_last_at = global_position
+
+
+func bone_at(bone: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin

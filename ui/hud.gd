@@ -1,0 +1,319 @@
+class_name Hud
+extends CanvasLayer
+## The match interface. Big, still and quiet until something matters.
+
+var battle: Battle
+var plates: Plates
+
+var _face: Control
+var _feed: Array[Dictionary] = []
+var _call := {"title": "", "sub": "", "c": Color.WHITE, "t": 99.0, "for": 3.0}
+var _calls: Array[Dictionary] = []
+var _refused := PackedFloat32Array([9, 9, 9, 9, 9])
+var _ready_t := PackedFloat32Array([9, 9, 9, 9, 9])
+var _was_cooling := [false, false, false, false, false]
+var _hurt := 0.0
+var _hp_slow := 1.0
+var _wound: ColorRect
+var _killer := ""
+
+
+func _ready() -> void:
+	_wound = ColorRect.new()
+	_wound.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wound.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = "shader_type canvas_item; uniform float hurt = 0.0; uniform float grey = 0.0; uniform sampler2D screen : hint_screen_texture, filter_linear; void fragment() { vec3 c = texture(screen, SCREEN_UV).rgb; float g = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, vec3(g) * 0.75, grey); vec2 p = (UV - 0.5) * 2.0; float v = smoothstep(0.55, 1.5, length(p * vec2(0.95, 1.0))); c = mix(c, vec3(0.45, 0.02, 0.01), v * hurt); COLOR = vec4(c * (1.0 - v * 0.28), 1.0); }"
+	_wound.material = m
+	add_child(_wound)
+	plates = Plates.new()
+	plates.battle = battle
+	add_child(plates)
+	_face = Control.new()
+	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face.draw.connect(_paint)
+	add_child(_face)
+	var map := MiniMap.new()
+	map.battle = battle
+	add_child(map)
+	map.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 26)
+	announce("The Pact is broken", "Push with your soldiers. Break the enemy Oathstone.", Look.IVORY, 4.5)
+
+
+func _process(delta: float) -> void:
+	var me := battle.me
+	for i in 5:
+		_refused[i] += delta
+		_ready_t[i] += delta
+		var cooling := me.cooldowns[i] > 0.0
+		if _was_cooling[i] and not cooling and i > 0:
+			_ready_t[i] = 0.0
+		_was_cooling[i] = cooling
+	for i in range(_feed.size() - 1, -1, -1):
+		_feed[i].t += delta
+		if _feed[i].t > 6.5:
+			_feed.remove_at(i)
+	_call.t += delta
+	if _call.t > _call["for"] and not _calls.is_empty():
+		_call = _calls.pop_front()
+	_hurt = move_toward(_hurt, 0.0, delta * 1.5)
+	var part := me.hp / me.max_hp
+	_hp_slow = maxf(part, move_toward(_hp_slow, part, delta * 0.45))
+	var low := clampf((0.32 - part) * 2.6, 0.0, 0.6) if me.alive else 0.0
+	var m := _wound.material as ShaderMaterial
+	m.set_shader_parameter("hurt", maxf(_hurt, low * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006))))
+	m.set_shader_parameter("grey", 0.0 if me.alive or battle.world.winner >= 0 else 0.85)
+	_face.queue_redraw()
+
+
+func announce(title: String, sub := "", c := Look.IVORY, seconds := 3.0) -> void:
+	var n := {"title": title, "sub": sub, "c": c, "t": 0.0, "for": seconds}
+	if _call.t > _call["for"]:
+		_call = n
+	elif _calls.size() < 3:
+		_calls.append(n)
+
+
+func refuse(slot: int) -> void:
+	_refused[slot] = 0.0
+
+
+func on_event(what: String, d: Dictionary) -> void:
+	var me := battle.me
+	match what:
+		"hit":
+			plates.hit(d)
+			if d.unit == me:
+				_hurt = clampf(_hurt + float(d.amount) / me.max_hp * 2.2, 0.0, 0.8)
+		"kill":
+			_feed.append({"by": d.by.label if d.by else (d.src.label if d.src and d.src.label else "Soldiers"), "by_team": 1 - d.unit.team, "who": d.unit.label, "team": d.unit.team, "t": 0.0,
+				"me": d.by == me or d.unit == me or me in d.helpers})
+			if d.unit == me:
+				_killer = _feed[-1].by
+			if d.by == me:
+				plates.killed()
+				var n := me.streak
+				if d.first:
+					announce("First blood", "You struck down the %s" % d.unit.label, Look.GOLD)
+				elif n >= 3:
+					announce(["Relentless", "Unbound", "Oathbreaker"][mini(n - 3, 2)], "%d without falling" % n, Look.GOLD)
+				else:
+					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8)
+		"tower_down":
+			var ours: bool = d.unit.team == me.team
+			announce("%s %s has fallen" % ["Our" if ours else "Enemy", d.unit.label.to_lower()], "The Oathstone is open" if battle.world.core_open(d.unit.team) else "", Look.side(1 - d.unit.team))
+		"colossus":
+			announce("The Bound Colossus wakes", "Break it in the court to the %s and it marches for you" % ("right" if me.team == 0 else "left"), Look.WILD, 4.0)
+		"bound":
+			announce("The Colossus marches for %s" % ("us" if d.team == me.team else "the enemy"), "Walk with it" if d.team == me.team else "Defend together", Look.side(d.team), 4.0)
+		"last_hour":
+			announce("The last hour", "Soldiers now break stone faster and faster", Look.PRICE, 4.0)
+		"level":
+			if d.unit == me and me.level == Kits.ULT_LEVEL:
+				announce("%s awakens" % me.kit[4].title, "Press R", Look.GOLD)
+		"victory":
+			_calls.clear()
+			_call.t = 99.0
+
+
+# --- Drawing ----------------------------------------------------------------
+
+func _paint() -> void:
+	var w := battle.world
+	var s := _face.size
+	if w.winner >= 0:
+		var won := w.winner == battle.me.team
+		var k := clampf((battle._over - 1.0) * 1.2, 0.0, 1.0)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1)
+		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 64), "The enemy Oathstone is broken" if won else "Our Oathstone is broken", 34, Color(Look.IVORY, k), 1)
+		return
+	_score(s)
+	_feed_lines(s)
+	_goal(s)
+	_bar(s)
+	_offer(s)
+	_banner(s)
+	if not battle.me.alive:
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "You have fallen", 76, Look.IVORY, 1)
+		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 46), "Struck down by %s" % _killer, 28, Look.DIM, 1)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40 + 130), str(ceili(battle.me.respawn)), 84, Look.GOLD, 1)
+	if battle.me.recall_t > 0.0:
+		var r := Rect2(s.x / 2 - 150, s.y * 0.66, 300, 12)
+		_face.draw_rect(r.grow(3), Look.PANEL)
+		_face.draw_rect(Rect2(r.position, Vector2(300 * (1.0 - battle.me.recall_t / 5.0), 12)), Look.OATH)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.66 - 14), "Returning home", 26, Look.IVORY, 1)
+	if Input.is_action_pressed("board"):
+		board(_face, Vector2(s.x / 2, s.y * 0.44), battle.world, battle.me)
+
+
+func _score(s: Vector2) -> void:
+	var w := battle.world
+	var x := s.x / 2
+	var a := battle.me.team
+	Look.plate(_face, Rect2(x - 230, 16, 460, 66))
+	Look.text(_face, Look.title, Vector2(x - 128, 66), str(w.score[a]), 52, Look.side(a), 1, false)
+	Look.text(_face, Look.title, Vector2(x + 128, 66), str(w.score[1 - a]), 52, Look.side(1 - a), 1, false)
+	Look.text(_face, Look.bold, Vector2(x, 60), "%d:%02d" % [int(w.time) / 60, int(w.time) % 60], 32, Look.IVORY, 1, false)
+	for t in 2:
+		var dir := -1.0 if t == a else 1.0
+		for i in 2:
+			var p := Vector2(x + dir * (184 + i * 24), 49)
+			var up: bool = w.towers[t][i].alive
+			_face.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -12), p + Vector2(8, 0), p + Vector2(0, 12), p + Vector2(-8, 0)]), Look.side(t) if up else Color(1, 1, 1, 0.14))
+
+
+func _feed_lines(s: Vector2) -> void:
+	var y := 34.0
+	for f in _feed:
+		var k := clampf((6.5 - float(f.t)) * 2.0, 0.0, 1.0) * clampf(float(f.t) * 6.0, 0.0, 1.0)
+		var wa := Look.width(Look.bold, f.by, 24)
+		var wb := Look.width(Look.bold, f.who, 24)
+		var total := wa + wb + 92
+		var r := Rect2(s.x - 26 - total, y - 14, total, 42)
+		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.8 * k), Color(Look.GOLD, (0.95 if f.me else 0.0) * k), 8)
+		Look.text(_face, Look.bold, r.position + Vector2(18, 30), f.by, 24, Color(Look.side(f.by_team), k), 0, false)
+		var m := r.position + Vector2(18 + wa + 28, 21)
+		for e: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+			_face.draw_line(m - e * 9, m + e * 9, Color(Look.IVORY, 0.85 * k), 3.0, true)
+		Look.text(_face, Look.bold, r.position + Vector2(18 + wa + 56, 30), f.who, 24, Color(Look.side(f.team), k), 0, false)
+		y += 50
+
+
+## One line that always says what to do next.
+func _goal(_s: Vector2) -> void:
+	var w := battle.world
+	var foe := 1 - battle.me.team
+	var line := "Break the enemy Oathstone"
+	if w.towers[foe][0].alive:
+		line = "Walk with your soldiers and break the outer tower"
+	elif w.towers[foe][1].alive:
+		line = "Break the inner tower to open the Oathstone"
+	if w.colossus:
+		line = "The Bound Colossus is awake in the court"
+	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
+		line = "You are badly hurt. Fall back, or press T to return home"
+	var width := Look.width(Look.body, line, 25) + 66
+	Look.plate(_face, Rect2(26, 20, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
+	var p := Vector2(50, 44)
+	_face.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 9), p + Vector2(-7, 0)]), Look.GOLD)
+	Look.text(_face, Look.body, Vector2(70, 53), line, 25, Look.IVORY, 0, false)
+
+
+func _bar(s: Vector2) -> void:
+	var me := battle.me
+	var mid := s.x / 2
+	var base := s.y - 30
+	# Health
+	var r := Rect2(mid - 250, base - 30, 500, 30)
+	Look.plate(_face, r.grow(5), Look.PANEL, Color(Look.GOLD, 0.6), 8)
+	var part := clampf(me.hp / me.max_hp, 0.0, 1.0)
+	_face.draw_rect(Rect2(r.position, Vector2(500 * clampf(_hp_slow, 0, 1), 30)), Color(1.0, 0.85, 0.6, 0.6))
+	var c := Color(0.36, 0.74, 0.42) if part > 0.32 else Color(0.90, 0.32, 0.22)
+	_face.draw_rect(Rect2(r.position, Vector2(500 * part, 30)), c)
+	_face.draw_rect(Rect2(r.position, Vector2(500 * part, 11)), Color(1, 1, 1, 0.16))
+	if me.shield > 0.0:
+		var sh := clampf(me.shield / me.max_hp, 0.0, 1.0)
+		_face.draw_rect(Rect2(r.position + Vector2(500 * minf(part, 1.0 - sh), 0), Vector2(500 * sh, 30)), Color(1, 1, 1, 0.8))
+	Look.text(_face, Look.bold, Vector2(mid, base - 6), "%d / %d" % [ceili(me.hp), roundi(me.max_hp)], 25, Color.WHITE, 1)
+	# Level
+	var lv := Vector2(mid - 312, base - 60)
+	_face.draw_circle(lv, 42, Look.INK)
+	_face.draw_arc(lv, 38, 0, TAU, 48, Color(1, 1, 1, 0.14), 6.0, true)
+	var xp := 1.0 if me.level >= Kits.MAX_LEVEL else me.xp / Kits.xp_to_next(me.level)
+	_face.draw_arc(lv, 38, -PI / 2, -PI / 2 + TAU * xp, 48, Look.GOLD, 6.0, true)
+	Look.text(_face, Look.title, lv + Vector2(0, 17), str(me.level), 50, Look.IVORY, 1, false)
+	# Abilities
+	for i in 5:
+		_tile(i, Rect2(mid - 250 + i * 102, base - 134, 92, 92))
+	for i in me.vows.size():
+		var v := Rect2(mid + 274, base - 134 + i * 47, 42, 42)
+		Look.plate(_face, v, Look.PANEL, Color(Look.GOLD, 0.6), 7)
+		_face.draw_texture_rect(Look.icon(me.vows[i]), v.grow(-7), false, Look.GOLD)
+
+
+func _tile(i: int, r: Rect2) -> void:
+	var me := battle.me
+	var a := me.kit[i]
+	var open := me.unlocked(i)
+	var cd := me.cooldowns[i]
+	var full := me.cooldown_of(i)
+	var hue: Color = Battle.HUE[me.key]
+	var ready := open and (cd <= 0.0 or i == 0) and me.alive
+	if battle.aiming == i or (me.acting == a and not me.act_released):
+		r = r.grow(3)
+	var shake := sin(_refused[i] * 60.0) * 5.0 * maxf(0.0, 1.0 - _refused[i] * 4.0)
+	r.position.x += shake
+	Look.plate(_face, r, Color(hue.r * 0.20, hue.g * 0.20, hue.b * 0.20, 0.94) if ready else Color(0.05, 0.06, 0.07, 0.92), Color(hue, 0.95) if ready else Color(1, 1, 1, 0.2), 10, 2.5 if ready else 1.5)
+	_face.draw_texture_rect(Look.icon(a.id), r.grow(-15), false, Look.IVORY if ready else Color(1, 1, 1, 0.3))
+	if open and cd > 0.0 and i > 0:
+		Look.sweep(_face, r.grow(-3), cd / full, Color(0, 0, 0, 0.62))
+		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 14), str(ceili(cd)) if cd > 1.0 else "%.1f" % cd, 40, Look.IVORY, 1)
+	if not open:
+		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 9), "Level %d" % Kits.ULT_LEVEL, 21, Look.IVORY, 1)
+	if _ready_t[i] < 0.4:
+		Look.plate(_face, r.grow(_ready_t[i] * 26), Color(hue, 0.5 * (1.0 - _ready_t[i] * 2.5)), Color(hue, 1.0 - _ready_t[i] * 2.5), 12, 3.0)
+	var key: String = Kits.KEYS[i]
+	var kw := maxf(28.0, Look.width(Look.bold, key, 20) + 14)
+	Look.plate(_face, Rect2(r.position + Vector2(r.size.x * 0.5 - kw * 0.5, -15), Vector2(kw, 26)), Look.INK, Color(Look.GOLD, 0.6), 5)
+	Look.text(_face, Look.bold, r.position + Vector2(r.size.x * 0.5, 5), key, 20, Look.IVORY, 1, false)
+
+
+func _offer(s: Vector2) -> void:
+	var me := battle.me
+	if me.offers.is_empty() or battle.autoplay:
+		return
+	var x := 26.0
+	var y := s.y * 0.5 - 230
+	Look.text(_face, Look.title, Vector2(x, y - 18), "Swear a vow", 46, Look.GOLD)
+	for i in me.offers.size():
+		var v: Dictionary = Kits.VOWS[me.offers[i]]
+		var r := Rect2(x, y + i * 146, 470, 134)
+		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.93), Color(Look.GOLD, 0.7), 12)
+		_face.draw_texture_rect(Look.icon(me.offers[i]), Rect2(r.position + Vector2(20, 38), Vector2(58, 58)), false, Look.GOLD)
+		Look.text(_face, Look.title, r.position + Vector2(98, 38), v.title, 32, Look.IVORY, 0, false)
+		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 68), v.gain, HORIZONTAL_ALIGNMENT_LEFT, 300, 21, 2, Look.IVORY)
+		var lines := ceili(Look.width(Look.body, v.gain, 21) / 285.0)
+		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 68 + mini(lines, 2) * 26), v.price, HORIZONTAL_ALIGNMENT_LEFT, 300, 21, 1, Look.PRICE)
+		var k := Rect2(r.end.x - 58, r.position.y + 45, 42, 44)
+		Look.plate(_face, k, Look.INK, Look.GOLD, 7)
+		Look.text(_face, Look.bold, k.get_center() + Vector2(0, 11), str(i + 1), 30, Look.IVORY, 1, false)
+
+
+func _banner(s: Vector2) -> void:
+	if _call.t > _call["for"] or not battle.me.alive:
+		return
+	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
+	var y := s.y * 0.215
+	Look.text(_face, Look.title, Vector2(s.x / 2, y), _call.title, 64, Color(_call.c, k), 1)
+	var w := Look.width(Look.title, _call.title, 64) * 0.5 * k
+	_face.draw_line(Vector2(s.x / 2 - w, y + 18), Vector2(s.x / 2 + w, y + 18), Color(Look.GOLD, 0.7 * k), 2.0)
+	if _call.sub:
+		Look.text(_face, Look.body, Vector2(s.x / 2, y + 54), _call.sub, 28, Color(Look.IVORY, k), 1)
+
+
+## The scoreboard: the Tab screen and the results screen share it.
+static func board(ci: CanvasItem, mid: Vector2, w: World, me: Unit) -> void:
+	var r := Rect2(mid - Vector2(560, 280), Vector2(1120, 560))
+	Look.plate(ci, r, Color(0.04, 0.05, 0.06, 0.95), Look.GOLD, 16)
+	var heads := ["Level", "Kills", "Deaths", "Assists", "Damage"]
+	for side in 2:
+		var team := me.team if side == 0 else 1 - me.team
+		var y := r.position.y + 58 + side * 262
+		Look.text(ci, Look.title, Vector2(r.position.x + 36, y), "Oath" if team == 0 else "Ruin", 42, Look.side(team), 0, false)
+		for i in 5:
+			Look.text(ci, Look.body, Vector2(r.position.x + 545 + i * 122, y - 4), heads[i], 22, Look.DIM, 1, false)
+		var row := 0
+		for u in w.champions:
+			if u.team != team:
+				continue
+			var ry := y + 18 + row * 62
+			ci.draw_rect(Rect2(r.position.x + 24, ry, 1072, 56), Color(Look.GOLD, 0.16) if u == me else Color(1, 1, 1, 0.045))
+			Look.text(ci, Look.bold, Vector2(r.position.x + 42, ry + 38), u.label + ("  (you)" if u == me else ""), 28, Look.IVORY if u.alive else Look.DIM, 0, false)
+			for v in u.vows.size():
+				ci.draw_texture_rect(Look.icon(u.vows[v]), Rect2(r.position.x + 330 + v * 42, ry + 12, 32, 32), false, Look.GOLD)
+			var cells := [str(u.level), str(u.kills), str(u.deaths), str(u.assists), "%.1fk" % (u.dealt / 1000.0)]
+			for i in 5:
+				Look.text(ci, Look.bold, Vector2(r.position.x + 545 + i * 122, ry + 38), cells[i], 28, Look.IVORY, 1, false)
+			row += 1

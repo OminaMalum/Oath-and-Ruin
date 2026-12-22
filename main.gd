@@ -1,0 +1,460 @@
+class_name Main
+extends Node
+## The game around the match: menu, settings, pause and results.
+
+const SKILLS := ["Squire", "Knight", "Oathbreaker"]
+const GRAPHICS := ["Low", "Medium", "High", "Ultra"]
+const LINEUP: Array[String] = ["oathwarden", "ruinscribe", "thornwright"]
+const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8]}
+
+var stage: Stage
+var battle: Battle
+
+var _ui: CanvasLayer
+var _page: Control
+var _menu_world: Node3D
+var _cast := {}
+var _pick := ""
+var _sounds: Sounds
+var _cam: Camera3D
+var _drift := 0.0
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = true
+	Settings.load_file()
+	_keys()
+	stage = Stage.new()
+	stage.process_mode = PROCESS_MODE_PAUSABLE
+	add_child(stage)
+	_sounds = Sounds.new()
+	add_child(_sounds)
+	_ui = CanvasLayer.new()
+	_ui.layer = 5
+	add_child(_ui)
+	apply_settings()
+	open_menu()
+
+
+static func _keys() -> void:
+	for pair: Array in [["ahead", KEY_W, KEY_UP], ["back", KEY_S, KEY_DOWN], ["left", KEY_A, KEY_LEFT], ["right", KEY_D, KEY_RIGHT], ["board", KEY_TAB, KEY_NONE]]:
+		if InputMap.has_action(pair[0]):
+			continue
+		InputMap.add_action(pair[0])
+		for k: int in [pair[1], pair[2]]:
+			if k != KEY_NONE:
+				var e := InputEventKey.new()
+				e.physical_keycode = k
+				InputMap.action_add_event(pair[0], e)
+
+
+func apply_settings() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(Settings.volume, 0.0001)))
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if Settings.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED
+		if DisplayServer.window_get_mode() != want and not OS.has_feature("editor"):
+			DisplayServer.window_set_mode(want)
+	stage.apply_quality()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE and battle and battle.world.winner < 0:
+		if get_tree().paused:
+			_resume()
+		else:
+			open_pause()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and battle and battle.world.winner < 0 and not get_tree().paused and not battle.autoplay:
+		open_pause()
+
+
+# --- Pages ------------------------------------------------------------------
+
+func _clear() -> void:
+	if _page:
+		_page.queue_free()
+	_page = Control.new()
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.theme = Look.theme()
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_page)
+
+
+func _button(text: String, act: Callable, wide := 380.0, tall := 64.0) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(wide, tall)
+	b.pressed.connect(func() -> void:
+		_sounds.ear("ui_click", -4.0)
+		act.call())
+	b.mouse_entered.connect(func() -> void: _sounds.ear("ui_hover", -14.0))
+	return b
+
+
+func _column(gap := 14) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", gap)
+	return v
+
+
+func _label(text: String, size: int, c := Look.IVORY, font: Font = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	l.add_theme_constant_override("outline_size", 6)
+	if font:
+		l.add_theme_font_override("font", font)
+	return l
+
+
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := Look._flat(Color(0.045, 0.058, 0.066, 0.88), Color(Look.GOLD, 0.55))
+	s.set_content_margin_all(30)
+	p.add_theme_stylebox_override("panel", s)
+	return p
+
+
+# --- Menu -------------------------------------------------------------------
+
+func open_menu() -> void:
+	get_tree().paused = false
+	if battle:
+		battle.queue_free()
+		battle = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_sounds.loop("amb_wind", -16.0)
+	if _menu_world == null:
+		_menu_world = Node3D.new()
+		add_child(_menu_world)
+		for key in LINEUP:
+			var f := Figure.make(key, 0)
+			f.rotation.y = PI
+			_menu_world.add_child(f)
+			_cast[key] = f
+		_cam = Camera3D.new()
+		_cam.fov = 38
+		_cam.far = 420
+		_menu_world.add_child(_cam)
+	_cam.make_current()
+	_menu_page()
+	_pick = ""
+	choose(Settings.champion, false)
+
+
+## Soft dark edges, so words read over a bright scene.
+func _scrim(left: bool, wide: float, a := 0.72) -> void:
+	var g := Gradient.new()
+	g.colors = [Color(0.02, 0.03, 0.04, a), Color(0.02, 0.03, 0.04, 0.0)]
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 128
+	t.height = 4
+	var r := TextureRect.new()
+	r.texture = t
+	r.flip_h = not left
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(r)
+	r.set_anchors_preset(Control.PRESET_LEFT_WIDE if left else Control.PRESET_RIGHT_WIDE)
+	r.offset_left = 0.0 if left else -wide
+	r.offset_right = wide if left else 0.0
+
+
+func _menu_page() -> void:
+	_clear()
+	_scrim(true, 900)
+	_scrim(false, 1050, 0.85)
+	var logo := TextureRect.new()
+	logo.texture = load("res://assets/ui/logo_word.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.position = Vector2(70, 60)
+	logo.size = Vector2(560, 60)
+	_page.add_child(logo)
+	var left := _column()
+	left.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	left.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	left.position += Vector2(70, -70)
+	var play := _button("Play", start_match, 420, 96)
+	play.add_theme_font_override("font", Look.title)
+	play.add_theme_font_size_override("font_size", 52)
+	left.add_child(play)
+	var skill := _button("", Callable(), 420)
+	var name_skill := func() -> void: skill.text = "Bots: %s" % SKILLS[Settings.skill]
+	name_skill.call()
+	skill.pressed.connect(func() -> void:
+		Settings.skill = (Settings.skill + 1) % 3
+		Settings.save_file()
+		name_skill.call())
+	left.add_child(skill)
+	left.add_child(_button("Settings", func() -> void: open_settings(_menu_page_again), 420))
+	left.add_child(_button("Quit", func() -> void: get_tree().quit(), 420))
+	_page.add_child(left)
+	play.grab_focus.call_deferred()
+
+
+func _menu_page_again() -> void:
+	_menu_page()
+	var key := _pick
+	_pick = ""
+	choose(key, false)
+
+
+func choose(key: String, loud := true) -> void:
+	if key == _pick:
+		return
+	_pick = key
+	Settings.champion = key
+	Settings.save_file()
+	var at := LINEUP.find(key)
+	for i in LINEUP.size():
+		var f: Figure = _cast[LINEUP[i]]
+		var slot := posmod(i - at, 3)
+		var spot: Vector3 = [Vector3(0.0, 0, 35.2), Vector3(1.75, 0, 32.4), Vector3(-1.9, 0, 32.4)][slot]
+		if loud:
+			f.create_tween().tween_property(f, "position", spot, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			f.position = spot
+	if loud:
+		var fl: Array = FLOURISH[key]
+		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
+		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow"}[key], -10.0)
+	_card(key)
+
+
+func _card(key: String) -> void:
+	var old := _page.get_node_or_null("Card")
+	if old:
+		old.name = "Gone"
+		old.queue_free()
+	var d: Dictionary = Kits.CHAMPIONS[key]
+	var col := _column(12)
+	col.name = "Card"
+	col.custom_minimum_size.x = 600
+	col.add_child(_label(d.title, 72, Look.IVORY, Look.title))
+	col.add_child(_label("%s.  %s." % [d.name, d.role], 28, Look.GOLD, Look.bold))
+	var line := _label(d.line, 26, Look.DIM)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.custom_minimum_size.x = 600
+	col.add_child(line)
+	var box := _panel()
+	var rows := _column(17)
+	box.add_child(rows)
+	for i in 5:
+		var a := Kits.abilities(key)[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 20)
+		var icon := TextureRect.new()
+		icon.texture = Look.icon(a.id)
+		icon.modulate = (Battle.HUE[key] as Color).lerp(Look.IVORY, 0.35)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(54, 54)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
+		var words := _column(1)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_child(_label("%s   %s" % [Kits.KEYS[i], a.title], 26, Look.IVORY, Look.bold))
+		var t := _label(a.text, 22, Look.DIM)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = 466
+		words.add_child(t)
+		row.add_child(words)
+		rows.add_child(row)
+	col.add_child(box)
+	var picks := HBoxContainer.new()
+	picks.add_theme_constant_override("separation", 12)
+	for k in LINEUP:
+		var b := _button(Kits.CHAMPIONS[k].title, choose.bind(k), 192, 60)
+		b.add_theme_font_size_override("font_size", 25)
+		b.toggle_mode = true
+		b.button_pressed = k == key
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var s: StyleBoxFlat = _page.theme.get_stylebox(state, "Button").duplicate()
+			s.content_margin_left = 6
+			s.content_margin_right = 6
+			b.add_theme_stylebox_override(state, s)
+		picks.add_child(b)
+	col.add_child(picks)
+	_page.add_child(col)
+	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.offset_right = -70
+	col.offset_left = -670
+
+
+func _process(delta: float) -> void:
+	if _menu_world and _menu_world.visible:
+		_drift += delta
+		_cam.position = Vector3(sin(_drift * 0.16) * 0.22, 1.42 + sin(_drift * 0.11) * 0.05, 40.6)
+		_cam.look_at(Vector3(0.15, 1.12, 35.0))
+		for f: Figure in _cast.values():
+			f.stride(Vector2.ZERO, delta)
+
+
+# --- Match ------------------------------------------------------------------
+
+func start_match() -> void:
+	begin_match(Settings.champion, Settings.skill, randi(), false)
+
+
+func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0) -> void:
+	get_tree().paused = false
+	if battle:
+		battle.free()
+	if _menu_world:
+		_menu_world.queue_free()
+		_menu_world = null
+		_cast.clear()
+	_clear()
+	_sounds.stop("amb_wind")
+	var ours: Array[String] = [key]
+	for k in LINEUP:
+		if k != key:
+			ours.append(k)
+	battle = Battle.create([ours, LINEUP], random_seed, skill, auto)
+	while battle.world.time < warp and battle.world.winner < 0:
+		battle.world.step()
+	battle.process_mode = PROCESS_MODE_PAUSABLE
+	battle.finished.connect(open_results)
+	add_child(battle)
+	if not auto:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _shade(a := 0.6) -> void:
+	var c := ColorRect.new()
+	c.color = Color(0.02, 0.03, 0.035, a)
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.add_child(c)
+
+
+func _centre(node: Control) -> void:
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(node)
+	_page.add_child(c)
+
+
+func open_pause() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_clear()
+	_shade()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 60)
+	var v := _column()
+	v.add_child(_label("Paused", 72, Look.IVORY, Look.title))
+	v.add_child(_button("Resume", _resume))
+	v.add_child(_button("Settings", func() -> void: open_settings(open_pause)))
+	v.add_child(_button("Leave match", open_menu))
+	v.add_child(_button("Quit game", func() -> void: get_tree().quit()))
+	row.add_child(v)
+	var box := _panel()
+	var keys := _column(12)
+	box.add_child(keys)
+	for k: Array in [["W A S D", "Move"], ["Left mouse", "Basic attack"], ["Q  E  F  R", "Abilities. Hold to aim, release to cast"], ["Right mouse", "Cancel an aimed ability"], ["1  2  3", "Swear a vow when offered"], ["T", "Return home (5 seconds)"], ["Tab", "Scoreboard"], ["Esc", "Pause"]]:
+		var line := HBoxContainer.new()
+		var a := _label(k[0], 26, Look.GOLD, Look.bold)
+		a.custom_minimum_size.x = 190
+		line.add_child(a)
+		line.add_child(_label(k[1], 26))
+		keys.add_child(line)
+	row.add_child(box)
+	_centre(row)
+
+
+func _resume() -> void:
+	_clear()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func open_settings(back: Callable) -> void:
+	_clear()
+	_shade(0.55)
+	var box := _panel()
+	var v := _column(20)
+	v.custom_minimum_size.x = 780
+	box.add_child(v)
+	v.add_child(_label("Settings", 60, Look.IVORY, Look.title))
+	var g := OptionButton.new()
+	for n in GRAPHICS:
+		g.add_item(n)
+	g.select(Settings.graphics)
+	g.item_selected.connect(func(i: int) -> void:
+		Settings.graphics = i
+		apply_settings())
+	v.add_child(_row("Graphics", g))
+	v.add_child(_row("Volume", _slider(0.0, 1.0, Settings.volume, func(x: float) -> void:
+		Settings.volume = x
+		apply_settings())))
+	v.add_child(_row("Mouse speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
+	var f := OptionButton.new()
+	f.add_item("Fullscreen")
+	f.add_item("Window")
+	f.select(0 if Settings.fullscreen else 1)
+	f.item_selected.connect(func(i: int) -> void:
+		Settings.fullscreen = i == 0
+		apply_settings())
+	v.add_child(_row("Screen", f))
+	v.add_child(_button("Done", func() -> void:
+		Settings.save_file()
+		back.call()))
+	_centre(box)
+
+
+func _row(name: String, field: Control) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	var l := _label(name, 28)
+	l.custom_minimum_size.x = 260
+	r.add_child(l)
+	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	field.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(field)
+	return r
+
+
+func _slider(low: float, high: float, value: float, act: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = 0.01
+	s.value = value
+	s.custom_minimum_size.y = 44
+	s.value_changed.connect(act)
+	return s
+
+
+func open_results(won: bool) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_clear()
+	_shade(0.45)
+	var w := battle.world
+	var me := battle.me
+	var art := Control.new()
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.draw.connect(func() -> void:
+		var x := art.size.x / 2
+		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), "Victory" if won else "Defeat", 110, Look.GOLD if won else Look.RUIN, 1)
+		Hud.board(art, Vector2(x, art.size.y * 0.5 - 10), w, me)
+		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), "Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60], 26, Look.DIM, 1))
+	_page.add_child(art)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.add_child(_button("Play again", start_match, 320))
+	row.add_child(_button("Main menu", open_menu, 320))
+	_page.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	row.offset_top = -120
+	row.offset_bottom = -56

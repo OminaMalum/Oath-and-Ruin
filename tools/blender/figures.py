@@ -1,0 +1,429 @@
+"""Builds every figure in the game. Run:
+  python figures.py [name ...]            writes assets/figures/<name>.glb
+Judge the result from the game camera (tools/shot.gd), not from up close."""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from forge import *
+from mathutils import Euler
+import numpy as np
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+rad = math.radians
+
+
+def sides():
+    return ((1, "l"), (-1, "r"))
+
+
+def weapon(f, part, bone, at, build, aim=(0, -1, 0), roll=0.0):
+    """Build a weapon along +Z at the origin, then lay it in the hand."""
+    n = len(f.gear); build()
+    M = Matrix.Translation(at) @ Vector(aim).to_track_quat("Z", "X").to_matrix().to_4x4() @ Matrix.Rotation(roll, 4, "Z")
+    for o in f.gear[n:]:
+        o.data.transform(M); o["part"] = part
+        o.vertex_groups.clear()
+        g = o.vertex_groups.new(name=bone); g.add(range(len(o.data.vertices)), 1, "REPLACE")
+
+
+def fist(f, s, side):
+    h, m = f.at(f"hand_{side}"), f.at(f"middle_01_{side}")
+    p = h.lerp(m, .92); return Vector((p.x, p.y - .005, p.z - .038))
+
+
+def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02):
+    cols = []
+    for i in range(n):
+        k = i / (n - 1) * 2 - 1
+        a = k * 1.05
+        top = (wide * .62 * math.sin(a) / math.sin(1.05), y - .055 * (1 - math.cos(a)) * 2.2, top_z - .02 * abs(k))
+        mid = (wide * .95 * k, y + back * .55 - .05 * abs(k), (top_z + hem_z) * .5 + .12)
+        bot = (wide * 1.12 * k, y + back - .07 * abs(k), hem_z + .03 * abs(k))
+        cols.append((top, mid, bot))
+    return f.sheet(cols, mat, name, "spine_03", links=links, rows=14, folds=.022, hem=hem, trim=trim)
+
+
+def seal(f, bone, M, r=.05, mat="gold"):
+    """The PactFall mark: a broken ring round a diamond."""
+    n = len(f.gear)
+    pts = [(r * math.cos(t), 0, r * math.sin(t)) for t in [rad(70 + i * 320 / 20) for i in range(21)]]
+    f.tube(pts, r * .1, mat, bone, seg=5)
+    f.prism([(0, r * .72), (r * .26, 0), (0, -r * .72), (-r * .26, 0)], r * .22, mat, bone, bevel=r * .05)
+    for o in f.gear[n:]: o.data.transform(M)
+
+
+def slim_legs(f, body, k=.8, top=1.02):
+    """Thin the legs under plate or skirts, so they never show through."""
+    for o in body:
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co
+            if .10 < p.z < top:
+                a, b = f.at("thigh_l"), f.at("calf_l"); c = f.at("foot_l")
+                a, b, c = [Vector((abs(q.x) * (1 if p.x > 0 else -1), q.y, q.z)) for q in (a, b, c)]
+                hi, lo = (a, b) if p.z > b.z else (b, c)
+                t = max(0, min(1, (hi.z - p.z) / max(hi.z - lo.z, 1e-6))); axis = hi.lerp(lo, t)
+                w = k + (1 - k) * max(0, min(1, (p.z - (top - .12)) / .12))
+                p.x, p.y = axis.x + (p.x - axis.x) * w, axis.y + (p.y - axis.y) * w
+                v.co = o.matrix_world.inverted() @ p
+
+
+# ---------------------------------------------------------------------------
+
+def oathwarden():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Male_Ranger.gltf", drop=("Hood", "Pauldron", "Bracer", "KneePads"))
+    recolor("Ranger_BaseColor", lambda c: (lambda g: np.stack([g * .62, g * .60, g * .62], 1))(c.mean(1)) )
+    f = Figure(arm, body, "oathwarden")
+    slim_legs(f, body, .82, .98)
+    P = .018
+    # Helm: a pointed barbute, narrow at the jaw, with a crest and a dark sight.
+    f.loft([(1.53, 0, .005, .098, .118, .02), (1.60, 0, -.002, .112, .132, .03), (1.70, 0, 0, .122, .142, .028), (1.78, 0, .004, .116, .136, .018), (1.86, 0, .012, .082, .102, .008), (1.905, 0, .02, .035, .045), (1.92, 0, .022, .004, .005)],
+           "steel", "Head", seg=28, bevel=.004)
+    f.box((0, -.135, 1.725), (.17, .06, .018), "void", "Head")
+    f.box((0, -.15, 1.64), (.02, .05, .15), "void", "Head")
+    for s, _ in sides():
+        f.box((s * .045, -.152, 1.727), (.034, .03, .007), "glow", "Head", bevel=0)
+        f.tube([(s * .012, -.172, 1.60), (s * .016, -.178, 1.70), (s * .02, -.17, 1.752), (s * .115, -.075, 1.757)], .008, "gold", "Head", seg=6)
+        f.ball((s * .122, .0, 1.69), .021, "gold", "Head", scale=(.5, 1, 1), sub=1)
+    f.prism([(-.17, 1.70), (-.10, 1.90), (.0, 1.995), (.12, 1.975), (.20, 1.84), (.21, 1.70), (.13, 1.80), (.03, 1.885), (-.08, 1.86)], .03, "team", "Head", M=Matrix.Rotation(rad(90), 4, "Z"), bevel=.008)
+    f.loft([(1.455, 0, .02, .15, .14), (1.50, 0, .02, .118, .125), (1.555, 0, .012, .108, .122)], "steel", "neck_01", bevel=.006, seg=22)
+    # Breastplate with a keel, a gold rim, and overlapping faulds below.
+    f.loft([(1.12, 0, .01, .155, .135, .008), (1.19, 0, .006, .162, .142, .02), (1.30, 0, .01, .20, .165, .035), (1.39, 0, .02, .205, .165, .028), (1.455, 0, .025, .165, .14, .01), (1.475, 0, .025, .13, .12)], "steel", "spine_03", seg=30, bevel=.006)
+    f.loft([(1.462, 0, .025, .152, .134), (1.485, 0, .025, .14, .126)], "gold", "spine_03", seg=26, bevel=.004)
+    for i, z in enumerate((1.115, 1.06, 1.0)):
+        f.loft([(z - .055, 0, .012, .178 + i * .016, .16 + i * .013, .004), (z + .02, 0, .01, .157 + i * .013, .14 + i * .011, .004)], "steel", "spine_01" if i == 0 else "pelvis", seg=28, thick=.008, caps=False, bevel=.003)
+    f.loft([(1.07, 0, .01, .186, .17), (1.118, 0, .01, .184, .168)], "leather", "spine_01", seg=26, bevel=.006)
+    seal(f, "spine_01", Matrix.Translation((0, -.178, 1.095)), .042)
+    seal(f, "spine_03", Matrix.Translation((0, -.196, 1.335)), .058)
+    for s, sd in sides():
+        sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+        # Three lames step down each shoulder.
+        for i, (x, r) in enumerate(((.012, .128), (.075, .118), (.135, .104))):
+            rings = [(s * (sh.x * 0 + .184 + x - .055), sh.y - .012, sh.z + .012, r * .72, r * .70), (s * (.184 + x - .02), sh.y - .012, sh.z + .014, r * .98, r * .96), (s * (.184 + x + .055), sh.y - .012, sh.z + .010, r, r * .96)]
+            f.loft(rings, "steel", "upperarm_" + sd if i else "clavicle_" + sd, axis="x", seg=24, thick=.009, caps=False, bevel=.004)
+            f.loft([(s * (.184 + x + .049), sh.y - .012, sh.z + .010, r + .008, r * .96 + .008), (s * (.184 + x + .062), sh.y - .012, sh.z + .010, r + .008, r * .96 + .008)], "gold", "upperarm_" + sd if i else "clavicle_" + sd, axis="x", seg=24, caps=False, thick=.005)
+        f.loft([(s * (el.x * s + .02) if 0 else s * .37, sh.y + .008, sh.z, .066, .064), (s * .44, sh.y + .01, sh.z, .064, .062)], "steel", "upperarm_" + sd, axis="x", seg=18, thick=.006, caps=False, bevel=.003)
+        f.ball((s * .466, el.y + .012, el.z), .068, "steel", "lowerarm_" + sd, scale=(.9, 1.05, 1.02))
+        f.loft([(s * .50, el.y - .002, el.z, .062, .062), (s * .60, el.y - .012, el.z, .066, .066), (s * .69, el.y - .024, el.z, .056, .056), (s * .735, el.y - .03, el.z, .074, .072)], "steel", "lowerarm_" + sd, axis="x", seg=20, thick=.008, caps=False, bevel=.004)
+        f.loft([(s * .728, el.y - .03, el.z, .081, .079), (s * .742, el.y - .03, el.z, .081, .079)], "gold", "lowerarm_" + sd, axis="x", seg=20, thick=.004, caps=False)
+        f.box((s * .79, ha.y - .012, ha.z + .024), (.10, .096, .022), "steel", "hand_" + sd, bevel=.008)
+        # Legs: tasset, knee, greave, sabaton.
+        f.loft([(.74, s * .10, .0, .104, .112, .012), (.86, s * .107, .0, .112, .122, .01), (.97, s * .105, .0, .098, .115)], "steel", "thigh_" + sd, seg=22, thick=.008, caps=False, arc=(150 if s > 0 else 170, 370 if s > 0 else 390), bevel=.004)
+        f.loft([(.56, s * .097, .022, .085, .098, .01), (.70, s * .098, .012, .10, .112, .014)], "steel", "thigh_" + sd, seg=22, thick=.007, caps=False, bevel=.004)
+        f.ball((s * .092, -.05, .50), .073, "steel", "calf_" + sd, scale=(1, .8, 1.12))
+        f.prism([(-.02, .06), (.02, .06), (.035, 0), (0, -.07), (-.035, 0)], .03, "gold", "calf_" + sd, M=Matrix.Translation((s * .092, -.108, .505)), bevel=.006)
+        f.loft([(.13, s * .09, .055, .062, .076, .012), (.24, s * .09, .062, .074, .088, .02), (.38, s * .094, .062, .09, .108, .024), (.45, s * .094, .055, .088, .108, .016)], "steel", "calf_" + sd, seg=22, thick=.007, caps=False, bevel=.004)
+        f.loft([(.44, s * .094, .055, .096, .116, .016), (.457, s * .094, .055, .096, .116, .016)], "gold", "calf_" + sd, seg=22, thick=.004, caps=False)
+        f.loft([(.02, s * .088, .03, .058, .10), (.07, s * .088, .035, .06, .098), (.13, s * .088, .055, .05, .068)], "steel", "foot_" + sd, seg=18, bevel=.006)
+        f.loft([(-.17, s * .088, .03, .02, .015), (-.13, s * .088, .038, .045, .03), (-.05, s * .088, .05, .056, .045), (.0, s * .088, .055, .056, .05)], "steel", "ball_" + sd, axis="y", seg=16, bevel=.005) if 0 else f.box((s * .088, -.1, .042), (.108, .15, .062), "steel", "ball_" + sd, taper=.8, bevel=.02)
+    # Cloth in team colours: a tabard before and behind, and a long cape.
+    f.sheet([((-.085, -.172, 1.07), (-.092, -.20, .80), (-.10, -.19, .47)), ((.085, -.172, 1.07), (.092, -.20, .80), (.10, -.19, .47))], "team", "tabf", "pelvis", links=3, rows=8, folds=.01, trim="gold", across=6)
+    seal(f, "tabf0_0", Matrix.Translation((0, -.206, .91)), .05)
+    f.sheet([((-.10, .178, 1.06), (-.12, .20, .80), (-.13, .20, .5)), ((.10, .178, 1.06), (.12, .20, .80), (.13, .20, .5))], "team", "tabb", "pelvis", links=3, rows=8, folds=.012, trim="gold", across=6)
+    cloak(f, .27, 1.475, .22, .185, .14)
+    f.loft([(1.45, 0, .03, .20, .165), (1.50, 0, .03, .165, .15), (1.53, 0, .025, .135, .14)], "team", "spine_03", seg=24, bevel=.012)
+    for s, sd in sides():
+        f.ball((s * .145, -.095, 1.475), .03, "gold", "spine_03", scale=(1, .6, 1), sub=2)
+
+    def mace():
+        f.tube([(0, 0, -.22), (0, 0, .52)], .0165, "wood", seg=10)
+        f.tube([(0, 0, -.10), (0, 0, .10)], .021, "leather", seg=10)
+        f.ball((0, 0, -.24), .032, "gold", scale=(1, 1, 1.1))
+        f.loft([(.44, 0, 0, .022, .022), (.47, 0, 0, .036, .036), (.50, 0, 0, .026, .026)], "gold", seg=12)
+        f.loft([(.50, 0, 0, .03, .03), (.60, 0, 0, .052, .052), (.70, 0, 0, .046, .046), (.78, 0, 0, .012, .012)], "darksteel", seg=8, bevel=.004)
+        for i in range(8):
+            f.prism([(.03, .50), (.098, .575), (.108, .63), (.088, .69), (.03, .755)], .018, "steel", M=Matrix.Rotation(i * math.tau / 8, 4, "Z"), bevel=.005)
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), mace)
+
+    def shield():
+        out = [(0, .56), (.13, .545), (.25, .48), (.285, .34), (.27, .10), (.20, -.16), (.10, -.38), (0, -.52)]
+        out = out + [(-x, z) for x, z in out[-2:0:-1]]
+        def bowl(o, amt=.55):
+            for v in o.data.vertices: v.co.y += amt * v.co.x ** 2 + .05 * (v.co.z / .5) ** 2
+        rim = f.prism(out, .034, "steel", bevel=.008); inn = [(x * .88, z * .9 + .005) for x, z in out]
+        # Subdivide so the plate can bow round the arm.
+        for o in (rim, f.prism(inn, .05, "team", bevel=.004)):
+            bpy.context.view_layer.objects.active = o; o.select_set(True)
+            m = o.modifiers.new("r", "REMESH"); m.mode = "SHARP"; m.octree_depth = 5; m.use_remove_disconnected = False
+            bpy.ops.object.modifier_apply(modifier="r"); bpy.ops.object.shade_smooth_by_angle(angle=rad(30)); o.select_set(False); bowl(o)
+        for r, y in ((.15, 0),):
+            f.tube([(r * math.cos(t), -.036 + .55 * (r * math.cos(t)) ** 2, .10 + r * math.sin(t)) for t in [rad(75 + i * 310 / 24) for i in range(25)]], .013, "gold", seg=6)
+        f.prism([(0, .40), (.03, .13), (.055, .10), (.03, .07), (0, -.30), (-.03, .07), (-.055, .10), (-.03, .13)], .03, "gold", M=Matrix.Translation((0, -.04, 0)), bevel=.006)
+        for x, z in ((0, .49), (.235, .36), (-.235, .36), (.21, .0), (-.21, 0), (0, -.44)):
+            f.ball((x, -.022 + .55 * x * x, z), .016, "gold", scale=(1, .6, 1), sub=1)
+    n = len(f.gear); shield()
+    # Strapped to the forearm. In the T pose the back of the arm looks up.
+    el, ha = f.at("lowerarm_l"), f.at("hand_l")
+    M = Matrix.Translation((el.x + .19, el.y - .02, el.z + .10)) @ Matrix.Rotation(rad(-90), 4, "X") @ Matrix.Rotation(rad(0), 4, "Y")
+    for o in f.gear[n:]:
+        o.data.transform(M); o["part"] = "Shield"; o.vertex_groups.clear()
+        g = o.vertex_groups.new(name="lowerarm_l"); g.add(range(len(o.data.vertices)), 1, "REPLACE")
+    return f
+
+
+def ruinscribe():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Female_Peasant.gltf")
+    def ink(c):
+        g = c.mean(1, keepdims=True); warm = (c[:, :1] - c[:, 2:3])
+        out = np.where(warm > .13, np.concatenate([g * .52, g * .34, g * .78], 1), np.concatenate([g * .95, g * .88, g * .80], 1))
+        return np.where(g < .16, c * .9, out)
+    recolor("Peasant_BaseColor", ink)
+    a2, head = bring(BODY + "Superhero_Female_FullBody.gltf")
+    cut_head(head, 1.455)
+    a3, hair = bring(HAIR + "Hair_Buns.gltf")
+    # The base body stands a little lower than the outfit; line the necks up.
+    f = Figure(arm, body, "ruinscribe")
+    slim_legs(f, body, .72)
+    d = f.at("Head") - (a2.matrix_world @ a2.data.bones["Head"].head_local)
+    for o in head + hair:
+        o.parent = None
+        o.data.transform(Matrix.Translation(d) @ o.matrix_world); o.matrix_world = Matrix()
+        for m in list(o.modifiers): o.modifiers.remove(m)
+        o.modifiers.new("Armature", "ARMATURE").object = arm
+        if o in hair:
+            o.vertex_groups.clear(); g = o.vertex_groups.new(name="Head"); g.add(range(len(o.data.vertices)), 1, "REPLACE")
+    for a in (a2, a3):
+        if a: bpy.data.objects.remove(a)
+    f.meshes += head + hair
+    coat_c, deep = (.215, .14, .33), (.14, .085, .22)
+    # A long split coat in ink violet (scarlet would read as team Ruin), ivory panel in front, team stole over it.
+    ring = []
+    for i in range(9):
+        a = rad(-62 + i * (360 - 56) / 8)  # open at the front
+        ca, sa = math.cos(a), math.sin(a)
+        ring.append(((.168 * ca, .04 + .152 * sa, 1.075), (.245 * ca, .045 + .235 * sa, .78), (.325 * ca, .06 + .32 * sa, .16)))
+    f.sheet(ring, "cloth", "skirt", "pelvis", links=4, rows=12, folds=.028, across=4, trim="gold", color=coat_c, hem=.01)
+    f.sheet([((-.075, -.112, 1.075), (-.085, -.16, .74), (-.10, -.20, .26)), ((.075, -.112, 1.075), (.085, -.16, .74), (.10, -.20, .26))], "team", "stole", "pelvis", links=4, rows=10, folds=.01, across=6, trim="gold")
+    for z in (.92, .80, .68):
+        f.prism([(0, .032), (.022, 0), (0, -.032), (-.022, 0)], .012, "glow", "stole0_1", M=Matrix.Translation((0, -.17 - (.92 - z) * .13, z)))
+    f.loft([(1.055, 0, .03, .142, .128), (1.115, 0, .028, .134, .118)], "darkleather", "spine_01", seg=24, bevel=.008)
+    seal(f, "spine_01", Matrix.Translation((0, -.104, 1.085)), .036)
+    # Mantle: high collar, layered shoulders, open throat.
+    f.loft([(1.33, 0, .055, .225, .165), (1.39, 0, .06, .215, .155), (1.445, 0, .07, .15, .125), (1.475, 0, .075, .105, .10)], "team", "spine_03", seg=30, thick=.012, caps=False, arc=(-62, 242), bevel=.004)
+    f.loft([(1.318, 0, .055, .232, .172), (1.336, 0, .055, .232, .172)], "gold", "spine_03", seg=30, thick=.006, caps=False, arc=(-62, 242))
+    f.loft([(1.43, 0, .08, .098, .092), (1.50, 0, .085, .112, .10), (1.555, 0, .092, .135, .115)], "cloth", "spine_03", seg=24, thick=.01, caps=False, arc=(-38, 218), color=deep, bevel=.003)
+    f.loft([(1.548, 0, .092, .136, .116), (1.562, 0, .092, .138, .118)], "gold", "spine_03", seg=24, thick=.006, caps=False, arc=(-38, 218))
+    f.ball((0, -.085, 1.37), .026, "gold", "spine_03", scale=(1, .6, 1)); f.gem((0, -.102, 1.37), .014, .02, "glow", "spine_03")
+    cloak(f, .20, 1.40, .30, .21, .17, n=3, hem=.03)
+    for s, sd in sides():
+        sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
+        f.loft([(s * .15, sh.y, sh.z + .01, .088, .082), (s * .20, sh.y, sh.z + .008, .092, .086), (s * .255, sh.y, sh.z, .076, .074)], "team", "upperarm_" + sd, axis="x", seg=20, thick=.01, caps=False, bevel=.004)
+        f.loft([(s * .249, sh.y, sh.z, .083, .081), (s * .262, sh.y, sh.z, .083, .081)], "gold", "upperarm_" + sd, axis="x", seg=20, thick=.005, caps=False)
+        # Bell sleeves.
+        f.loft([(s * .40, el.y - .003, el.z, .05, .05), (s * .50, el.y - .018, el.z - .012, .068, .066), (s * .575, el.y - .03, el.z - .035, .098, .078)], "cloth", "lowerarm_" + sd, axis="x", seg=20, thick=.008, caps=False, color=coat_c)
+        f.loft([(s * .568, el.y - .03, el.z - .034, .102, .082), (s * .582, el.y - .031, el.z - .036, .103, .083)], "gold", "lowerarm_" + sd, axis="x", seg=20, thick=.005, caps=False)
+    # The unfinished Pact on her hip, chained shut.
+    n = len(f.gear)
+    f.box((0, 0, 0), (.055, .15, .19), "page", "pelvis", bevel=.004)
+    for x in (-.034, .034): f.box((x, 0, 0), (.012, .165, .205), "leather", "pelvis", bevel=.005)
+    f.box((0, .08, 0), (.078, .012, .205), "leather", "pelvis", bevel=.005)
+    f.box((.042, 0, 0), (.006, .03, .21), "gold", "pelvis", bevel=.002)
+    for o in f.gear[n:]: o.data.transform(Matrix.Translation((.225, .03, .93)) @ Matrix.Rotation(rad(12), 4, "Y"))
+
+    def staff():
+        f.tube([(0, 0, -.72), (.006, 0, -.3), (-.005, .004, .1), (.004, 0, .5), (0, 0, .82)], [.013, .016, .017, .017, .02], "wood", seg=9)
+        f.tube([(0, 0, -.07), (0, 0, .09)], .021, "leather", seg=9)
+        f.loft([(-.76, 0, 0, .004, .004), (-.70, 0, 0, .018, .018), (-.67, 0, 0, .021, .021)], "gold", seg=9)
+        f.loft([(.76, 0, 0, .02, .02), (.80, 0, 0, .036, .036), (.835, 0, 0, .026, .026)], "gold", seg=12)
+        f.tube([(.135 * math.cos(t), 0, 1.0 + .165 * math.sin(t)) for t in [rad(112 + i * 316 / 26) for i in range(27)]], [.008 + .013 * math.sin(i / 26 * math.pi) for i in range(27)], "gold", seg=7)
+        f.gem((0, 0, .985), .046, .105, "glow")
+        for s in (1, -1):
+            f.tube([(s * .02, 0, .83), (s * .05, 0, .87), (s * .035, 0, .92)], [.009, .007, .003], "gold", seg=6)
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), staff)
+    return f
+
+
+def thornwright():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Female_Ranger.gltf")
+    def bark(c):
+        g = c.mean(1, keepdims=True)
+        green = (c[:, 1:2] > c[:, :1] * 1.15) & (c[:, 1:2] > c[:, 2:3] * 1.15)
+        return np.where(green, np.concatenate([g * .98, g * 1.22, g * .62], 1), c)
+    recolor("Ranger_BaseColor", bark)
+    f = Figure(arm, body, "thornwright")
+    # Hood in shadow: a dark face with two lit eyes and a cloth mask.
+    H = f.at("Head")
+    f.ball((0, H.y - .035, 1.605), .098, "void", "Head", scale=(.9, .95, 1.2), sub=3)
+    f.loft([(1.50, 0, H.y - .02, .072, .088), (1.56, 0, H.y - .034, .083, .10, .012), (1.60, 0, H.y - .034, .086, .102, .016)], "cloth", "Head", seg=20, color=(.24, .30, .15), bevel=.004)
+    for s, sd in sides():
+        f.prism([(-.02, .004), (.0, .011), (.02, .002), (.0, -.006)], .012, "glow", "Head", M=Matrix.Translation((s * .036, H.y - .137, 1.632)) @ Matrix.Rotation(rad(-9 * s), 4, "Y"))
+    # A peak and a drop so the hood is no ball from behind.
+    f.loft([(-.02, 0, 1.70, .05, .062), (.05, 0, 1.70, .04, .05), (.11, 0, 1.675, .022, .028), (.155, 0, 1.64, .004, .005)], "cloth", "Head", axis="y", seg=12, color=(.20, .30, .11)) if 0 else None
+    # Half cloak in team colour over the left shoulder, leaving quiver and back clear.
+    f.sheet([((-.04, .165, 1.44), (-.05, .215, 1.0), (-.03, .25, .50)), ((.10, .17, 1.455), (.13, .23, 1.0), (.15, .28, .44)), ((.215, .10, 1.455), (.27, .16, 1.0), (.31, .20, .46)), ((.225, -.01, 1.44), (.30, .03, 1.02), (.34, .06, .56))], "team", "cape", "spine_03", links=5, rows=14, folds=.024, across=5, trim="gold", hem=.05)
+    f.loft([(1.40, .02, .07, .20, .135), (1.45, .015, .075, .165, .125), (1.49, .01, .08, .115, .11)], "team", "spine_03", seg=26, thick=.014, caps=False, bevel=.005)
+    f.ball((-.075, -.045, 1.445), .028, "gold", "spine_03", scale=(1, .6, 1)); f.gem((-.075, -.066, 1.445), .013, .019, "glow", "spine_03")
+    # Quiver across the back with bright fletching.
+    n = len(f.gear)
+    f.loft([(-.26, 0, 0, .05, .045), (-.24, 0, 0, .06, .054), (.20, 0, 0, .07, .062), (.23, 0, 0, .076, .068)], "leather", "spine_03", seg=16, bevel=.006)
+    for z in (-.18, .02, .19): f.loft([(z, 0, 0, .073, .066), (z + .022, 0, 0, .074, .067)], "gold", "spine_03", seg=16, thick=.003)
+    rnd = random.Random(4)
+    for i in range(7):
+        a = i * 2.4; r = .036 * math.sqrt(i / 6); x, y = r * math.cos(a), r * math.sin(a); h = .36 + rnd.uniform(-.03, .04)
+        f.tube([(x, y, .1), (x * 1.3, y * 1.3, h)], .005, "wood", "spine_03", seg=5)
+        for k in range(3):
+            f.prism([(.003, h - .115), (.026, h - .09), (.026, h - .025), (.003, h - .008)], .004, "team", "spine_03", M=Matrix.Translation((x * 1.3, y * 1.3, 0)) @ Matrix.Rotation(k * math.tau / 3 + a, 4, "Z"))
+    for o in f.gear[n:]: o.data.transform(Matrix.Translation((-.075, .215, 1.30)) @ Matrix.Rotation(rad(-24), 4, "Y") @ Matrix.Rotation(rad(6), 4, "X"))
+    f.tube([(-.17, .10, 1.45), (-.09, -.055, 1.40), (.06, -.118, 1.24), (.135, -.02, 1.10), (.09, .12, 1.06)], .013, "leather", "spine_02", seg=6)
+    for s, sd in sides():
+        # Bramble grows on her: thorns on shoulder and boots.
+        sh = f.at("upperarm_" + sd)
+        for i in range(3):
+            f.tube([(s * (.16 + i * .035), sh.y + .005, sh.z + .055), (s * (.175 + i * .04), sh.y + .01, sh.z + .125 - i * .012)], [.012, .001], "bone", "upperarm_" + sd, seg=6) if s < 0 else None
+
+    def bow():
+        def limb(k):
+            pts = [(0, -.012, k * .05), (0, -.05, k * .20), (0, -.045, k * .38), (0, .03, k * .56), (0, .075, k * .66), (0, .055, k * .74)]
+            f.tube(pts, [.021, .024, .02, .015, .011, .005], "wood", seg=8)
+            f.tube([(0, -.075, k * .18), (.012, -.066, k * .30), (0, -.03, k * .42)], [.004, .009, .003], "moss", seg=5)
+            for z, y in ((.26, -.07), (.40, -.055), (.50, -.02)):
+                f.tube([(0, y + .015, k * z), (0, y - .035, k * (z + .03))], [.009, .001], "bone", seg=5)
+            f.loft([(k * .10, 0, -.03, .027, .027), (k * .125, 0, -.035, .027, .027)], "gold", seg=10)
+        limb(1); limb(-1)
+        f.tube([(0, -.012, -.06), (0, -.012, .06)], .021, "leather", seg=9)
+    # Held in the left hand, limbs up and down when the arm points at a target.
+    h = fist(f, 1, "l")
+    weapon(f, "Weapon", "hand_l", h, bow, aim=(0, -1, 0), roll=rad(90))
+    # The string lives on its own bone so a draw can bend it.
+    top, bot = Vector((h.x - .06, h.y - .72, h.z)), Vector((h.x - .06, h.y + .72, h.z))
+    mid = (top + bot) / 2
+    nm = f.chain("string", "hand_l", [mid, mid + Vector((-.08, 0, 0))])[0]
+    o = f.tube([top, top.lerp(mid, .5), mid, bot.lerp(mid, .5), bot], .0035, "string", seg=5)
+    o["part"] = "Weapon"
+    gs, gh = o.vertex_groups.new(name=nm), o.vertex_groups.new(name="hand_l")
+    for v in o.data.vertices:
+        w = max(0, 1 - abs(v.co.y - mid.y) / .72); gs.add([v.index], w, "REPLACE"); gh.add([v.index], 1 - w, "REPLACE")
+    n = len(f.gear)
+    f.tube([(0, 0, 0), (0, 0, .74)], .0055, "wood", nm, seg=6)
+    f.loft([(.72, 0, 0, .014, .006), (.735, 0, 0, .016, .006), (.80, 0, 0, .001, .001)], "steel", nm, seg=4)
+    for k in range(3): f.prism([(.004, .02), (.028, .035), (.028, .12), (.004, .15)], .004, "team", nm, M=Matrix.Rotation(k * math.tau / 3, 4, "Z"))
+    for o in f.gear[n:]:
+        o.data.transform(Matrix.Translation(mid) @ Vector((1, 0, 0)).to_track_quat("Z", "Y").to_matrix().to_4x4()); o["part"] = "Arrow"
+    return f
+
+
+def soldier():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
+    recolor("Peasant_BaseColor", lambda c: np.repeat((c.mean(1, keepdims=True) * .8), 3, 1) * np.array([[.72, .66, .62]]))
+    f = Figure(arm, body, "soldier")
+    f.ball((0, -.01, 1.665), .098, "void", "Head", scale=(.9, 1, 1.15))
+    f.loft([(1.60, 0, .0, .118, .135), (1.66, 0, .0, .122, .14), (1.75, 0, .002, .115, .132), (1.82, 0, .008, .07, .085), (1.85, 0, .01, .004, .004)], "steel", "Head", seg=18, arc=(-50, 230), thick=.012, caps=False)
+    f.loft([(1.685, 0, 0, .165, .18), (1.71, 0, 0, .12, .137)], "steel", "Head", seg=20, thick=.012, caps=False)
+    f.loft([(1.71, 0, .0, .124, .141), (1.80, 0, .005, .088, .102), (1.855, 0, .01, .004, .004)], "steel", "Head", seg=18)
+    f.box((0, -.132, 1.66), (.022, .02, .12), "steel", "Head")
+    for s, _ in sides(): f.box((s * .04, -.106, 1.675), (.028, .02, .008), "glow", "Head", bevel=0)
+    f.loft([(1.50, 0, .03, .15, .14), (1.56, 0, .015, .12, .13)], "darksteel", "neck_01", seg=16, bevel=.008)
+    f.loft([(.88, 0, .01, .205, .185), (1.02, 0, .01, .18, .165), (1.12, 0, .01, .168, .15), (1.32, 0, .015, .205, .175), (1.44, 0, .025, .19, .15), (1.50, 0, .03, .12, .12)], "team", "spine_02", seg=22, thick=.01, caps=False,
+           weights=lambda o: _torso(o))
+    f.loft([(1.065, 0, .01, .198, .183), (1.115, 0, .01, .196, .18)], "leather", "spine_01", seg=20, bevel=.006)
+    for s, sd in sides():
+        sh, ha = f.at("upperarm_" + sd), f.at("hand_" + sd)
+        f.loft([(s * .15, sh.y - .01, sh.z + .015, .09, .09), (s * .22, sh.y - .01, sh.z + .015, .108, .104), (s * .30, sh.y - .01, sh.z, .10, .098)], "steel", "upperarm_" + sd, axis="x", seg=16, thick=.01, caps=False)
+        f.box((s * .80, ha.y - .015, ha.z - .012), (.12, .095, .07), "darkleather", "hand_" + sd, bevel=.022)
+        f.loft([(s * .40, sh.y, sh.z, .07, .07), (s * .60, sh.y - .01, sh.z, .062, .062), (s * .75, sh.y - .018, sh.z, .07, .068)], "darkleather", "lowerarm_" + sd, axis="x", seg=14, thick=.008, caps=False)
+    def sword():
+        f.prism([(-.026, .06), (-.022, .60), (0, .70), (.022, .60), (.026, .06)], .012, "steel", bevel=.004)
+        f.box((0, 0, .05), (.17, .03, .026), "gold"); f.tube([(0, 0, -.10), (0, 0, .05)], .016, "leather"); f.ball((0, 0, -.115), .026, "gold")
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), sword)
+    n = len(f.gear)
+    f.loft([(0, 0, 0, .27, .27), (.02, 0, 0, .27, .27)], "team", seg=24, bevel=.006); f.loft([(-.004, 0, 0, .275, .275), (.026, 0, 0, .275, .275)], "steel", seg=24, thick=.022, caps=False)
+    f.ball((0, 0, .02), .06, "steel", scale=(1, 1, .7)); seal(f, None, Matrix.Translation((0, 0, .028)) @ Matrix.Rotation(rad(90), 4, "X"), .15, "gold")
+    el = f.at("lowerarm_l")
+    for o in f.gear[n:]:
+        o.data.transform(Matrix.Translation((el.x + .20, el.y - .02, el.z + .075))); o["part"] = "Shield"; o.vertex_groups.clear()
+        o.vertex_groups.new(name="lowerarm_l").add(range(len(o.data.vertices)), 1, "REPLACE")
+    return f
+
+
+def _torso(o):
+    names = [("pelvis", .95), ("spine_01", 1.09), ("spine_02", 1.2), ("spine_03", 1.36)]
+    gs = [(o.vertex_groups.new(name=n), z) for n, z in names]
+    for v in o.data.vertices:
+        z = v.co.z
+        for i, (g, c) in enumerate(gs):
+            lo = gs[i - 1][1] if i else -9; hi = gs[i + 1][1] if i + 1 < len(gs) else 99
+            w = (z - lo) / (c - lo) if z < c else (hi - z) / (hi - c)
+            if i == 0 and z < c or i == 3 and z > c: w = 1
+            if w > 0: g.add([v.index], min(w, 1), "REPLACE")
+
+
+def acolyte():
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf", drop=("Legs",))
+    recolor("Peasant_BaseColor", lambda c: np.repeat((c.mean(1, keepdims=True) * .75), 3, 1) * np.array([[.66, .62, .66]]))
+    f = Figure(arm, body, "acolyte")
+    f.ball((0, .0, 1.665), .105, "void", "Head", scale=(.9, 1, 1.2))
+    f.loft([(1.50, 0, .03, .165, .15), (1.60, 0, .015, .138, .15), (1.70, 0, .012, .132, .15), (1.80, 0, .03, .10, .125), (1.88, 0, .06, .045, .07), (1.92, 0, .09, .006, .01)], "team", "Head", seg=22, arc=(-58, 238), thick=.014, caps=False)
+    for s, _ in sides(): f.box((s * .038, -.108, 1.68), (.03, .02, .01), "glow", "Head", bevel=0)
+    f.loft([(1.33, 0, .02, .235, .19), (1.44, 0, .025, .205, .165), (1.53, 0, .03, .12, .125)], "team", "spine_03", seg=22, thick=.012, caps=False)
+    cols = []
+    for i in range(8):
+        a = rad(-90 + i * 360 / 7); ca, sa = math.cos(a), math.sin(a)
+        cols.append(((.19 * ca, .01 + .178 * sa, 1.10), (.23 * ca, .015 + .21 * sa, .7), (.27 * ca, .02 + .25 * sa, .15)))
+    f.sheet(cols, "cloth", "skirt", "pelvis", links=2, rows=7, folds=.02, across=3, trim="team", color=(.30, .28, .31))
+    f.loft([(1.06, 0, .01, .20, .186), (1.115, 0, .01, .198, .184)], "leather", "spine_01", seg=18, bevel=.006)
+    for s, sd in sides():
+        ha, el = f.at("hand_" + sd), f.at("lowerarm_" + sd)
+        f.loft([(s * .38, el.y, el.z, .075, .075), (s * .70, el.y - .02, el.z - .03, .10, .08)], "cloth", "lowerarm_" + sd, axis="x", seg=14, thick=.01, caps=False, color=(.30, .28, .31))
+        f.box((s * .80, ha.y - .015, ha.z - .012), (.12, .09, .06), "darkleather", "hand_" + sd, bevel=.022)
+    def rod():
+        f.tube([(0, 0, -.30), (0, 0, .45)], .016, "wood", seg=7); f.loft([(.43, 0, 0, .02, .02), (.47, 0, 0, .045, .045), (.50, 0, 0, .03, .03)], "gold", seg=10); f.gem((0, 0, .56), .04, .075, "glow")
+    weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), rod)
+    return f
+
+
+def colossus():
+    """A shrine that learned to walk: stone blocks bound to the rig."""
+    reset()
+    arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
+    for o in body: bpy.data.objects.remove(o)
+    f = Figure(arm, [], "colossus")
+    rnd = random.Random(11)
+    def rock(at, size, bone, rot=(0, 0, 0), mat="stone", cut=.16):
+        me = bpy.data.meshes.new("rock"); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+        for v in bm.verts:
+            c = v.co; k = 1 - cut * (abs(c.x) * abs(c.y) + abs(c.y) * abs(c.z) + abs(c.x) * abs(c.z)) * 1.4
+            v.co = Vector((c.x * size[0], c.y * size[1], c.z * size[2])) * k + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * min(size) * .055
+        bm.transform(Matrix.Translation(at) @ Euler([rad(a) for a in rot]).to_matrix().to_4x4()); bm.to_mesh(me); bm.free()
+        return f.add(me, mat, bone, bevel=min(size) * .05, smooth=25)
+    rock((0, .02, 1.36), (.62, .42, .36), "spine_03"); rock((0, -.17, 1.38), (.40, .14, .26), "spine_03", (8, 0, 0))
+    rock((0, .01, 1.13), (.40, .32, .18), "spine_01"); rock((0, .01, .97), (.44, .34, .18), "pelvis"); rock((0, .20, 1.44), (.46, .24, .34), "spine_03", (-10, 0, 0))
+    # A shrine arch stands on its back.
+    for s in (1, -1): rock((s * .17, .25, 1.74), (.09, .11, .42), "spine_03", (0, 0, 0), cut=.05)
+    f.tube([(.17 * math.cos(t), .25, 1.93 + .17 * math.sin(t)) for t in [rad(i * 18) for i in range(11)]], .052, "stone", "spine_03", seg=6)
+    f.gem((0, .25, 1.80), .065, .14, "glow", "spine_03")
+    # Head: a cracked helm of stone with one long glowing sight, and antlers.
+    rock((0, -.12, 1.60), (.25, .27, .27), "Head"); rock((0, -.24, 1.53), (.18, .08, .13), "Head")
+    f.box((0, -.262, 1.625), (.17, .02, .03), "glow", "Head", bevel=.006)
+    for s in (1, -1):
+        base = Vector((s * .10, -.08, 1.70))
+        trunk = [base, base + Vector((s * .13, .02, .12)), base + Vector((s * .25, -.02, .30)), base + Vector((s * .24, -.08, .52)), base + Vector((s * .17, -.12, .66))]
+        f.tube(trunk, [.035, .032, .026, .018, .004], "bone", "Head", seg=7)
+        for i, d in ((1, (.12, -.12, .05)), (2, (.16, -.06, .10)), (2, (.02, -.16, .12)), (3, (.12, -.02, .14))):
+            p = trunk[i]; f.tube([p, p + Vector((s * d[0] * .6, d[1] * .5, d[2] * .5)), p + Vector((s * d[0], d[1], d[2] * 1.3))], [.02, .014, .002], "bone", "Head", seg=6)
+    for s, sd in sides():
+        rock((s * .33, .04, 1.44), (.28, .30, .28), "upperarm_" + sd); rock((s * .47, .06, 1.42), (.20, .19, .19), "upperarm_" + sd)
+        rock((s * .62, .05, 1.42), (.26, .24, .24), "lowerarm_" + sd); rock((s * .83, .02, 1.41), (.22, .24, .22), "hand_" + sd)
+        f.loft([(s * .555, .05, 1.42, .135, .135), (s * .575, .05, 1.42, .135, .135)], "gold", "lowerarm_" + sd, axis="x", seg=12, thick=.014, caps=False)
+        rock((s * .13, .0, .74), (.22, .25, .36), "thigh_" + sd); rock((s * .12, .02, .33), (.24, .27, .40), "calf_" + sd); rock((s * .12, -.08, .50), (.17, .12, .16), "calf_" + sd); rock((s * .12, -.03, .07), (.25, .38, .15), "foot_" + sd)
+        for at, r, b in (((s * .33, .04, 1.585), .10, "upperarm_" + sd), ((s * .62, .06, 1.545), .07, "lowerarm_" + sd)):
+            f.ball(at, r, "moss", b, scale=(1.35, 1.2, .35), sub=2)
+    f.ball((.04, .22, 1.61), .13, "moss", "spine_03", scale=(1.4, .9, .3)); f.ball((0, -.1, 1.735), .09, "moss", "Head", scale=(1.1, 1.1, .3))
+    for a in range(5):
+        t = rad(-140 + a * 25)
+        f.box((.17 * math.cos(t), -.17 + .11 * math.sin(t) * .1, 1.36 + .02 * a % 3 * .02), (.012, .16, .09), "glow", "spine_03", bevel=0) if 0 else None
+    seal(f, "spine_03", Matrix.Translation((0, -.25, 1.38)), .10, "glow")
+    f.sheet([((-.13, -.16, 1.02), (-.15, -.20, .80), (-.16, -.20, .52)), ((.13, -.16, 1.02), (.15, -.20, .80), (.16, -.20, .52))], "team", "tabf", "pelvis", links=3, rows=7, trim="gold", across=6, hem=.06)
+    return f
+
+
+ALL = dict(oathwarden=oathwarden, ruinscribe=ruinscribe, thornwright=thornwright, soldier=soldier, acolyte=acolyte, colossus=colossus)
+
+if __name__ == "__main__":
+    for name in (sys.argv[1:] or ALL):
+        f = ALL[name]()
+        shrink_images(1024)
+        f.finish(os.path.abspath(f"{ROOT}/assets/figures/{name}.glb"))

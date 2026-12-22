@@ -1,0 +1,118 @@
+class_name Posture
+extends SkeletonModifier3D
+## What a clip cannot know, added on top of it: which way the legs travel while
+## the chest stays on target, how far the body leans, a flinch, and the bow.
+## Works in the figure's own space, where +Z is forward and +X is its left.
+
+var legs := 0.0
+var lean := Vector2.ZERO
+var pitch := 0.0
+## 0 bow at rest, 1 bow raised.
+var bow := 0.0
+## 0 string straight, 1 full draw.
+var draw := 0.0
+var archer := false
+
+var _flinch := Vector2.ZERO
+var _flinch_v := Vector2.ZERO
+var _legs := 0.0
+var _lean := Vector2.ZERO
+var _ids := {}
+var _rest := {}
+
+
+func kick(d: Vector2) -> void:
+	_flinch_v += d
+
+
+func _bone(n: String) -> int:
+	if not _ids.has(n):
+		_ids[n] = get_skeleton().find_bone(n)
+	return _ids[n]
+
+
+func _turn(n: String, q: Quaternion) -> void:
+	var sk := get_skeleton()
+	var b := _bone(n)
+	var g := sk.get_bone_global_pose(b)
+	g.basis = Basis(q) * g.basis
+	sk.set_bone_global_pose(b, g)
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var dt := minf(delta, 0.05)
+	_flinch_v += (-_flinch * 160.0 - _flinch_v * 15.0) * dt
+	_flinch += _flinch_v * dt
+	_flinch = _flinch.limit_length(0.5)
+	_legs = lerp_angle(_legs, legs, 1.0 - exp(-14.0 * dt))
+	_lean = _lean.lerp(lean, 1.0 - exp(-9.0 * dt))
+	if absf(_legs) > 0.01:
+		_turn("pelvis", Quaternion(Vector3.UP, _legs))
+		for s: String in ["spine_01", "spine_02", "spine_03"]:
+			_turn(s, Quaternion(Vector3.UP, -_legs / 3.0))
+	var tilt := Quaternion(Vector3.RIGHT, (_lean.y + _flinch.y) * 0.5) * Quaternion(Vector3.BACK, (_lean.x + _flinch.x) * 0.5)
+	_turn("spine_01", tilt)
+	_turn("spine_03", tilt * Quaternion(Vector3.RIGHT, pitch * 0.5))
+	if archer:
+		_archer()
+
+
+func _archer() -> void:
+	var sk := get_skeleton()
+	var string := _bone("string_0")
+	if _rest.is_empty():
+		for n: String in ["hand_l", "hand_r", "string_0"]:
+			_rest[n] = sk.get_bone_global_rest(_bone(n))
+		_rest["string_local"] = sk.get_bone_rest(string)
+	if bow < 0.01:
+		sk.set_bone_pose_position(string, (_rest["string_local"] as Transform3D).origin)
+		return
+	# Side on to the target: left shoulder forward, eyes still down range.
+	for s: String in ["spine_01", "spine_02", "spine_03"]:
+		_turn(s, Quaternion(Vector3.UP, deg_to_rad(-22.0) * bow))
+	_turn("neck_01", Quaternion(Vector3.UP, deg_to_rad(30.0) * bow))
+	_turn("Head", Quaternion(Vector3.UP, deg_to_rad(32.0) * bow))
+	var aim := Quaternion(Vector3.RIGHT, -pitch) * Vector3.BACK
+	var head := sk.get_bone_global_pose(_bone("Head")).origin
+	var grip := head + Vector3(0.05, -0.10, 0) + aim * 0.60
+	var chin := head + Vector3(-0.03, -0.02, 0.13)
+	_reach("upperarm_l", "lowerarm_l", "hand_l", grip, Vector3(0.6, -1.0, 0.0), bow)
+	# In the rest pose the arm lies along +X and the bow's limbs along Z.
+	var up := (Vector3.UP + Vector3(-0.18, 0, 0)).slide(aim).normalized()
+	var frame := Basis(aim, up.cross(aim).normalized() * -1.0, up).orthonormalized()
+	if frame.determinant() < 0.0:
+		frame = Basis(aim, up.cross(aim).normalized(), up)
+	var hand := sk.get_bone_global_pose(_bone("hand_l"))
+	var held := frame * (_rest["hand_l"] as Transform3D).basis
+	hand.basis = Basis(hand.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), bow))
+	sk.set_bone_global_pose(_bone("hand_l"), hand)
+	# The string follows the drawing hand, the hand follows the string.
+	var s_rest := (_rest["hand_l"] as Transform3D).affine_inverse() * (_rest["string_0"] as Transform3D)
+	var idle := hand * s_rest
+	var nock := idle.origin.lerp(chin, draw)
+	idle.origin = nock
+	sk.set_bone_global_pose(string, idle)
+	_reach("upperarm_r", "lowerarm_r", "hand_r", nock - aim * 0.09 + Vector3(-0.02, 0, 0), Vector3(-1.0, 0.35, -0.6), bow)
+
+
+## Two bone reach: puts `hand` at `goal`, elbow toward `pole`.
+func _reach(upper: String, lower: String, hand: String, goal: Vector3, pole: Vector3, weight: float) -> void:
+	var sk := get_skeleton()
+	var a := sk.get_bone_global_pose(_bone(upper))
+	var b := sk.get_bone_global_pose(_bone(lower))
+	var c := sk.get_bone_global_pose(_bone(hand))
+	goal = c.origin.lerp(goal, weight)
+	var la := a.origin.distance_to(b.origin)
+	var lb := b.origin.distance_to(c.origin)
+	var to := goal - a.origin
+	var d := clampf(to.length(), 0.05, (la + lb) * 0.995)
+	var dir := to.normalized()
+	var side := pole.slide(dir).normalized()
+	var x := (la * la - lb * lb + d * d) / (2.0 * d)
+	var elbow := a.origin + dir * x + side * sqrt(maxf(la * la - x * x, 0.0))
+	a.basis = Basis(Quaternion((b.origin - a.origin).normalized(), (elbow - a.origin).normalized())) * a.basis
+	sk.set_bone_global_pose(_bone(upper), a)
+	b = sk.get_bone_global_pose(_bone(lower))
+	c = sk.get_bone_global_pose(_bone(hand))
+	b.basis = Basis(Quaternion((c.origin - b.origin).normalized(), (a.origin + dir * d - b.origin).normalized())) * b.basis
+	sk.set_bone_global_pose(_bone(lower), b)
