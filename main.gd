@@ -14,6 +14,8 @@ var _ui: CanvasLayer
 var _page: Control
 var _menu_world: Node3D
 var _cast := {}
+var _hall: Node3D  ## The stage of the results screen.
+var _hall_cast: Array[Figure] = []
 var _pick := ""
 var _sounds: Sounds
 var _music: Music
@@ -141,6 +143,7 @@ func _panel() -> PanelContainer:
 # --- Menu -------------------------------------------------------------------
 
 func open_menu() -> void:
+	_close_hall()
 	stage.set_hour(0)
 	get_tree().paused = false
 	if battle:
@@ -329,6 +332,8 @@ func _process(delta: float) -> void:
 	if battle:
 		_music.play(battle.mood())
 	_watch_speed(delta)
+	for f in _hall_cast:
+		f.stride(Vector2.ZERO, delta)
 	if _menu_world and _menu_world.visible:
 		_drift += delta
 		_cam.position = Vector3(sin(_drift * 0.16) * 0.22, 1.42 + sin(_drift * 0.11) * 0.05, 40.6)
@@ -366,6 +371,7 @@ func watch_match() -> void:
 
 
 func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0, watch := false) -> void:
+	_close_hall()
 	get_tree().paused = false
 	if battle:
 		battle.free()
@@ -544,7 +550,6 @@ func _slider(low: float, high: float, value: float, act: Callable) -> HSlider:
 func open_results(won: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_clear()
-	_shade(0.45)
 	battle.hud.visible = false
 	var w := battle.world
 	var me := battle.me
@@ -552,21 +557,114 @@ func open_results(won: bool) -> void:
 	if not watched and not battle.autoplay:
 		Settings.played(me.key, won)
 	var tally := "" if watched else Settings.record_line(me.key)
+	var winners := w.champions.filter(func(u: Unit) -> bool: return u.team == (w.winner if w.winner >= 0 else me.team))
+	_curtain(winners, me)
+	_scrim(true, 700, 0.5)
+	_scrim(false, 700, 0.5)
+	var stats := [false]
 	var art := Control.new()
 	art.set_anchors_preset(Control.PRESET_FULL_RECT)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.draw.connect(func() -> void:
 		var x := art.size.x / 2
-		Look.text(art, Look.title, Vector2(x, art.size.y * 0.5 - 340), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 110, Look.GOLD if won or watched else Look.RUIN, 1)
-		Hud.board(art, Vector2(x, art.size.y * 0.5 - 10), w, me)
-		Look.text(art, Look.body, Vector2(x, art.size.y * 0.5 + 318), ("Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60]) + ("" if tally == "" else "     %s: %s" % [me.label, tally]), 28, Look.IVORY, 1))
+		var mid := art.size.y / 2
+		if stats[0]:
+			art.draw_rect(Rect2(Vector2.ZERO, art.size), Color(0.02, 0.03, 0.04, 0.5))
+			Hud.board(art, Vector2(x, mid - 10), w, me)
+		else:
+			var dark := Color(0.02, 0.03, 0.04, 0.78)
+			var low := art.size.y
+			for band: Array in [[low - 460, low - 290, 0.0, 0.75], [low - 290, low, 0.75, 0.85]]:
+				art.draw_polygon([Vector2(0, band[0]), Vector2(art.size.x, band[0]), Vector2(art.size.x, band[1]), Vector2(0, band[1])],
+						[Color(dark, band[2]), Color(dark, band[2]), Color(dark, band[3]), Color(dark, band[3])])
+			var deeds := _deeds(winners, w.champions)
+			for i in winners.size():
+				var u: Unit = _order_on_stage(winners, me)[i]
+				var at := Vector2(x + (i - 1) * 400, art.size.y - 258)
+				Look.text(art, Look.title, at, u.label, 50, Look.GOLD if u == me else Look.IVORY, 1)
+				Look.text(art, Look.bold, at + Vector2(0, 48), deeds[u.id], 31, Look.side(u.team), 1)
+		Look.text(art, Look.title, Vector2(x, 150), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 120, Look.GOLD if won or watched else Look.RUIN, 1)
+		Look.text(art, Look.body, Vector2(x, art.size.y - 156), ("Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60]) + ("" if tally == "" else "     %s: %s" % [me.label, tally]), 28, Look.IVORY, 1))
 	_page.add_child(art)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
-	row.add_child(_button("Watch another", watch_match, 320) if battle.watcher else _button("Play again", start_match, 320))
+	row.add_child(_button("Watch another", watch_match, 320) if watched else _button("Play again", start_match, 320))
+	row.add_child(_button("Scoreboard", func() -> void:
+		stats[0] = not stats[0]
+		art.queue_redraw(), 320))
 	row.add_child(_button("Main menu", open_menu, 320))
 	_page.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	row.offset_top = -120
 	row.offset_bottom = -56
+
+
+## The player stands in the middle when they won, else whoever struck most.
+func _order_on_stage(winners: Array, me: Unit) -> Array:
+	var out := winners.duplicate()
+	out.sort_custom(func(a: Unit, b: Unit) -> bool: return a.dealt > b.dealt)
+	var star: Unit = me if me in winners else out[0]
+	out.erase(star)
+	out.insert(1, star)
+	return out
+
+
+## What each of them did best, never the same thing twice.
+func _deeds(winners: Array, everyone: Array[Unit]) -> Dictionary:
+	var ways := {
+		"%d kills": func(u: Unit) -> float: return u.kills,
+		"%.1fk damage": func(u: Unit) -> float: return u.dealt / 1000.0,
+		"%.1fk healed": func(u: Unit) -> float: return u.healed / 1000.0,
+		"%d assists": func(u: Unit) -> float: return u.assists,
+	}
+	var claims := []
+	for way: String in ways:
+		var top := 0.001
+		for u in everyone:
+			top = maxf(top, ways[way].call(u))
+		for u: Unit in winners:
+			claims.append([ways[way].call(u) / top, u.id, way, ways[way].call(u)])
+	claims.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var out := {}
+	var used := []
+	for c: Array in claims:
+		if not out.has(c[1]) and c[2] not in used:
+			used.append(c[2])
+			out[c[1]] = (String(c[2]) % c[3]).replace("1 kills", "1 kill") if c[3] == 1.0 else String(c[2]) % c[3]
+	return out
+
+
+## The winning three take a bow in front of the gate.
+func _curtain(winners: Array, me: Unit) -> void:
+	battle.visible = false
+	battle.process_mode = PROCESS_MODE_DISABLED
+	RenderingServer.global_shader_parameter_set("hero", Vector4.ZERO)
+	_hall = Node3D.new()
+	add_child(_hall)
+	var order := _order_on_stage(winners, me)
+	for i in order.size():
+		var u: Unit = order[i]
+		var f := Figure.make(u.key, u.team)
+		f.rotation.y = PI + (i - 1) * 0.22
+		f.position = Vector3((i - 1) * 1.85, 0, 34.6 if i == 1 else 33.7)
+		if u.key == "oathwarden":
+			f.rest("Idle_Loop")
+		_hall.add_child(f)
+		_hall_cast.append(f)
+		var fl: Array = FLOURISH[u.key]
+		f.create_tween().tween_callback(f.act.bind(fl[0], fl[1], fl[1])).set_delay(0.5 + [0.5, 0.0, 1.0][i])
+	var cam := Camera3D.new()
+	cam.fov = 38
+	cam.far = 420
+	_hall.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 1.5, 42.2), Vector3(0, 0.95, 34.0))
+	cam.make_current()
+	cam.create_tween().tween_property(cam, "position", Vector3(0, 1.42, 40.9), 6.0).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+func _close_hall() -> void:
+	if _hall:
+		_hall.queue_free()
+		_hall = null
+		_hall_cast.clear()

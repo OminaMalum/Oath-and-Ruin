@@ -200,6 +200,7 @@ func _run() -> void:
 	b.world._hurt(me, b.world.cores[1], 1e6, me.kit[0])
 	await _wait(400)
 	_ok("winning opens the results", b._over < 0.0 and main._page.get_child_count() > 1)
+	_ok("and the winners take a bow", main._hall_cast.size() == 3 and main._hall_cast[1].key == "ruinscribe")
 	main.start_match()
 	await _wait(10)
 	_ok("play again starts fresh", main.battle != b and main.battle.world.time < 1.0)

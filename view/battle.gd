@@ -842,7 +842,7 @@ func _mark_plea(p: World.Plea) -> void:
 	pinged = {"at": p.at, "born": world.time, "hue": hue}
 	fx.beam(at + Vector3(0.05, 9.0, 0), at, 0.45, hue, 1.6)
 	for i in 3:
-		get_tree().create_timer(i * 0.35, false).timeout.connect(func() -> void: fx.ring(at, 2.4, hue, 0.7))
+		fx.create_tween().tween_callback(fx.ring.bind(at, 2.4, hue, 0.7)).set_delay(i * 0.35)
 	sounds.ear("ward_rise" if p.fall_back else "objective", -10.0, 0.8 if p.fall_back else 1.5)
 
 
@@ -892,10 +892,10 @@ func _trail(v: UnitView, hue: Color) -> void:
 	v.add_child(p)
 	var w := Wake.make(v, hue)
 	add_child(w)
-	get_tree().create_timer(0.36, false).timeout.connect(func() -> void:
-		p.emitting = false
-		w.running = false)
-	get_tree().create_timer(0.9, false).timeout.connect(p.queue_free)
+	w.create_tween().tween_property(w, "running", false, 0.0).set_delay(0.36)
+	var t := p.create_tween()
+	t.tween_property(p, "emitting", false, 0.0).set_delay(0.36)
+	t.tween_callback(p.queue_free).set_delay(0.54)
 
 
 func _on_burst(z: World.Zone) -> void:
