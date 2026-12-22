@@ -69,20 +69,20 @@ const BEAT := {
 
 const ABILITIES := {
 	"oathwarden": [
-		{"id": "doorsteel", "title": "Doorsteel", "shape": S.ARC, "basic": true, "damage": 82.0, "windup": 0.30, "recover": 0.26,
+		{"id": "doorsteel", "title": "Doorsteel", "shape": S.ARC, "basic": true, "damage": 85.0, "windup": 0.30, "recover": 0.26,
 			"cooldown": 0.95, "walk": 0.7, "reach": 3.8, "arc": 135.0, "tag": "third_swing", "ai": "close",
 			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Slow, heavy and long. Every third swing comes down overhead, hits harder and slows."},
 		{"id": "breach", "title": "Breach", "shape": S.DASH, "damage": 105.0, "windup": 0.16, "recover": 0.18,
 			"cooldown": 11.0, "walk": 0.0, "reach": 8.5, "speed": 25.0, "width": 0.9, "stun": 0.7, "push": 1.5, "tag": "stop_on_champion", "ai": "dive",
 			"clip": "Shield_Dash", "clip_at": 0.3, "text": "Charge behind the flat of the blade. The first champion you hit is stunned."},
 		{"id": "threshold", "title": "Threshold", "shape": S.NOVA, "windup": 0.22, "recover": 0.18,
-			"cooldown": 14.0, "walk": 0.3, "radius": 5.5, "reach": 0.0, "guard": 0.4, "guard_t": 4.0, "ai": "team",
-			"clip": "Shield_OneShot", "clip_at": 0.3, "text": "Plant the blade like a door. You and allies near you take 40% less damage for 4 seconds."},
+			"cooldown": 14.0, "walk": 0.3, "radius": 5.5, "reach": 0.0, "guard": 0.35, "guard_t": 4.0, "ai": "team",
+			"clip": "Shield_OneShot", "clip_at": 0.3, "text": "Plant the blade like a door. You and allies near you take 35% less damage for 4 seconds."},
 		{"id": "clear_the_hall", "title": "Clear the Hall", "shape": S.ARC, "damage": 140.0, "windup": 0.44, "recover": 0.34,
 			"cooldown": 9.0, "walk": 0.2, "reach": 5.0, "arc": 120.0, "push": 4.0, "slow": 0.35, "slow_t": 1.5, "ai": "close",
 			"clip": "Sword_Regular_C", "clip_at": 0.62, "text": "One huge sweep that throws everyone in front of you back and slows them."},
 		{"id": "last_door", "title": "The Last Door", "shape": S.NOVA, "damage": 150.0, "windup": 0.55, "recover": 0.3,
-			"cooldown": 70.0, "walk": 0.0, "radius": 7.5, "reach": 0.0, "stun": 1.1, "shield": 260.0, "shield_t": 6.0, "ai": "team",
+			"cooldown": 70.0, "walk": 0.0, "radius": 7.5, "reach": 0.0, "stun": 1.0, "shield": 230.0, "shield_t": 6.0, "ai": "team",
 			"clip": "Sword_Attack", "clip_at": 0.62, "text": "Drive the blade into the ground. Iron rises around you: enemies are stunned and allies gain a great shield."},
 	],
 	"ruinscribe": [
