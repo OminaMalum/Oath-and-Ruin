@@ -16,7 +16,7 @@ others do not matter yet.
 | # | Rule | How the Oathwarden does it |
 |---|------|------|
 | 1 | One outline nobody else has, readable as a black shape | Tall plume, wide domed shoulders, shield and long cape |
-| 2 | A back designed first: team color, a border, and the PactFall mark | A bordered cape with a large gold mark and a fur collar (`mark()` in figures.py) |
+| 2 | A back designed first: team color, a border, and the PactFall mark | A bordered cape with a large gold mark and a fur collar (`f.emblem()`) |
 | 3 | At least five materials, with light and dark next to each other | Bright steel, dark steel, mail, gold, brocade, fur, leather |
 | 4 | Layers that overlap the way they would be worn | Mail, then plate, then faulds and tassets, then cloth, then fur |
 | 5 | No open tubes, no floating parts, no gap at a bent joint | Mail under every joint, closed domes at shoulder, elbow and knee |
@@ -25,18 +25,24 @@ others do not matter yet.
 | 8 | Something that moves by itself | Cape, two tabards |
 | 9 | Team color in at least three places, front and back. Never the other team's color | Plume, tabard, shield, cape |
 | 10 | A face rule: hidden face with lit eyes under a helm or hood, a real face on a bare head | Visor with two lit slits |
-| 11 | Under 80,000 triangles before level of detail | 72,000 |
+| 11 | Its own baked textures: soft shadow where things meet, edges worn bright, dirt in the corners | `finish()` in forge.py calls bake.py and writes `<name>_mask.png` and `<name>_nrm.png` |
+| 12 | Ornament on every border: embroidery on cloth, engraving on metal, and the emblem on the back | `etch=` and `band=` on sheet, plate and shell; `f.emblem()` |
+| 13 | Hair, fur and feathers are strands, never a slab | 330 plume strands, 620 fur strands |
+| 14 | Nothing pokes through in the fighting stance, seen from behind | `robed()` removes legs under a closed robe; the turntable shows the rest |
+| 15 | Under 130,000 triangles before level of detail | 122,000. The other five are 32,000 to 65,000 |
 
 ## Where the roster stands
 
-| Champion | Meets the bar | Still to do |
-|---|---|---|
-| Oathwarden | Yes, sets it | Shield straps on the inside |
-| Ruinscribe | 1 to 5, 7 to 11 | Shaped sleeves (6) |
-| Thornwright | Yes | Bow could use carved detail |
-| Lanternkeeper | 1, 2, 4, 5, 7 to 11 | Robe is plain and pale (3); hands need shape (6) |
-| Ashrunner | 1, 2, 4, 5, 7 to 11 | Sleeves and trousers are plain (6) |
-| Chainbound | 1 to 5, 7 to 11 | Bare arm and hair need shape (6) |
+All six are on baked textures with ornament, wear and an emblem on the back.
+
+| Champion | What would lift it further |
+|---|---|
+| Oathwarden | Finger plates on the gauntlets |
+| Ruinscribe | Strand hair, a patterned bodice |
+| Thornwright | Carving on the bow, boots of our own instead of the outfit's |
+| Lanternkeeper | Hands and a finer beard |
+| Ashrunner | More shape in the hood from the side |
+| Chainbound | Strand hair, a pattern on the trousers |
 
 This is a judgement made from the pictures above, not a measured score. Update
 the table when a champion changes.
