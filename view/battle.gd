@@ -37,6 +37,7 @@ var _vow := 0
 var _recall := false
 var _yaw := 0.0
 var _pitch := START_PITCH
+var _duck := 0.0  ## How far the camera looks down over the head, in a corner.
 var _arm := ARM
 var _snap := false
 var _shake := 0.0
@@ -346,9 +347,17 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	_arm = clear if clear < _arm or _snap else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
 	_snap = false
 	# Backed into a corner, the camera looks over the head, not into the back.
-	var lift := clampf((3.0 - _arm) * 0.55, 0.0, 1.45)
+	var lift := clampf((3.2 - _arm) * 0.75, 0.0, 2.1)
 	var pos := pivot + out * _arm + Vector3(0, lift, 0)
-	tilt = tilt * Basis(Vector3.RIGHT, -lift * 0.2)
+	if lift > 0.0 and _over < 0.0:
+		# Look down just far enough to keep the champion in the picture.
+		var to := focus + Vector3(0, 1.3, 0) - pos
+		var ahead := maxf(0.05, to.dot(turn * Vector3.FORWARD))
+		var need := _pitch + atan2(-to.y, ahead) - 0.4
+		_duck = lerpf(_duck, clampf(need, 0.0, 0.8), 1.0 - exp(-14.0 * delta))
+	else:
+		_duck = lerpf(_duck, 0.0, 1.0 - exp(-8.0 * delta))
+	tilt = tilt * Basis(Vector3.RIGHT, -_duck)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	var t := Time.get_ticks_msec() * 0.001

@@ -21,6 +21,9 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 
 Every key can be changed in Settings.
 
+"Watch a match" on the menu lets the bots play while the camera follows the fight.
+1 to 6 or the arrow keys pick a champion, and Space hands the camera back.
+
 ## How the code is laid out
 
 - `sim/` is the match as plain data. It steps 60 times a second, never touches a
@@ -30,7 +33,7 @@ Every key can be changed in Settings.
   - `bot.gd` plays a champion through the same commands a person uses.
   - `field.gd` holds the shape of the arena. The art is built from these numbers.
 - `view/` draws it: `battle.gd` (camera, input, events), `stage.gd` (the arena),
-  `figure.gd` and `posture.gd` (animation), `opening.gd` (the shots before a match),
+  `figure.gd` and `posture.gd` (animation), `watcher.gd` (watching the bots), `opening.gd` (the shots before a match),
   `fx.gd`, `sounds.gd`.
 - `ui/` is the interface. `look.gd` has the colours, fonts and drawing helpers.
 - `main.gd` is the menu, settings, pause and results.
