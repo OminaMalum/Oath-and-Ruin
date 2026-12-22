@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cciacg28rah23"
-path="res://.godot/imported/warding_stand.svg-74264af503a6ab4533a310efe1a6171f.ctex"
+uid="uid://cs1v2tqsd5rdg"
+path="res://.godot/imported/last_door.svg-d758d1fce76a59afeed4fc7f1b9291d7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/warding_stand.svg"
-dest_files=["res://.godot/imported/warding_stand.svg-74264af503a6ab4533a310efe1a6171f.ctex"]
+source_file="res://assets/ui/icons/last_door.svg"
+dest_files=["res://.godot/imported/last_door.svg-d758d1fce76a59afeed4fc7f1b9291d7.ctex"]
 
 [params]
 

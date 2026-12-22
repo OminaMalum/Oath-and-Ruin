@@ -45,6 +45,9 @@ var _heat := 0.0  ## Rises with blows between champions near the player.
 var _fighting := false
 var _shake := 0.0
 var _punch := 0.0
+var _kick := Vector2.ZERO
+var _kick_v := Vector2.ZERO
+var _time_tween: Tween
 var _bolts := {}
 var _zones := {}
 var _ghosts: Array[UnitView] = []
@@ -127,14 +130,24 @@ func _leaves() -> void:
 	m.gravity = Vector3(0, -0.35, 0)
 	m.turbulence_enabled = true
 	m.turbulence_noise_strength = 1.4
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.10, 0.055)
+	# A pointed leaf folded along its spine, and none of them right in the lens.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var edge: Array[Vector3] = [Vector3(-0.06, 0, 0), Vector3(-0.025, 0.026, 0.012), Vector3(0.02, 0.020, 0.012), Vector3(0.06, 0, 0), Vector3(0.02, -0.020, 0.012), Vector3(-0.025, -0.026, 0.012)]
+	for i in 6:
+		for v: Vector3 in [Vector3.ZERO, edge[i], edge[(i + 1) % 6]]:
+			st.set_color(Color.WHITE)
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(v)
 	var mat := StandardMaterial3D.new()
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 1.2
+	mat.distance_fade_max_distance = 3.0
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	quad.material = mat
-	p.draw_pass_1 = quad
+	st.set_material(mat)
+	p.draw_pass_1 = st.commit()
 	m.angle_min = 0
 	m.angle_max = 360
 	m.particle_flag_rotate_y = true
@@ -380,12 +393,37 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
+	_kick_v += (-_kick * 190.0 - _kick_v * 19.0) * minf(delta, 0.03)
+	_kick += _kick_v * minf(delta, 0.03)
 	var t := Time.get_ticks_msec() * 0.001
 	var k := _shake * _shake
 	camera.position = pos
-	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
+	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake + _kick.y * 0.35, sin(t * 53.0 + 1.0) * 0.022 * k - _kick.x * 0.30, sin(t * 41.0 + 2.0) * 0.016 * k - _kick.x * 0.25))
 	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 9.0 * me.run) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
+
+
+## Which way the view is thrown by your own moves: right, up. Alternating blows alternate.
+const KICK := {"twin_knives": Vector2(0.5, 0.1), "pactlash": Vector2(0.8, 0.0), "arcane_bolt": Vector2(0.15, 0.35), "wick_spark": Vector2(0.1, -0.3),
+	"longbow": Vector2(0.0, 0.4), "heartseeker": Vector2(0.0, 1.8), "unmaking_lance": Vector2(0.0, 1.5), "searing_light": Vector2(0.0, -0.9),
+	"debt_collector": Vector2(0.3, -0.9), "ember_knife": Vector2(0.5, -0.4), "covenant_severed": Vector2(0.0, -1.8)}
+
+
+## Throws the view a little and lets it spring back.
+func kick(way: Vector2) -> void:
+	_kick_v += way * Settings.shake
+
+
+## Time itself flinches. `hold` is in real seconds.
+func slow_time(depth: float, hold: float, back: float) -> void:
+	if _over >= 0.0 or opening or autoplay:
+		return
+	if _time_tween:
+		_time_tween.kill()
+	Engine.time_scale = depth
+	_time_tween = create_tween().set_ignore_time_scale()
+	_time_tween.tween_interval(hold)
+	_time_tween.tween_property(Engine, "time_scale", 1.0, back)
 
 
 func shake(amount: float, at := Vector3.INF) -> void:
@@ -586,7 +624,7 @@ func _on_event(what: String, d: Dictionary) -> void:
 			_warm(d)
 			_on_hit(d)
 		"death":
-			_on_death(d.unit)
+			_on_death(d.unit, d.by)
 		"revive":
 			views[d.unit.id].revive()
 			sounds.at("respawn", views[d.unit.id].position, -8.0)
@@ -628,6 +666,9 @@ func _on_event(what: String, d: Dictionary) -> void:
 			_swing(d.unit, d.to)
 		"drag":
 			_haul(d.unit, d.by)
+			views[d.unit.id].hauled()
+			if d.by.key == "chainbound" and (d.by.acting == null or d.by.act_released):
+				views[d.by.id].heave()
 		"stun":
 			sounds.at("stun", views[d.unit.id].position, -8.0)
 			if d.unit == me:
@@ -727,6 +768,9 @@ func _on_event(what: String, d: Dictionary) -> void:
 			fx.lift(views[d.unit.id], Color(0.4, 1.0, 0.8), 40)
 			sounds.at("heal", views[d.unit.id].position, -4.0)
 		"kill":
+			if d.by == me:
+				slow_time(0.22, 0.16, 0.35)
+				kick(Vector2(0.0, -1.2))
 			if d.unit.team != me.team:
 				sounds.ear("kill_ally", -7.0, 1.12 if d.by == me else 1.0)
 			else:
@@ -743,6 +787,8 @@ func _on_event(what: String, d: Dictionary) -> void:
 
 ## The last blow lands in slow motion, then time runs on.
 func _slow_finish() -> void:
+	if _time_tween:
+		_time_tween.kill()
 	Engine.time_scale = 0.22
 	var t := create_tween().set_ignore_time_scale()
 	t.tween_interval(1.0)
@@ -768,7 +814,7 @@ func _on_begin(u: Unit, a: Ability) -> void:
 	match a.id:
 		"heartseeker":
 			sounds.at("cast_arrow", v.position, -4.0, 0.6)
-		"thornstorm", "unmaking_word", "unbroken_oath":
+		"thornstorm", "unmaking_word", "last_door":
 			sounds.at("ward_rise", v.position, -4.0)
 		"colossus_slam":
 			sounds.at("cast_heavy", v.position, -2.0, 0.6)
@@ -782,13 +828,17 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 	var chest := v.chest()
 	var own := u == me
 	match a.id:
-		"mace":
-			fx.slash(v.position + Vector3(0, 1.25, 0), yaw, a.reach * (1.15 if big else 1.0), a.arc * (1.25 if big else 0.9), hue, 0.3 if big else 0.22, u.swing == 2, [0.18, -0.2, 0.05][u.swing - 1])
-			sounds.at("swing_heavy" if big else "swing", v.position, -5.0)
+		"doorsteel":
+			fx.slash(v.position + Vector3(0, 1.2, 0), yaw, a.reach * (0.8 if big else 1.0), a.arc * (0.35 if big else 0.95), Color(hue, 0.55), 0.24, u.swing == 1, [0.06, -0.16, 0.0][u.swing - 1])
+			sounds.at("swing_heavy", v.position, -4.0, 0.72 if big else 0.85)
 			if big:
-				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.0
-				fx.dust(p, 14, 1.4, 3.5)
-				fx.ring(p, 2.2, hue, 0.35)
+				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.3
+				fx.shatter(p, 0.9, Color(1.0, 0.55, 0.22), yaw, true)
+				sounds.at("area_land", p, -5.0, 0.9)
+				if own:
+					shake(0.45)
+			if own:
+				kick([Vector2(0.9, 0.0), Vector2(-0.9, 0.1), Vector2(0.0, -1.3)][u.swing - 1])
 		"twin_knives":
 			fx.slash(v.position + Vector3(0, 1.2, 0), yaw, a.reach, a.arc, hue, 0.17, v.cut, 0.35)
 			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach * 0.85, a.arc * 0.8, hue, 0.2, not v.cut, -0.35)
@@ -806,24 +856,30 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 				sounds.at("cast_heavy", v.position, -2.0, 1.3)
 				if own:
 					shake(0.4)
-		"judgement":
+		"clear_the_hall":
 			var round := a.arc >= 360.0
-			fx.slash(v.position + Vector3(0, 1.3, 0), yaw, a.reach, minf(a.arc * 1.25, 340.0), hue, 0.34, false, 0.1)
-			var p := v.position + Vector3(dir.x, 0, dir.y) * (0.0 if round else 2.8)
+			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach, minf(a.arc * 1.15, 340.0), hue, 0.34, true, 0.0)
 			if round:
 				fx.slash(v.position + Vector3(0, 1.0, 0), yaw + PI, a.reach, 340.0, hue, 0.4, true, 0.0)
 				fx.ring(v.position, a.reach, hue, 0.45)
-			fx.dust(p, 20, 1.8, 5.0)
-			fx.burst(p + Vector3(0, 0.3, 0), hue, 26, 8.0, 0.12, 0.5, Vector3(dir.x, 0.7, dir.y), 45.0)
-			fx.flash(p + Vector3(0, 0.8, 0), hue, 4.0, 7.0)
-			sounds.at("cast_heavy", v.position, -2.0)
+			# The wind of it peels the dust off the floor along the whole sweep.
+			for i in (12 if round else 5):
+				var turn := yaw + (i * TAU / 12.0 if round else lerpf(-1.0, 1.0, i / 4.0))
+				var way := Vector3(-sin(turn), 0, -cos(turn))
+				fx.dust(v.position + way * a.reach * 0.75, 7, 1.7, 4.5)
+				fx.burst(v.position + way * a.reach * 0.7 + Vector3(0, 0.4, 0), hue, 8, 10.0, 0.10, 0.4, way + Vector3(0, 0.25, 0), 25.0)
+			fx.flash(v.position + Vector3(dir.x * 2.5, 1.0, dir.y * 2.5), hue, 4.0, 8.0)
+			sounds.at("swing_heavy", v.position, 0.0, 0.6)
+			sounds.at("cast_heavy", v.position, -3.0, 0.8)
 			if own:
-				shake(0.4)
+				shake(0.55)
+				kick(Vector2(2.2, 0.2))
 		"soldier_hit":
 			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach, 100.0, Color(0.9, 0.88, 0.8, 0.5), 0.2)
 			sounds.at("swing", v.position, -16.0, 1.2)
-		"shield_rush":
-			fx.dust(v.position + Vector3(0, 0.2, 0), 14, 1.3, 3.0)
+		"breach":
+			fx.scar(v.position + Vector3(dir.x, 0, dir.y) * 0.6, 1.5, Color(1.0, 0.55, 0.22), yaw)
+			fx.dust(v.position + Vector3(0, 0.2, 0), 20, 1.7, 4.5)
 			_trail(v, hue)
 			sounds.at("dash", v.position, -3.0, 0.8)
 		"hunters_roll":
@@ -888,6 +944,9 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			sounds.at("cast_bolt", v.position, -6.0, 0.7)
 	if own and a.basic:
 		_punch = maxf(_punch, 0.5)
+	if own and KICK.has(a.id):
+		var to: Vector2 = KICK[a.id]
+		kick(Vector2(-to.x if v.cut else to.x, to.y))
 
 
 ## A call stands on the ground as a pillar of light everyone on the team can see.
@@ -1087,7 +1146,21 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		sounds.at("ward_rise", v.position, 0.0, 1.2)
 		sounds.at("cast_heavy", v.position, 0.0, 1.2)
 		shake(0.4, v.position)
-	elif a.id == "unbroken_oath":
+	elif a.id == "threshold":
+		var front := v.position - v.figure.global_basis.z * 0.55
+		fx.shatter(front, 0.5, hue)
+		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.3)
+		sounds.at("area_land", front, -3.0, 1.15)
+		sounds.at("ward_rise", v.position, -4.0)
+		for f in world.champions:
+			if f.team == u.team and f.alive and f.pos.distance_to(u.pos) < a.radius:
+				fx.lift(views[f.id], hue)
+		if u == me:
+			shake(0.35)
+			kick(Vector2(0, -0.9))
+	elif a.id == "last_door":
+		fx.shatter(v.position, 2.2, hue)
+		fx.palisade(v.position, a.radius * 0.82, 15, 1.5, hue)
 		fx.ring(v.position, a.radius * 0.6, Color.WHITE, 0.35)
 		fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 0.9, hue, 0.5)
 		fx.burst(v.position, hue, 70, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
@@ -1147,11 +1220,15 @@ func _on_hit(d: Dictionary) -> void:
 		if by.is_champion() or v.u == me:
 			fx.flash(at, hue, 2.2 if heavy else 1.0, 4.0, 0.14)
 	if heavy and by.is_champion() and v.u.is_champion() and a.shape != Ability.Shape.ZONE:
-		v.figure.bite(0.09)
+		# The heavier the blow, the longer both bodies hang on it.
+		var stop := clampf(0.06 + float(d.amount) / v.u.max_hp * 0.5, 0.08, 0.16)
+		v.figure.bite(stop)
 		if a.shape == Ability.Shape.ARC and views.has(by.id):
-			(views[by.id] as UnitView).figure.bite(0.07)
+			(views[by.id] as UnitView).figure.bite(stop * 0.85)
 			if by == me:
 				_punch = 1.0
+		if near:
+			fx.sparks(at, (at - from).normalized(), hue)
 	if a.id == "last_debt" and near:
 		# The debt is cut into the air as a cross.
 		var side := (at - from).normalized().cross(Vector3.UP)
@@ -1171,9 +1248,15 @@ func _on_hit(d: Dictionary) -> void:
 		shake(clampf(float(d.amount) / me.max_hp * 4.0, 0.08, 0.7))
 
 
-func _on_death(u: Unit) -> void:
+func _on_death(u: Unit, by: Unit) -> void:
 	var v: UnitView = views[u.id]
-	v.fall()
+	var blow := Vector3.ZERO
+	if by and not u.is_structure() and u.kind != Unit.Kind.COLOSSUS:
+		# The dead go the way they were struck. Heavy iron sends small soldiers flying.
+		var way := Vector3(u.pos.x - by.pos.x, 0, u.pos.y - by.pos.y).normalized()
+		var hard := {"oathwarden": 1.0, "chainbound": 0.7, "ashrunner": 0.45}.get(by.key, 0.35) as float
+		blow = way * lerpf(1.5, 6.5, hard) + Vector3(0, 5.0 * hard, 0) if not u.is_champion() else way * lerpf(2.0, 5.0, hard) + Vector3(0, 2.0 * hard, 0)
+	v.fall(blow)
 	if u.is_champion():
 		sounds.at("death_champion", v.position, 0.0, 0.9 if u.key == "oathwarden" else 1.1)
 		fx.burst(v.chest(), Figure.GLOW[u.team], 40, 5.0, 0.16, 1.2, Vector3.UP, 60.0, -2.0)

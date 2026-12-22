@@ -5,7 +5,7 @@ extends Node
 const SKILLS := ["Squire", "Knight", "Oathbreaker"]
 const GRAPHICS := ["Low", "Medium", "High", "Ultra"]
 const LINEUP := Kits.ORDER
-const FLOURISH := {"oathwarden": ["Shield_OneShot", 0.3], "ruinscribe": ["Spell_Simple_Enter", 0.3], "thornwright": ["Yes", 0.8], "lanternkeeper": ["Spell_Simple_Enter", 0.3], "ashrunner": ["Sword_Regular_B", 0.3], "chainbound": ["Spell_Simple_Enter", 0.3]}
+const FLOURISH := {"oathwarden": ["threshold", 0.22], "ruinscribe": ["binding_glyph", 0.24], "thornwright": ["hunters_roll", 0.05], "lanternkeeper": ["lantern_light", 0.24], "ashrunner": ["knives_4", 0.13], "chainbound": ["break_the_seal", 0.28]}
 
 var stage: Stage
 var battle: Battle
@@ -252,7 +252,7 @@ func choose(key: String, loud := true) -> void:
 	if loud:
 		var fl: Array = FLOURISH[key]
 		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
-		_sounds.ear({"oathwarden": "shield", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing", "chainbound": "swing_heavy"}[key], -10.0)
+		_sounds.ear({"oathwarden": "swing_heavy", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing", "chainbound": "swing_heavy"}[key], -10.0)
 	_card(key)
 
 

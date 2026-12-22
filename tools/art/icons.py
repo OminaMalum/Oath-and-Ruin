@@ -39,13 +39,15 @@ SHIELD = "M48 12L78 22V46C78 66 64 78 48 86C32 78 18 66 18 46V22Z"
 ARROW = p("M22 74L66 30", 6, False) + p("M80 16L54 24L72 42Z") + p("M22 74L16 60M22 74L36 80M30 66L24 52M30 66L44 72", 5, False)
 FLAME = "M48 10C54 26 74 36 74 58C74 74 62 86 48 86C34 86 22 74 22 58C22 46 30 40 34 30C38 38 42 40 44 42C48 32 46 20 48 10Z"
 
+SLAB = "M36 58V16L44 6H52L60 16V58ZM26 60H70V67H26ZM44 69H52V88H44Z"
+HOLE = '<path d="M48 50a5 5 0 1 0 -3 -4.6L43 54H53L51 45.4" fill="#000" fill-opacity=".55"/>'
 ICONS = {
     # Oathwarden
-    "mace": g(p("M44 46H52V90H44Z") + c(48, 28, 13) + "".join(g(p("M44 16L48 4L52 16Z"), f"rotate({a} 48 28)") for a in range(0, 360, 60)), "rotate(38 48 48)"),
-    "shield_rush": g(p(SHIELD), "translate(26 8) scale(.78)") + p("M8 30H26M4 48H24M10 66H28", 6, False),
-    "warding_stand": p(SHIELD, 6, False) + p("M48 28L62 34V47C62 57 56 64 48 68C40 64 34 57 34 47V34Z"),
-    "judgement": p("M20 14C58 16 82 42 84 78C70 56 48 38 20 14Z") + p("M14 34C40 40 58 58 62 86C50 66 34 50 14 34Z", 0, True, .7) + p("M70 86H90", 5, False),
-    "unbroken_oath": star(8, 14, 30, 48, 40) + p("M12 80C24 70 72 70 84 80", 6, False) + p("M24 90C34 84 62 84 72 90", 5, False),
+    "doorsteel": g(p(SLAB) + HOLE, "rotate(38 48 48)"),
+    "breach": g(p(SLAB) + HOLE, "translate(24 4) scale(.94)") + p("M8 26H32M4 46H30M10 66H34", 6, False),
+    "threshold": g(p(SLAB) + HOLE, "rotate(180 48 46)") + p("M10 84C24 74 34 74 40 82M56 82C62 74 72 74 86 84", 6, False) + p("M18 58V24M78 58V24", 5, False, .7),
+    "clear_the_hall": p("M10 66C14 26 60 8 88 34C64 28 34 40 26 74Z") + p("M34 82C40 56 62 46 82 52C64 56 52 68 48 88Z", 0, True, .65),
+    "last_door": g(p(SLAB) + HOLE, "translate(10 -6) rotate(180 38 46) scale(.8)") + p("M14 82V54M26 86V62M70 86V62M82 82V54", 7, False) + p("M8 90H88", 5, False),
     # Ruinscribe
     "arcane_bolt": c(62, 34, 16) + p("M50 46L14 82L42 38Z", 0, True, .75) + p("M58 50L34 84L66 48Z", 0, True, .55),
     "binding_glyph": c(48, 48, 36, 5) + p("M48 18L70 48L48 78L26 48Z", 5, False) + p("M48 32V64M37 48H59", 5, False) + ray(4, 36, 45, 6, .785),
@@ -101,7 +103,7 @@ KNIFE = "M0 -34L7 -18L5 8H-5L-7 -18ZM-10 11H10V16H-10ZM-3 19H3V34H-3Z"
 SHAFT = line("M0 34V-14", 5) + p("M0 -38L9 -16H-9Z") + line("M0 34L-7 42M0 34L7 42M0 24L-7 32M0 24L7 32", 4)
 LINKS = "".join(f'<ellipse cx="{x}" cy="{y}" rx="9" ry="6" transform="rotate(-30 {x} {y})" fill="none" stroke="{I}" stroke-width="5"/>' for x, y in [(40, 54), (52, 46), (64, 38)])
 ICONS |= {
-    "avalanche": g(p(SHIELD), "translate(40 14) scale(.62)") + line("M6 20L26 30M4 48H30M6 76L26 66") + line("M34 10L20 4M34 86L20 92", 5),
+    "avalanche": g(p(SLAB) + HOLE, "translate(38 6) scale(.80)") + line("M6 20L26 30M4 48H30M6 76L26 66") + line("M34 10L20 4M34 86L20 92", 5),
     "verdict": g(p("M-7 -26H7V20H-7ZM-17 -34H17V-20H-17Z"), "translate(48 48)") + line("M16 66A38 38 0 1 1 80 66") + p("M80 80L68 66H90Z"),
     "three_clauses": "".join(g(p("M0 -76L7 -52L4 -6H-4L-7 -52Z"), f"translate(48 84) rotate({a})") for a in (-32, 0, 32)),
     "refrain": c(48, 48, 12, 6) + c(48, 48, 26, 5) + c(48, 48, 40, 4) + p("M48 41L55 48L48 55L41 48Z"),

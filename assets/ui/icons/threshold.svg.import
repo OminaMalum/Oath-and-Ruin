@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ybuq1x8f7hf0"
-path="res://.godot/imported/mace.svg-57a685b0914264c4d9da0711e8b1847e.ctex"
+uid="uid://jqss4rcqp141"
+path="res://.godot/imported/threshold.svg-885ed693cfb39652bea50108c1818463.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/mace.svg"
-dest_files=["res://.godot/imported/mace.svg-57a685b0914264c4d9da0711e8b1847e.ctex"]
+source_file="res://assets/ui/icons/threshold.svg"
+dest_files=["res://.godot/imported/threshold.svg-885ed693cfb39652bea50108c1818463.ctex"]
 
 [params]
 

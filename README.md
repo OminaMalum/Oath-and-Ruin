@@ -54,6 +54,8 @@ larger or smaller. The pause screen lists your champion's abilities and the vows
   `fx.gd`, `sounds.gd`, `music.gd`.
 - `ui/` is the interface. `look.gd` has the colours, fonts and drawing helpers.
 - `main.gd` is the menu, settings, pause and results.
+  Every champion's moves are posed by hand in `tools/moves.gd`, in time with the
+  ability's windup, and baked by `tools/smith.gd`. If a windup changes, change the move.
 - `tools/` builds assets and checks the game. It is not exported.
 
 ## Checks
@@ -63,6 +65,7 @@ godot --headless --path . -s tools/tests.gd              # the rules
 godot --headless --path . -s tools/soak.gd -- 8          # eight whole bot matches
 godot --path . --fixed-fps 60 -s tools/input_check.gd    # menu, keys, pause, results
 godot --headless --path . --fixed-fps 30 -s tools/full_match.gd -- 1 lanternkeeper   # one match through the real game
+godot --headless --path . -s tools/smith.gd -- ashrunner  # bake the moves again after editing moves.gd
 godot --path . -s tools/play_shots.gd -- out=DIR champ=thornwright until=heartseeker
 ```
 

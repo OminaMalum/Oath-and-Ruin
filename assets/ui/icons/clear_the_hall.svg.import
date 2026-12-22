@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wvn0s52w4iaa"
-path="res://.godot/imported/unbroken_oath.svg-e6284677aec059e57872b1b790ef8cbb.ctex"
+uid="uid://cvmxfcjiod7ka"
+path="res://.godot/imported/clear_the_hall.svg-071606e9b97ff061284eec615d2c3a04.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/unbroken_oath.svg"
-dest_files=["res://.godot/imported/unbroken_oath.svg-e6284677aec059e57872b1b790ef8cbb.ctex"]
+source_file="res://assets/ui/icons/clear_the_hall.svg"
+dest_files=["res://.godot/imported/clear_the_hall.svg-071606e9b97ff061284eec615d2c3a04.ctex"]
 
 [params]
 

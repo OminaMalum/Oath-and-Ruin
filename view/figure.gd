@@ -6,19 +6,20 @@ extends Node3D
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
 const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
-## idle, walk, run, run speed the clip was made for (m/s at scale 1).
+## idle, walk, run and, for champions, the sprint outside a fight.
 const GAIT := {
-	"oathwarden": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
-	"ruinscribe": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
-	"thornwright": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
-	"lanternkeeper": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
-	"ashrunner": ["Sword_Idle", "Walk_Loop", "Sprint_Loop"],
-	"chainbound": ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop"],
+	"oathwarden": ["Stance", "Walk", "Run", "Sprint"],
+	"ruinscribe": ["Stance", "Walk", "Run", "Sprint"],
+	"thornwright": ["Stance", "Walk", "Run", "Sprint"],
+	"lanternkeeper": ["Stance", "Walk", "Run", "Sprint"],
+	"ashrunner": ["Stance", "Walk", "Run", "Sprint"],
+	"chainbound": ["Stance", "Walk", "Run", "Sprint"],
 	"soldier": ["Sword_Idle", "Walk_Loop", "Jog_Fwd_Loop"],
 	"acolyte": ["Idle_Loop", "Walk_Formal_Loop", "Jog_Fwd_Loop"],
 	"colossus": ["Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Walk_Fwd_Loop"],
 }
 const RUN_SPEED := 5.2
+const SPRINT_SPEED := 7.4
 const WALK_SPEED := 1.5
 const CLOTH := {
 	# stiffness, drag, gravity, joint radius
@@ -40,6 +41,7 @@ var _slot := 0
 var _clips: AnimationLibrary
 var _cloth: SpringBoneSimulator3D
 var _legs_only := 0.0
+var _whole := 0.0  ## Seconds a move still owns the legs, even on the run.
 var _last_at := Vector3.ZERO
 var _dead := false
 ## The light the free Colossus is bound with.
@@ -70,6 +72,12 @@ func _build(full: bool) -> void:
 	if key == "lanternkeeper" and full:
 		_light_lantern()
 	_clips = load("res://assets/figures/%s.clips.res" % key)
+	var own := "res://assets/figures/%s.moves.res" % key
+	if ResourceLoader.exists(own):
+		var moves: AnimationLibrary = load(own)
+		for move in moves.get_animation_list():
+			if not _clips.has_animation(move):
+				_clips.add_animation(move, moves.get_animation(move))
 	var player := AnimationPlayer.new()
 	skeleton.get_parent().add_child(player)
 	player.add_animation_library("", _clips)
@@ -90,6 +98,20 @@ func _dress(m: MeshInstance3D) -> void:
 		if not _mats.has(id):
 			_mats[id] = _tune(src.duplicate(), String(src.resource_name).get_slice(".", 0))
 		m.set_surface_override_material(i, _mats[id])
+
+
+## Where each weapon starts and ends, measured along the grip of a hand.
+const BLADE := {"oathwarden": [["hand_r", 0.45, 1.74]], "ashrunner": [["hand_r", 0.28, 0.62], ["hand_l", 0.28, 0.62]],
+	"ruinscribe": [["hand_r", 0.55, 1.05]], "lanternkeeper": [["hand_r", 0.55, 1.10]]}
+
+
+## The inner and outer end of a weapon in the world, and the body it turns round.
+func blade(i: int) -> Array:
+	var b: Array = BLADE[key][i]
+	var id := skeleton.find_bone(b[0])
+	var turn := Transform3D(skeleton.get_bone_global_rest(id).basis.inverse(), Vector3.ZERO)
+	var pose := skeleton.global_transform * skeleton.get_bone_global_pose(id) * turn
+	return [pose * Vector3(0, 0, b[1]), pose * Vector3(0, 0, b[2]), global_position]
 
 
 ## A small warm light that swings with the lantern he carries.
@@ -253,13 +275,13 @@ func _graph(player: AnimationPlayer) -> void:
 	for side: String in ["", "2"]:
 		var space := AnimationNodeBlendSpace1D.new()
 		space.min_space = 0.0
-		space.max_space = 1.0
+		space.max_space = SPRINT_SPEED / RUN_SPEED
 		space.sync_mode = AnimationNodeBlendSpace1D.SYNC_MODE_INDEPENDENT if "SYNC_MODE_INDEPENDENT" in AnimationNodeBlendSpace1D else 0
 		var gait: Array = GAIT[key]
-		for i in 3:
+		for i in gait.size():
 			var a := AnimationNodeAnimation.new()
 			a.animation = gait[i]
-			space.add_blend_point(a, [0.0, 0.45, 1.0][i], -1, ["idle", "walk", "run"][i])
+			space.add_blend_point(a, [0.0, 0.45, 1.0, SPRINT_SPEED / RUN_SPEED][i], -1, ["idle", "walk", "run", "sprint"][i])
 		g.add_node("gait" + side, space)
 		var ts := AnimationNodeTimeScale.new()
 		g.add_node("pace" + side, ts)
@@ -311,16 +333,18 @@ func stride(v: Vector2, delta: float) -> void:
 			turn = wrapf(turn + PI, -PI, PI)
 	posture.legs = turn
 	posture.lean = Vector2(v.x * 0.012, v.y * 0.02)
-	var mix := clampf(s / RUN_SPEED, 0.0, 1.0) if key != "colossus" else clampf(s / 0.6, 0.0, 1.0)
+	var top := SPRINT_SPEED / RUN_SPEED if (GAIT[key] as Array).size() > 3 and not back else 1.0
+	var mix := clampf(s / RUN_SPEED, 0.0, top) if key != "colossus" else clampf(s / 0.6, 0.0, 1.0)
 	mix = move_toward(_tree["parameters/gait/blend_position"], mix, delta * 6.0)
 	var pace := 1.0
 	if key == "colossus":
 		pace = lerpf(1.0, clampf(s / 0.75, 0.7, 2.2), mix)
 	elif s > 0.3:
-		pace = clampf(s / lerpf(WALK_SPEED, RUN_SPEED, clampf(mix, 0.2, 1.0)), 0.6, 1.5)
+		pace = clampf(s / (lerpf(WALK_SPEED, RUN_SPEED, clampf(mix, 0.2, 1.0)) if mix <= 1.0 else mix * RUN_SPEED), 0.6, 1.5)
 	if back:
 		pace = -pace
-	_legs_only = move_toward(_legs_only, 1.0 if s > 0.4 else 0.0, delta * 7.0)
+	_whole -= delta
+	_legs_only = move_toward(_legs_only, 1.0 if s > 0.4 and _whole <= 0.0 else 0.0, delta * (7.0 if _whole <= 0.0 else 16.0))
 	for side: String in ["", "2"]:
 		_tree["parameters/gait%s/blend_position" % side] = mix
 		_tree["parameters/pace%s/scale" % side] = pace
@@ -329,15 +353,18 @@ func stride(v: Vector2, delta: float) -> void:
 
 ## Swaps the resting pose, for standing about rather than fighting.
 func rest(clip: String) -> void:
+	if clip == "Idle_Loop" and has_clip("Rest"):
+		clip = "Rest"
 	for side: String in ["", "2"]:
 		var space: AnimationNodeBlendSpace1D = (_tree.tree_root as AnimationNodeBlendTree).get_node("gait" + side)
 		(space.get_blend_point_node(0) as AnimationNodeAnimation).animation = clip
 
 
 ## Plays a clip so that the moment `at` in it lands `lead` seconds from now.
-func act(clip: String, at: float, lead: float, hold := false, rest := 1.0) -> void:
+func act(clip: String, at: float, lead: float, hold := false, rest := 1.0, whole := false) -> void:
 	if _dead or not _clips.has_animation(clip):
 		return
+	_whole = (_clips.get_animation(clip).length - 0.35) if whole else 0.0
 	_slot = 1 - _slot
 	var g := _tree.tree_root as AnimationNodeBlendTree
 	(g.get_node("act%d" % _slot) as AnimationNodeAnimation).animation = clip
@@ -345,6 +372,8 @@ func act(clip: String, at: float, lead: float, hold := false, rest := 1.0) -> vo
 	_tree["parameters/rate%d/scale" % _slot] = clampf(at / maxf(lead, 0.02), 0.3, 6.0)
 	_tree["parameters/shot%d/request" % _slot] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE
 	if _slot == 0:
+		# The new move lies under the old one, so the old one has to get out of the way at once.
+		(g.get_node("shot1") as AnimationNodeOneShot).fadeout_time = 0.07
 		_tree["parameters/shot1/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT
 
 
@@ -362,7 +391,12 @@ func bite(seconds: float) -> void:
 	_tree.process_mode = PROCESS_MODE_INHERIT
 
 
+func has_clip(clip: String) -> bool:
+	return _clips.has_animation(clip)
+
+
 func stop_act() -> void:
+	_whole = 0.0
 	for i in 2:
 		_tree["parameters/shot%d/request" % i] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT
 

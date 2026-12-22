@@ -11,12 +11,12 @@ const VOW_LEVELS: Array[int] = [2, 5, 8]
 
 const CHAMPIONS := {
 	"oathwarden": {
-		"title": "Oathwarden", "name": "Ser Garran Holt", "role": "Frontline",
-		"line": "His oath binds him to people, not to thrones.",
+		"title": "Oathwarden", "name": "Garran Holt", "role": "Frontline",
+		"line": "He swore to hold one door. He still carries what is left of it.",
 		"hp": 1200.0, "speed": 6.0, "radius": 0.55, "melee": true, "difficulty": 1,
-		"passive": "Third swing",
-		"passive_text": "Every third mace swing hits harder, wider, and slows.",
-		"beat": "Keep away from him. His rush goes straight, so step to the side.",
+		"passive": "Third Knock",
+		"passive_text": "Every third swing comes down overhead. It hits half again as hard and slows.",
+		"beat": "His swings are slow. Step in after one lands, and step aside when he charges.",
 	},
 	"ruinscribe": {
 		"title": "Ruinscribe", "name": "Ilyra Voss", "role": "Spellcaster",
@@ -45,7 +45,7 @@ const CHAMPIONS := {
 	"ashrunner": {
 		"title": "Ashrunner", "name": "Neris Vale", "role": "Duelist",
 		"line": "She burned the archive. The debts did not burn with it.",
-		"hp": 1170.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
+		"hp": 1225.0, "speed": 6.6, "radius": 0.45, "melee": true, "difficulty": 3,
 		"passive": "Exposed Seam",
 		"passive_text": "Her blows from behind deal 35% more to champions.",
 		"beat": "Turn to face her and stay near your friends. She breaks if she is held.",
@@ -53,7 +53,7 @@ const CHAMPIONS := {
 	"chainbound": {
 		"title": "Chainbound", "name": "Veyra Sable", "role": "Catcher",
 		"line": "She stole the chain that enforced the contracts. It still tightens.",
-		"hp": 1310.0, "speed": 6.2, "radius": 0.45, "melee": true, "difficulty": 2,
+		"hp": 1395.0, "speed": 6.2, "radius": 0.45, "melee": true, "difficulty": 2,
 		"passive": "Borrowed Momentum",
 		"passive_text": "After her chain moves her or drags a foe, her next lash hits 60% harder.",
 		"beat": "Keep soldiers between you and her. The hook stops at the first body.",
@@ -69,21 +69,21 @@ const BEAT := {
 
 const ABILITIES := {
 	"oathwarden": [
-		{"id": "mace", "title": "Oath Mace", "shape": S.ARC, "basic": true, "damage": 74.0, "windup": 0.24, "recover": 0.22,
-			"cooldown": 0.78, "walk": 0.75, "reach": 3.3, "arc": 130.0, "tag": "third_swing", "ai": "close",
-			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Swing in front of you. Every third swing hits harder and slows."},
-		{"id": "shield_rush", "title": "Shield Rush", "shape": S.DASH, "damage": 105.0, "windup": 0.14, "recover": 0.18,
+		{"id": "doorsteel", "title": "Doorsteel", "shape": S.ARC, "basic": true, "damage": 82.0, "windup": 0.30, "recover": 0.26,
+			"cooldown": 0.95, "walk": 0.7, "reach": 3.8, "arc": 135.0, "tag": "third_swing", "ai": "close",
+			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Slow, heavy and long. Every third swing comes down overhead, hits harder and slows."},
+		{"id": "breach", "title": "Breach", "shape": S.DASH, "damage": 105.0, "windup": 0.16, "recover": 0.18,
 			"cooldown": 11.0, "walk": 0.0, "reach": 8.5, "speed": 25.0, "width": 0.9, "stun": 0.7, "push": 1.5, "tag": "stop_on_champion", "ai": "dive",
-			"clip": "Shield_Dash", "clip_at": 0.3, "text": "Charge behind your shield. The first champion you hit is stunned."},
-		{"id": "warding_stand", "title": "Warding Stand", "shape": S.NOVA, "windup": 0.2, "recover": 0.15,
+			"clip": "Shield_Dash", "clip_at": 0.3, "text": "Charge behind the flat of the blade. The first champion you hit is stunned."},
+		{"id": "threshold", "title": "Threshold", "shape": S.NOVA, "windup": 0.22, "recover": 0.18,
 			"cooldown": 14.0, "walk": 0.3, "radius": 5.5, "reach": 0.0, "guard": 0.4, "guard_t": 4.0, "ai": "team",
-			"clip": "Shield_OneShot", "clip_at": 0.3, "text": "You and allies near you take 40% less damage for 4 seconds."},
-		{"id": "judgement", "title": "Judgement", "shape": S.ARC, "damage": 140.0, "windup": 0.38, "recover": 0.3,
-			"cooldown": 9.0, "walk": 0.2, "reach": 4.6, "arc": 80.0, "push": 4.0, "slow": 0.35, "slow_t": 1.5, "ai": "close",
-			"clip": "Sword_Regular_C", "clip_at": 0.62, "text": "A heavy blow that knocks enemies back and slows them."},
-		{"id": "unbroken_oath", "title": "Unbroken Oath", "shape": S.NOVA, "damage": 150.0, "windup": 0.5, "recover": 0.3,
+			"clip": "Shield_OneShot", "clip_at": 0.3, "text": "Plant the blade like a door. You and allies near you take 40% less damage for 4 seconds."},
+		{"id": "clear_the_hall", "title": "Clear the Hall", "shape": S.ARC, "damage": 140.0, "windup": 0.44, "recover": 0.34,
+			"cooldown": 9.0, "walk": 0.2, "reach": 5.0, "arc": 120.0, "push": 4.0, "slow": 0.35, "slow_t": 1.5, "ai": "close",
+			"clip": "Sword_Regular_C", "clip_at": 0.62, "text": "One huge sweep that throws everyone in front of you back and slows them."},
+		{"id": "last_door", "title": "The Last Door", "shape": S.NOVA, "damage": 150.0, "windup": 0.55, "recover": 0.3,
 			"cooldown": 70.0, "walk": 0.0, "radius": 7.5, "reach": 0.0, "stun": 1.1, "shield": 260.0, "shield_t": 6.0, "ai": "team",
-			"clip": "Sword_Attack", "clip_at": 0.62, "text": "Strike the ground. Enemies around you are stunned and allies gain a great shield."},
+			"clip": "Sword_Attack", "clip_at": 0.62, "text": "Drive the blade into the ground. Iron rises around you: enemies are stunned and allies gain a great shield."},
 	],
 	"ruinscribe": [
 		{"id": "arcane_bolt", "title": "Arcane Bolt", "shape": S.BOLT, "basic": true, "damage": 45.0, "windup": 0.16, "recover": 0.2,
@@ -92,7 +92,7 @@ const ABILITIES := {
 		{"id": "binding_glyph", "title": "Binding Glyph", "shape": S.ZONE, "damage": 95.0, "windup": 0.24, "recover": 0.18,
 			"cooldown": 7.5, "walk": 0.5, "reach": 16.0, "radius": 2.9, "delay": 0.7, "root": 0.8, "slow": 0.4, "slow_t": 1.8, "tag": "inscribe", "ai": "zone",
 			"clip": "OverhandThrow", "clip_at": 0.52, "text": "Draw a glyph on the ground. It fills, then bursts and holds enemies in place."},
-		{"id": "unmaking_lance", "title": "Unmaking Lance", "shape": S.BOLT, "damage": 100.0, "windup": 0.4, "recover": 0.25,
+		{"id": "unmaking_lance", "title": "Unmaking Lance", "shape": S.BOLT, "damage": 96.0, "windup": 0.4, "recover": 0.25,
 			"cooldown": 8.0, "walk": 0.3, "reach": 21.0, "speed": 52.0, "width": 0.5, "pierce": true, "tag": "read_clause",
 			"clip": "Spell_Simple_Shoot", "clip_at": 0.13, "text": "A lance that passes through everything in line. Hits inscribed champions much harder."},
 		{"id": "fold_step", "title": "Fold Step", "shape": S.BLINK, "windup": 0.06, "recover": 0.08,
@@ -104,7 +104,7 @@ const ABILITIES := {
 	],
 	"thornwright": [
 		{"id": "longbow", "title": "Longbow", "shape": S.BOLT, "basic": true, "damage": 47.0, "windup": 0.24, "recover": 0.16,
-			"cooldown": 0.92, "walk": 0.7, "reach": 23.0, "speed": 48.0, "width": 0.3, "tag": "quarry",
+			"cooldown": 0.92, "walk": 0.85, "reach": 23.0, "speed": 48.0, "width": 0.3, "tag": "quarry",
 			"clip": "bow", "clip_at": 0.24, "text": "A long, fast arrow. Marks the champion it hits."},
 		{"id": "heartseeker", "title": "Heartseeker", "shape": S.BOLT, "damage": 120.0, "windup": 0.7, "recover": 0.22,
 			"cooldown": 9.0, "walk": 0.3, "reach": 30.0, "speed": 68.0, "width": 0.45, "pierce": true, "tag": "spend_quarry",
@@ -138,7 +138,7 @@ const ABILITIES := {
 	],
 	"ashrunner": [
 		{"id": "twin_knives", "title": "Twin Knives", "shape": S.ARC, "basic": true, "damage": 56.0, "windup": 0.13, "recover": 0.13,
-			"cooldown": 0.52, "walk": 0.9, "reach": 3.0, "arc": 110.0, "tag": "seam", "ai": "close",
+			"cooldown": 0.52, "walk": 1.0, "reach": 3.0, "arc": 110.0, "tag": "seam", "ai": "close",
 			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Quick cuts in front of you. From behind they deal 35% more."},
 		{"id": "ember_knife", "title": "Ember Knife", "shape": S.BOLT, "damage": 90.0, "windup": 0.2, "recover": 0.14,
 			"cooldown": 7.0, "walk": 0.7, "reach": 17.0, "speed": 42.0, "width": 0.35, "slow": 0.35, "slow_t": 1.8, "tag": "seam",
@@ -154,7 +154,7 @@ const ABILITIES := {
 			"clip": "Sword_Dash", "clip_at": 0.3, "text": "A long, deadly rush. It hits harder the more health the champion has lost, up to double."},
 	],
 	"chainbound": [
-		{"id": "pactlash", "title": "Pactlash", "shape": S.ARC, "basic": true, "damage": 72.0, "windup": 0.24, "recover": 0.18,
+		{"id": "pactlash", "title": "Pactlash", "shape": S.ARC, "basic": true, "damage": 75.0, "windup": 0.24, "recover": 0.18,
 			"cooldown": 0.85, "walk": 0.8, "reach": 5.0, "arc": 70.0, "ai": "close",
 			"clip": "Sword_Regular_A", "clip_at": 0.2, "text": "Crack the chain in front of you. It reaches farther than a sword."},
 		{"id": "debt_collector", "title": "Debt Collector", "shape": S.BOLT, "damage": 80.0, "windup": 0.3, "recover": 0.3,
@@ -198,9 +198,9 @@ const VOWS := {
 	"thorns": {"title": "Vow of Thorns", "gain": "Return 16% of the damage champions deal to you.", "price": "Deal 6% less damage.", "thorns": 0.16, "damage": 0.94},
 	"defiance": {"title": "Vow of Defiance", "gain": "Falling below 35% health grants a shield. Once every 40 seconds.", "price": "Lose 6% health.", "defy": 0.35, "hp": 0.94},
 	# Vows of one champion. Each rewrites an ability (`slot` and `patch`), so a kit grows its own way.
-	"avalanche": {"title": "Vow of the Avalanche", "champion": "oathwarden", "slot": 1, "gain": "Shield Rush goes farther and briefly stuns everyone in its way.", "price": "It returns 3 seconds later.",
+	"avalanche": {"title": "Vow of the Avalanche", "champion": "oathwarden", "slot": 1, "gain": "Breach goes farther and briefly stuns everyone in its way.", "price": "It returns 3 seconds later.",
 		"patch": {"tag": "plough", "reach": 11.0, "width": 1.1, "stun": 0.55, "cooldown": 14.0}},
-	"verdict": {"title": "Vow of the Verdict", "champion": "oathwarden", "slot": 3, "gain": "Judgement strikes all around you and stuns.", "price": "It hits 35% softer.",
+	"verdict": {"title": "Vow of the Verdict", "champion": "oathwarden", "slot": 3, "gain": "Clear the Hall strikes all around you and stuns.", "price": "It hits 35% softer.",
 		"patch": {"arc": 360.0, "stun": 0.4, "push": 2.5, "damage": 91.0}},
 	"three_clauses": {"title": "Vow of Three Clauses", "champion": "ruinscribe", "slot": 2, "gain": "Unmaking Lance splits into three.", "price": "Each lance hits a third softer.",
 		"patch": {"fan": 3, "fan_gap": 9.0, "damage": 67.0}},

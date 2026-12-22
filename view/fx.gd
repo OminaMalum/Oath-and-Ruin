@@ -14,7 +14,7 @@ static func shader(name: String) -> ShaderMaterial:
 	m.shader = load("res://view/shaders/%s.gdshader" % name)
 	m.set_shader_parameter("brush", load("res://assets/stage/tex/brush.jpg"))
 	# A tween can only move a parameter that has been set once.
-	for pair: Array in [["fill", 0.0], ["fade", 1.0], ["t", 0.0]]:
+	for pair: Array in [["fill", 0.0], ["fade", 1.0], ["t", 0.0], ["open", 1.0], ["heat", 1.0]]:
 		m.set_shader_parameter(pair[0], pair[1])
 	return m
 
@@ -232,6 +232,71 @@ func ring(at: Vector3, radius: float, c: Color, seconds := 0.45) -> void:
 	t.tween_property(mat(n), "shader_parameter/fade", 0.0, seconds).from(1.0).set_ease(Tween.EASE_IN)
 
 
+## A fan of hot splinters thrown on by a hard blow.
+func sparks(at: Vector3, way: Vector3, c: Color) -> void:
+	burst(at, Color(1.0, 0.72, 0.36), 26, 13.0, 0.055, 0.34, way + Vector3(0, 0.25, 0), 28.0, 16.0)
+	burst(at, c.lightened(0.5), 8, 3.0, 0.22, 0.16)
+
+
+## Slabs of old iron that stand up out of the floor in a ring, then sink.
+func palisade(at: Vector3, radius: float, count: int, stay: float, c: Color) -> void:
+	for i in count:
+		var a := i * TAU / count
+		var n := Node3D.new()
+		var tall := randf_range(1.7, 2.5)
+		for part: Array in [[Vector3(1.15, tall, 0.16), Vector3(0, tall * 0.5, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.72, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.28, 0), false], [Vector3(0.10, 0.34, 0.18), Vector3(0, tall * 0.5, 0), true]]:
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = part[0]
+			b.material = Stage.glow(c, 3.0) if part[2] else _iron()
+			m.mesh = b
+			m.position = part[1]
+			n.add_child(m)
+		n.rotation = Vector3(randf_range(-0.10, 0.10), a, randf_range(-0.08, 0.08))
+		_sprout(n, at + Vector3(sin(a), 0, cos(a)) * radius, stay + randf() * 0.25, tall + 0.2, 0.09 + 0.05 * randf())
+
+
+static func _iron() -> StandardMaterial3D:
+	if not _cache.has("iron"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://assets/figures/surface_metal.png")
+		m.albedo_color = Color(0.30, 0.29, 0.30)
+		m.metallic = 0.7
+		m.roughness = 0.55
+		m.uv1_triplanar = true
+		_cache["iron"] = m
+	return _cache["iron"]
+
+
+## Ground that stays broken for a while. A furrow runs along yaw, a star does not care.
+func scar(at: Vector3, radius: float, c: Color, yaw := 0.0, furrow := false, stay := 3.5) -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE * radius * 2.0
+	var m := shader("scar")
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("seed", randf() * 50.0)
+	m.set_shader_parameter("furrow", 1.0 if furrow else 0.0)
+	q.material = m
+	var n := MeshInstance3D.new()
+	n.mesh = q
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.rotation.y = yaw
+	_for(n, Vector3(at.x, 0.045 + randf() * 0.01, at.z), stay + 0.8)
+	var t := n.create_tween()
+	t.tween_property(m, "shader_parameter/open", 1.0, 0.12).from(0.25).set_ease(Tween.EASE_OUT)
+	t.tween_property(m, "shader_parameter/heat", 0.0, stay * 0.5).from(1.0)
+	t.tween_interval(stay * 0.5)
+	t.tween_property(m, "shader_parameter/fade", 0.0, 0.7)
+
+
+## The floor gives way: cracks, stones in the air and a skirt of dust.
+func shatter(at: Vector3, power: float, c: Color, yaw := 0.0, furrow := false) -> void:
+	scar(at, 1.3 + power * 1.5, c, yaw, furrow)
+	add_child(Shards.make(at + Vector3(0, 0.15, 0), Stage.rock(), int(6 + power * 10), 3.5 + power * 2.5, 0.20 + power * 0.10, 1.4))
+	dust(at, int(12 + power * 14), 1.4 + power * 0.8, 3.5 + power * 2.5)
+	burst(at + Vector3(0, 0.1, 0), Color(1.0, 0.66, 0.32), int(14 + power * 20), 7.0 + power * 4.0, 0.07, 0.45, Vector3.UP, 75.0, 14.0)
+
+
 ## A sweep of `arc` degrees at the height of a weapon. flip swings the other way.
 func slash(at: Vector3, yaw: float, reach: float, arc: float, c: Color, seconds := 0.24, flip := false, tilt := 0.0) -> void:
 	var st := SurfaceTool.new()
@@ -297,26 +362,26 @@ static func bubble(radius: float, c: Color) -> MeshInstance3D:
 	return n
 
 
-## A heater shield, curved round the body it guards. UVs run edge to edge.
-static func shield() -> ArrayMesh:
-	if _cache.has("shield"):
-		return _cache["shield"]
+## A door leaf, bowed round the body it guards. UVs run edge to edge.
+static func leaf() -> ArrayMesh:
+	if _cache.has("leaf"):
+		return _cache["leaf"]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 10
+	var rows := 2
 	var at := func(i: int, j: int) -> void:
 		var y := i / float(rows)
-		var half := 0.33 * (1.0 if y < 0.35 else sqrt(maxf(0.0, 1.0 - pow((y - 0.35) / 0.65, 2.0))))
+		var half := 0.30
 		var x := (j / 4.0 - 0.5) * 2.0
 		st.set_uv(Vector2(j / 4.0, y))
-		st.add_vertex(Vector3(x * half, 0.5 - y * 1.05, -x * x * half * 0.4))
+		st.add_vertex(Vector3(x * half, 0.55 - y * 1.25, -x * x * half * 0.4))
 	for i in rows:
 		for j in 4:
 			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
 				at.call(i + c.x, j + c.y)
 	st.generate_normals()
-	_cache["shield"] = st.commit()
-	return _cache["shield"]
+	_cache["leaf"] = st.commit()
+	return _cache["leaf"]
 
 
 static func pane(c: Color) -> ShaderMaterial:

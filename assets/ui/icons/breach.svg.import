@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq4nggp6y1en0"
-path="res://.godot/imported/shield_rush.svg-e5f282ea5e6b5a8beadb4589d91690c3.ctex"
+uid="uid://cs1cdh8xb3vou"
+path="res://.godot/imported/breach.svg-8ec553e7c58940c1b92b88399239d30e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/shield_rush.svg"
-dest_files=["res://.godot/imported/shield_rush.svg-e5f282ea5e6b5a8beadb4589d91690c3.ctex"]
+source_file="res://assets/ui/icons/breach.svg"
+dest_files=["res://.godot/imported/breach.svg-8ec553e7c58940c1b92b88399239d30e.ctex"]
 
 [params]
 

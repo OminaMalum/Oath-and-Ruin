@@ -30,6 +30,12 @@ var _stone: Node3D
 var _step_t := 0.0
 var _gone := -1.0
 var _heal_ready := true
+var _combo := 0
+var _combo_t := 0.0
+var _stunned := false
+var _reel_t := 0.0
+var _shove := Vector3.ZERO  ## What is left of the blow that killed it.
+var _scrape: GPUParticles3D
 var _leap := 1.0  ## Share of a jump that is done.
 var _leap_time := 1.0
 var _leap_high := 0.0
@@ -105,6 +111,14 @@ func tick(alpha: float, delta: float) -> void:
 		_gone += delta
 		if not u.is_champion() and not u.is_structure() and _gone > 2.6:
 			position.y -= delta * 0.5
+		elif _shove != Vector3.ZERO:
+			_shove.y -= 16.0 * delta
+			position += _shove * delta
+			if position.y <= 0.0:
+				if _shove.y < -3.0:
+					fx.dust(Vector3(position.x, 0.2, position.z), 8, 1.1, 2.0)
+				position.y = 0.0
+				_shove = Vector3(_shove.x, 0.0, _shove.z).move_toward(Vector3.ZERO, delta * 14.0)
 		if figure:
 			figure.stride(Vector2.ZERO, delta)
 		_shine(delta)
@@ -127,7 +141,11 @@ func tick(alpha: float, delta: float) -> void:
 	var right := Vector2(-fwd.y, fwd.x)
 	figure.stride(Vector2(_vel.dot(right), _vel.dot(fwd)) if u.dash_left <= 0.0 else Vector2.ZERO, delta)
 	_bow(delta)
+	_combo_t -= delta
+	_reel_t -= delta
 	_steps(delta)
+	if u.key == "oathwarden":
+		_drag_iron()
 	_status(delta)
 	_shine(delta)
 
@@ -181,7 +199,28 @@ func _steps(delta: float) -> void:
 			fx.dust(position, 6, 1.0, 1.5)
 
 
+## The great blade is too heavy to carry, so on the run it cuts the floor.
+func _drag_iron() -> void:
+	if _scrape == null:
+		_scrape = Fx.particles("spark", 26, 0.32, 0.05, Color(1.0, 0.62, 0.25), 3.0)
+		_scrape.one_shot = false
+		_scrape.local_coords = false
+		_scrape.emitting = false
+		_scrape.top_level = true
+		add_child(_scrape)
+	var tip: Vector3 = figure.blade(0)[1]
+	_scrape.global_position = Vector3(tip.x, 0.08, tip.z)
+	_scrape.emitting = tip.y < 0.55 and _vel.length() > 3.0 and u.acting == null and u.alive
+
+
 func _status(delta: float) -> void:
+	if figure and u.is_champion():
+		var held := u.stun_t > 0.12 and u.dash_left <= 0.0
+		if held and not _stunned:
+			figure.act("broken", 1.0, 1.0, false, 1.0, true)
+		elif _stunned and not held:
+			figure.stop_act()
+		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
 		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.75))
 		b.position.y = height * 0.5
@@ -196,8 +235,8 @@ func _status(delta: float) -> void:
 			for i in 3:
 				var s := MeshInstance3D.new()
 				var q := PrismMesh.new()
-				q.size = Vector3(0.16, 0.16, 0.06)
-				q.material = Stage.glow(Color(1.0, 0.85, 0.4), 3.0)
+				q.size = Vector3(0.12, 0.17, 0.05)
+				q.material = Stage.glow(Color(1.0, 0.68, 0.22), 1.3)
 				s.mesh = q
 				s.position = Vector3(cos(i * TAU / 3), 0, sin(i * TAU / 3)) * 0.42
 				ring.add_child(s)
@@ -206,7 +245,7 @@ func _status(delta: float) -> void:
 		var r := Fx.mark(0.8, Color(0.85, 0.7, 1.0, 0.6), 4)
 		r.position.y = 0.08
 		return r)
-	_ward = _keep(_ward, u.guard_t > 0.0, _ash if u.key == "ashrunner" and u.haste_t > 0.0 else _shields)
+	_ward = _keep(_ward, u.guard_t > 0.0, _ash if u.key == "ashrunner" and u.haste_t > 0.0 else _doors)
 	_embers = _keep(_embers, u.ember_t > 0.0, _burning)
 	if _ward and _ward.get_child_count() > 1:
 		_ward.rotation.y += delta * 1.7
@@ -218,16 +257,16 @@ func _status(delta: float) -> void:
 		Fx.mat(_aura).set_shader_parameter("fade", 2.2 if u.guard_t > 0.0 else (0.3 if mine else 1.0))
 
 
-## Five shields of light that walk round a guarded body.
-func _shields() -> Node3D:
+## Four doors of light that walk round a guarded body.
+func _doors() -> Node3D:
 	var n := Node3D.new()
-	var c := Fx.shield()
-	for i in 5:
+	var c := Fx.leaf()
+	for i in 4:
 		var s := MeshInstance3D.new()
 		s.mesh = c
 		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36))
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := i * TAU / 5.0
+		var a := i * TAU / 4.0
 		s.position = Vector3(sin(a), 0, cos(a)) * 1.05
 		s.rotation.y = a
 		n.add_child(s)
@@ -303,25 +342,62 @@ func begin(a: Ability) -> void:
 	if a.clip == "bow":
 		_bow_t = 0.001
 		_bow_lead = a.windup
-		return
-	var clip := a.clip
-	var at := a.clip_at
-	if a.id == "twin_knives":
-		cut = not cut
-		clip = "Sword_Regular_B" if cut else "Sword_Regular_A"
+	var own := _own_move(a)
+	if figure.has_clip(own):
+		# Our own moves are posed to the ability's timing, so they run as they are.
+		figure.act(own, 1.0, 1.0, false, 1.0, own in WHOLE or a.walk <= 0.4)
+		_cut_air(own, a)
+	elif a.clip != "bow":
+		figure.act(a.clip, a.clip_at, a.windup)
+
+
+## Moves that take the whole body, so running legs never cut into them.
+const WHOLE: Array[String] = ["doorsteel_3", "knives_4", "ember_knife", "ash_veil", "hunters_roll", "fold_step"]
+## How many steps each basic attack has before it starts over.
+const COMBO := {"twin_knives": ["knives", 4], "pactlash": ["lash", 2], "longbow": ["longbow", 2]}
+
+
+func _own_move(a: Ability) -> String:
 	if a.tag == "third_swing":
-		clip = ["Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C"][u.swing - 1]
-		at = [0.2, 0.22, 0.62][u.swing - 1]
-	figure.act(clip, at, a.windup)
-	if a.shape == Ability.Shape.DASH and a.tag == "free_dash":
-		figure.follow_through(3.0)
+		return "%s_%d" % [a.id, maxi(u.swing, 1)]
+	if a.id == "clear_the_hall" and a.arc >= 360.0:
+		return "clear_round"
+	if a.id == "arcane_bolt":
+		cut = not cut
+		return "arcane_bolt" if cut else "arcane_bolt_2"
+	if COMBO.has(a.id):
+		_combo = _combo % int(COMBO[a.id][1]) + 1 if _combo_t > 0.0 else 1
+		_combo_t = 1.6
+		cut = _combo % 2 == 0
+		return "%s_%d" % [COMBO[a.id][0], _combo]
+	return a.id
+
+
+## A weapon that swings draws its own path.
+func _cut_air(clip: String, a: Ability) -> void:
+	if not Figure.BLADE.has(u.key) or a.shape == Ability.Shape.NOVA or clip == "breach" or not is_inside_tree():
+		return
+	for i in (Figure.BLADE[u.key] as Array).size():
+		var s := Sweep.make(figure.blade.bind(i), Color(1.0, 0.86, 0.62) if u.key == "oathwarden" else Battle.HUE[u.key], a.windup + 0.28)
+		fx.add_child(s)
 
 
 func release(a: Ability) -> void:
 	if figure == null:
 		_heart.create_tween().tween_property(_heart, "scale", Vector3.ONE, 0.18)
-	elif a.clip != "bow":
-		figure.follow_through(3.0 if a.tag == "free_dash" else 1.15)
+	elif a.clip != "bow" and not u.is_champion():
+		figure.follow_through(1.15)
+
+
+func hauled() -> void:
+	if figure and u.is_champion():
+		figure.act("hauled", 1.0, 1.0, false, 1.0, true)
+
+
+## The far end of a throw: the whole body goes the other way.
+func heave() -> void:
+	if figure and u.is_champion():
+		figure.act("heave", 1.0, 1.0, false, 1.0, true)
 
 
 func broken() -> void:
@@ -340,11 +416,20 @@ func hit(from: Vector3, heavy: bool) -> void:
 		_overlay(_white)
 	if figure and u.kind != Unit.Kind.COLOSSUS:
 		var d := (position - from).normalized().rotated(Vector3.UP, -_yaw)
-		figure.posture.kick(Vector2(d.x, -d.z) * (5.5 if heavy else 3.0))
+		figure.posture.kick(Vector2(d.x, -d.z) * (6.5 if heavy else 3.0))
+		if heavy and u.is_champion() and u.alive and u.acting == null and u.dash_left <= 0.0 and not _stunned and _reel_t <= 0.0:
+			_reel_t = 0.9
+			var side := "stagger_front" if d.z > 0.0 else "stagger_back"
+			if absf(d.x) > absf(d.z):
+				side = "stagger_right" if d.x < 0.0 else "stagger_left"
+			figure.act(side, 1.0, 1.0)
 
 
-func fall() -> void:
+func fall(blow := Vector3.ZERO) -> void:
 	_gone = 0.0
+	_shove = blow
+	if _scrape:
+		_scrape.emitting = false
 	for n: Node3D in [_bubble, _mark, _stars, _aura]:
 		if n:
 			n.visible = false
@@ -395,6 +480,8 @@ func fall() -> void:
 
 func revive() -> void:
 	_gone = -1.0
+	_shove = Vector3.ZERO
+	_stunned = false
 	position.y = 0.0
 	position = Vector3(u.pos.x, 0, u.pos.y)
 	_vel = Vector2.ZERO

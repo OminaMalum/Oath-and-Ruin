@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8rwcfmkueycr"
-path="res://.godot/imported/judgement.svg-119a7e9dfad700b2f1ccfabe55cdc0f4.ctex"
+uid="uid://dntcox18evagn"
+path="res://.godot/imported/doorsteel.svg-422a6523b613e1022be54085af884564.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/judgement.svg"
-dest_files=["res://.godot/imported/judgement.svg-119a7e9dfad700b2f1ccfabe55cdc0f4.ctex"]
+source_file="res://assets/ui/icons/doorsteel.svg"
+dest_files=["res://.godot/imported/doorsteel.svg-422a6523b613e1022be54085af884564.ctex"]
 
 [params]
 
