@@ -21,7 +21,7 @@ var autoplay := false
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
-var _thin := false
+var _thin := ""
 var camera: Camera3D
 var views := {}
 ## Slot whose reach is being shown, or -1.
@@ -41,6 +41,7 @@ var pinged := {}  ## The last call by our side: its spot, kind and age.
 var _yaw := 0.0
 var _pitch := START_PITCH
 var _arm := ARM
+var _side := PIVOT.x
 var _snap := false
 var _heat := 0.0  ## Rises with blows between champions near the player.
 var _fighting := false
@@ -355,9 +356,14 @@ func follow(u: Unit) -> void:
 	_settle()
 
 
+## The Colossus that matters now: the one that marches, else the wild one.
+func boss() -> Unit:
+	return world.marching if world.marching else world.colossus
+
+
 ## The Colossus is close enough to matter: its own bar goes up.
 func boss_near() -> bool:
-	var c := world.colossus
+	var c := boss()
 	return c != null and c.alive and not opening and _over < 0.0 and c.pos.distance_to(me.pos) < 24.0
 
 
@@ -384,18 +390,26 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 		arm = 7.5
 	var turn := Basis(Vector3.UP, _yaw)
 	var tilt := turn * Basis(Vector3.RIGHT, _pitch)
-	var pivot := focus + Vector3(0, PIVOT.y, 0) + turn * Vector3(PIVOT.x, 0, 0)
-	# The arm never shortens for a wall. Whatever stands in the way thins out
-	# instead (step_aside.gdshaderinc), so the view of a fight stays the same.
-	_arm = arm if _snap else lerpf(_arm, arm, 1.0 - exp(-4.0 * delta))
+	# The eye looks over the right shoulder, less so with a wall at that side.
+	var out := PIVOT.x
+	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out) < 0.25:
+		out -= 0.1
+	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-8.0 * delta))
+	var pivot := focus + Vector3(0, PIVOT.y, 0) + turn * Vector3(_side, 0, 0)
+	# The arm shortens for a wall. What still gets between while it moves
+	# opens up instead (step_aside.gdshaderinc).
+	if _over < 0.0 and not opening:
+		arm = _clear_arm(pivot, tilt.z, arm)
+	_arm = arm if _snap else lerpf(_arm, arm, 1.0 - exp((-14.0 if arm < _arm else -2.5) * delta))
 	_snap = false
 	var pos := pivot + tilt.z * _arm
 	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
 	var deep := clampf(0.4 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
-	if _thin != (_over < 0.0 and not opening):
-		_thin = not _thin
-		Figure.thin(_thin)
+	var solid := me.key if _over < 0.0 and not opening else ""
+	if _thin != solid:
+		_thin = solid
+		Figure.thin(solid != "", solid)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	_kick_v += (-_kick * 190.0 - _kick_v * 19.0) * minf(delta, 0.03)
@@ -406,6 +420,19 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake + _kick.y * 0.35, sin(t * 53.0 + 1.0) * 0.022 * k - _kick.x * 0.30, sin(t * 41.0 + 2.0) * 0.016 * k - _kick.x * 0.25))
 	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 9.0 * me.run) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
+
+
+## The longest arm, up to `want`, that does not reach through a wall.
+func _clear_arm(pivot: Vector3, back: Vector3, want: float) -> float:
+	var far := 0.4
+	while far < want:
+		var p := pivot + back * far
+		if p.y > 5.5:
+			return want
+		if Field.clearance(Vector2(p.x, p.z)) < 0.22:
+			return maxf(far - 0.15, 2.4)
+		far += 0.15
+	return want
 
 
 ## Which way the view is thrown by your own moves: right, up. Alternating blows alternate.
@@ -511,11 +538,15 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		"tower_shot":
 			length = 3.4
 			width = 0.42
+		"longbow":
+			length = 4.6
+			width = 0.10
 		"arcane_bolt":
-			width = 0.2
+			length = 1.6
+			width = 0.13
 		"wick_spark":
-			length = 1.3
-			width = 0.26
+			length = 0.9
+			width = 0.16
 		"ember_knife":
 			length = 2.4
 			width = 0.22
@@ -527,15 +558,18 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 	n.add_child(Fx.streak(length, width, hue))
 	var body := MeshInstance3D.new()
 	if arrow:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.0
-		c.bottom_radius = 0.022
-		c.height = 0.85
-		c.radial_segments = 5
-		body.mesh = c
-		body.rotation.x = -PI / 2
-		body.position.z = 0.3
-		body.material_override = Stage.glow(Color(0.85, 0.8, 0.6), 0.5)
+		body.mesh = Fx.arrow()
+		if b.ability.id == "heartseeker" or big:
+			body.scale = Vector3.ONE * 1.35
+	elif b.ability.id == "arcane_bolt":
+		# A shard of a broken word, turning as it flies.
+		body.mesh = Fx.glyph()
+		body.material_override = Stage.glow(hue, 1.5)
+		body.scale = Vector3.ONE * (1.5 if big else 1.0)
+		body.create_tween().set_loops().tween_property(body, "rotation:z", TAU, 0.5).from(0.0)
+	elif b.ability.id == "wick_spark":
+		# A lick of flame off the lantern.
+		n.add_child(Fx.flame(0.75 if not big else 1.1))
 	else:
 		var s := SphereMesh.new()
 		s.radius = width * 0.75
@@ -544,7 +578,7 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		s.rings = 6
 		body.mesh = s
 		body.rotation.x = PI / 2
-		body.material_override = Stage.glow(hue.lightened(0.45), 4.0)
+		body.material_override = Stage.glow(hue.lightened(0.15), 1.6)
 		if b.ability.id == "searing_light":
 			# A small sun: a hot core with a corona, not a ball.
 			body.scale = Vector3.ONE * 0.42
@@ -600,6 +634,8 @@ func _on_event(what: String, d: Dictionary) -> void:
 			var v := UnitView.make(u, fx, sounds)
 			views[u.id] = v
 			add_child(v)
+			if u.kind == Unit.Kind.COLOSSUS:
+				v.stepped.connect(func(at: Vector3) -> void: shake(0.32, at))
 		"bolt":
 			_make_bolt(d.bolt, d.big)
 		"bolt_end":
@@ -637,9 +673,13 @@ func _on_event(what: String, d: Dictionary) -> void:
 				_settle()
 		"zone":
 			var z: World.Zone = d.zone
-			var mode: int = {"bramble": 1, "thornstorm": 1, "colossus_slam": 4}.get(z.ability.id, 0)
-			var hue := Color(0.55, 0.95, 0.88) if z.team == me.team else Color(1.0, 0.42, 0.2)
-			var m := Fx.mark(z.ability.radius, hue, mode)
+			var by := world.unit(z.owner)
+			var mode: int = {"thornwright": 1, "colossus": 4, "chainbound": 5, "lanternkeeper": 6}.get(by.key if by else "", 0)
+			# The rim is the team's, the sign inside is the champion's. Our own
+			# are faint, because only theirs have to be stepped out of.
+			var ours := z.team == me.team
+			var m := Fx.mark(z.ability.radius, Color(0.45, 0.92, 0.86, 0.55) if ours else Color(1.0, 0.40, 0.18, 1.0), mode)
+			Fx.mat(m).set_shader_parameter("sign_hue", HUE.get(by.key if by else "", Color.WHITE))
 			m.position = Vector3(z.pos.x, 0.06, z.pos.y)
 			add_child(m)
 			m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, z.ability.delay).from(0.0)
@@ -693,6 +733,24 @@ func _on_event(what: String, d: Dictionary) -> void:
 		"seam":
 			var v: UnitView = views[d.unit.id]
 			fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 16, 7.0, 0.1, 0.4)
+		"slip":
+			var v: UnitView = views[d.unit.id]
+			var way := Vector3(d.way.x, 0, d.way.y)
+			fx.dust(v.position + Vector3(0, 0.15, 0) - way * 0.3, 7, 0.9, 2.0)
+			if d.unit.key == "thornwright":
+				v.leap(d.far / d.pace + 0.08, 0.42)
+				sounds.at("dash", v.position, -14.0, 1.5)
+			elif d.far > 1.2:
+				sounds.at("dash", v.position, -8.0, 1.6)
+				var w := Wake.make(v, HUE[d.unit.key])
+				add_child(w)
+				w.create_tween().tween_property(w, "running", false, 0.0).set_delay(d.far / d.pace)
+		"rally":
+			for u in world.units:
+				if u.alive and u.team == d.team and u.kind == Unit.Kind.MINION and views.has(u.id):
+					fx.lift(views[u.id], Fx.GOLD, 5, 0.7)
+			if d.team == me.team:
+				sounds.ear("horn_ally", -15.0, 1.3)
 		"echo":
 			var p := Vector3(d.at.x, 0.8, d.at.y)
 			fx.ring(p, 3.2, Fx.GOLD, 0.35)
@@ -709,6 +767,12 @@ func _on_event(what: String, d: Dictionary) -> void:
 			var v: UnitView = views[d.unit.id]
 			fx.lift(v, Color(1.0, 0.5, 0.3), 40, 1.3)
 			fx.ring(v.position, 2.6, Fx.GOLD, 0.6)
+			if Kits.VOWS[d.vow].has("great"):
+				fx.beam(v.position + Vector3(0.1, 14, 0), v.position, 0.7, HUE[d.unit.key], 0.9)
+				fx.scar(v.position, 2.6, HUE[d.unit.key])
+				shake(0.4, v.position)
+				if d.vow == "giant":
+					v.grow(1.16)
 			if d.unit == me:
 				sounds.ear("upgrade", -6.0)
 		"plea":
@@ -816,6 +880,19 @@ func _on_begin(u: Unit, a: Ability) -> void:
 		v.add_child(p)
 		p.global_position = v.muzzle()
 		get_tree().create_timer(a.windup, false).timeout.connect(p.queue_free)
+	if u.key == "ruinscribe" and not a.basic and a.windup >= 0.2:
+		# The clause is written in the air before it is spoken.
+		var wide := {"unmaking_word": 1.7, "unmaking_lance": 1.15}.get(a.id, 0.8) as float
+		var seal := Fx.mark(wide, Color(hue, 0.9), 0)
+		Fx.mat(seal).set_shader_parameter("sign_hue", hue.lightened(0.3))
+		seal.rotation.x = PI / 2
+		seal.position = Vector3(0, 1.35, 0) + Vector3(0, 0, 1.1)
+		v.figure.add_child(seal)
+		var t := seal.create_tween()
+		t.tween_property(seal, "scale", Vector3.ONE, a.windup * 0.7).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_interval(a.windup * 0.3)
+		t.tween_property(Fx.mat(seal), "shader_parameter/fade", 0.0, 0.18)
+		t.tween_callback(seal.queue_free)
 	match a.id:
 		"heartseeker":
 			sounds.at("cast_arrow", v.position, -4.0, 0.6)
@@ -1027,17 +1104,17 @@ func _on_burst(z: World.Zone) -> void:
 	match a.id:
 		"binding_glyph":
 			fx.ring(at, a.radius, hue)
-			fx.spikes(at, a.radius, Color(0.42, 0.22, 0.78), 13, 0.35, 1.5, true)
+			fx.spikes(at, a.radius, Color(0.42, 0.22, 0.78), 9, 0.35, 1.7, true)
 			fx.burst(at, hue, 34, 7.0, 0.14, 0.6, Vector3.UP, 40.0, 5.0)
 			fx.flash(at + Vector3(0, 1, 0), hue, 5.0, 8.0, 0.3)
 			sounds.at("area_land", at, -3.0)
 		"unmaking_word":
 			fx.ring(at, a.radius * 1.2, hue, 0.7)
 			fx.ring(at, a.radius * 0.7, hue.lightened(0.4), 0.45)
-			fx.spikes(at, a.radius, Color(0.38, 0.16, 0.74), 30, 0.7, 2.6, true)
+			fx.spikes(at, a.radius, Color(0.38, 0.16, 0.74), 18, 0.7, 3.6, true)
 			fx.beam(at + Vector3(0.2, 15, 0), at, 2.2, hue, 0.7)
 			fx.burst(at, hue, 70, 13.0, 0.22, 0.9, Vector3.UP, 60.0, 7.0)
-			fx.flash(at + Vector3(0, 2, 0), hue, 11.0, 15.0, 0.6)
+			fx.flash(at + Vector3(0, 2, 0), hue, 6.0, 13.0, 0.4)
 			sounds.at("area_land", at, 4.0, 0.6)
 			sounds.at("cast_heavy", at, 2.0, 0.6)
 			shake(0.85, at)
@@ -1150,7 +1227,9 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		sounds.at("cast_heavy", v.position, 0.0, 1.2)
 		shake(0.4, v.position)
 	elif a.id == "threshold":
-		var front := v.position - v.figure.global_basis.z * 0.55
+		var ahead := Vector3(u.facing().x, 0, u.facing().y)
+		var front := v.position + ahead * 1.5
+		fx.door(front, atan2(ahead.x, ahead.z), 1.3, hue)
 		fx.shatter(front, 0.5, hue)
 		sounds.at("area_land", front, -3.0, 1.15)
 		sounds.at("ward_rise", v.position, -4.0)
@@ -1211,7 +1290,7 @@ func _on_hit(d: Dictionary) -> void:
 		return
 	var from := Vector3(by.pos.x, 0, by.pos.y)
 	var heavy: bool = d.big or not a.basic
-	v.hit(from, heavy)
+	v.hit(from, heavy, float(d.amount) / v.u.max_hp)
 	var at := v.chest()
 	if v.u.is_structure():
 		at = v.position + (from - v.position).normalized() * v.u.radius + Vector3(0, 1.4, 0)
@@ -1219,10 +1298,10 @@ func _on_hit(d: Dictionary) -> void:
 	var near := at.distance_squared_to(camera.position) < 900.0 if camera else false
 	if near:
 		var dir := (at - from).normalized()
-		fx.burst(at, hue.lightened(0.3), 20 if heavy else 9, 8.0 if heavy else 5.0, 0.09, 0.32, dir + Vector3(0, 0.4, 0), 50.0)
+		fx.burst(at, hue, 20 if heavy else 9, 8.0 if heavy else 5.0, 0.09, 0.32, dir + Vector3(0, 0.4, 0), 50.0)
 		if by.is_champion() or v.u == me:
-			fx.flash(at, hue, 2.2 if heavy else 1.0, 4.0, 0.14)
-	if heavy and by.is_champion() and v.u.is_champion() and a.shape != Ability.Shape.ZONE:
+			fx.flash(at, hue, 1.3 if heavy else 0.6, 4.0, 0.14)
+	if heavy and by.is_champion() and v.u.is_champion() and (a.shape != Ability.Shape.ZONE or float(d.amount) > v.u.max_hp * 0.07):
 		# The heavier the blow, the longer both bodies hang on it.
 		var stop := clampf(0.06 + float(d.amount) / v.u.max_hp * 0.5, 0.08, 0.16)
 		v.figure.bite(stop)

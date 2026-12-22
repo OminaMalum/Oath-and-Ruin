@@ -21,7 +21,7 @@ const HOURS := [
 		"zenith": Color(0.23, 0.38, 0.55), "middle": Color(0.60, 0.68, 0.72), "horizon": Color(0.98, 0.80, 0.58), "cloud_lit": Color(1.0, 0.90, 0.78), "cloud_dark": Color(0.50, 0.50, 0.60), "exposure": 1.0, "fire": 1.0},
 	{"name": "Dusk", "tilt": -23.0, "sun": Color(1.0, 0.68, 0.46), "power": 2.1, "fill": Color(0.60, 0.58, 0.78), "fill_power": 0.70, "fog": Color(0.70, 0.46, 0.46),
 		"zenith": Color(0.13, 0.15, 0.36), "middle": Color(0.52, 0.36, 0.52), "horizon": Color(1.0, 0.55, 0.30), "cloud_lit": Color(1.0, 0.58, 0.44), "cloud_dark": Color(0.30, 0.24, 0.42), "exposure": 1.05, "fire": 1.7},
-	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.56, "fog": Color(0.22, 0.27, 0.29),
+	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.72, "fog": Color(0.22, 0.27, 0.29),
 		"zenith": Color(0.03, 0.065, 0.11), "middle": Color(0.09, 0.15, 0.19), "horizon": Color(0.27, 0.36, 0.38), "cloud_lit": Color(0.40, 0.46, 0.48), "cloud_dark": Color(0.07, 0.095, 0.11), "exposure": 1.06, "fire": 3.0},
 ]
 
@@ -178,12 +178,12 @@ static func _material(name: String, owner_name: String) -> Material:
 		"Bark_TwistedTree", "Bark_DeadTree":
 			return _plain("bark_twisted.jpg", Color(0.72, 0.62, 0.55))
 		"Leaves_NormalTree":
-			var seasons := {"CommonTree_1": [Color(0.50, 0.14, 0.04), Color(0.92, 0.46, 0.09)], "CommonTree_3": [Color(0.55, 0.26, 0.04), Color(0.95, 0.68, 0.16)], "CommonTree_5": [Color(0.42, 0.08, 0.05), Color(0.80, 0.24, 0.08)]}
+			var seasons := {"CommonTree_1": [Color(0.38, 0.27, 0.05), Color(0.84, 0.66, 0.20)], "CommonTree_3": [Color(0.30, 0.30, 0.06), Color(0.72, 0.66, 0.24)], "CommonTree_5": [Color(0.26, 0.15, 0.13), Color(0.58, 0.40, 0.30)]}
 			return leaf("leaf_common.png", seasons[owner_name][0], seasons[owner_name][1], 8.0)
 		"Leaves_TwistedTree":
 			if owner_name == "Bush_Common":
 				return leaf("leaf_twisted.png", Color(0.16, 0.20, 0.06), Color(0.55, 0.48, 0.14), 1.6, 0.05)
-			return leaf("leaf_twisted.png", Color(0.48, 0.08, 0.05), Color(0.88, 0.34, 0.10), 16.0, 0.2)
+			return leaf("leaf_twisted.png", Color(0.34, 0.20, 0.06), Color(0.80, 0.58, 0.20), 16.0, 0.2)
 		"Leaves_Pine":
 			return leaf("leaf_pine.png", Color(0.05, 0.10, 0.08), Color(0.17, 0.27, 0.15), 7.5, 0.08)
 		"Leaves":

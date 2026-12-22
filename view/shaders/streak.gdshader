@@ -11,7 +11,7 @@ void fragment() {
 	float body = 1.0 - smoothstep(0.0, w, x);
 	float n = texture(brush, vec2(UV.x * 0.4, UV.y * 0.6 - TIME * 2.5)).r;
 	float a = body * body * (1.0 - UV.y) * mix(0.6, 1.3, n) * smoothstep(0.0, 0.04, UV.y);
-	ALBEDO = mix(tint.rgb, vec3(1.0), pow(body, 6.0) * (1.0 - UV.y) * hot) * 2.0;
+	ALBEDO = mix(tint.rgb, vec3(1.0), pow(body, 6.0) * (1.0 - UV.y) * hot * 0.45) * 1.5;
 	// Light the camera stands in thins out, so a blow never blinds the player.
 	ALPHA = clamp(a, 0.0, 1.0) * fade * tint.a * smoothstep(1.0, 7.0, -VERTEX.z);
 }

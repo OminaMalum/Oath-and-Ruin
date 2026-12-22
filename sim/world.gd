@@ -7,18 +7,20 @@ extends RefCounted
 signal event(what: String, d: Dictionary)
 
 const DT := 1.0 / 60.0
+## How many blows each of these basic attacks has before it starts over.
+const CHAIN := {"doorsteel": 3, "twin_knives": 4, "longbow": 2}
 const WAVE_EVERY := 24.0
 const COLOSSUS_FIRST := 150.0
-const COLOSSUS_AGAIN := 170.0
+const COLOSSUS_AGAIN := 200.0
 const FONT_EVERY := 40.0
 const LAST_HOUR := 420.0
 ## An ember falls on one flank, then the other. Whoever holds the ground takes it.
 const EMBER_FIRST := 70.0
-const EMBER_EVERY := 55.0
+const EMBER_EVERY := 115.0
 const EMBER_WARN := 10.0
 const EMBER_REACH := 3.4
 const EMBER_HOLD := 2.4
-const EMBER_TIME := 25.0
+const EMBER_TIME := 45.0
 ## From here both Oathstones crack by themselves, so no match runs forever.
 const CRACK_AT := 900.0
 
@@ -71,7 +73,10 @@ var towers: Array = [[], []]
 var cores: Array[Unit] = []
 var score := PackedInt32Array([0, 0])
 var winner := -1
-var colossus: Unit
+var colossus: Unit  ## The wild one, while it sleeps in the court.
+var marching: Unit  ## The one that walks for a team.
+## A takedown or a fallen tower fires up a team's soldiers until this time.
+var rally := PackedFloat32Array([0.0, 0.0])
 var _heart := Vector2.ZERO  ## Middle of the zone that is striking now.
 var colossus_at := COLOSSUS_FIRST
 var font_at := 30.0
@@ -379,9 +384,9 @@ func _begin(u: Unit, slot: int, aim: Vector2) -> void:
 	u.act_aim = aim
 	u.recall_t = 0.0
 	u.calm_t = 0.0
-	if a.tag == "third_swing":
-		u.swing = u.swing % 3 + 1
-		u.swing_t = 2.5
+	if CHAIN.has(a.id):
+		u.swing = u.swing % int(CHAIN[a.id]) + 1
+		u.swing_t = 2.5 if a.tag == "third_swing" else 1.6
 	if not (u.is_champion() and u.pos.distance_to(u.home) < 0.0):
 		u.cooldowns[slot] = u.cooldown_of(slot)
 	event.emit("begin", {"unit": u, "ability": a, "slot": slot})
@@ -440,6 +445,8 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 					b.target = u.target
 				bolts.append(b)
 				event.emit("bolt", {"bolt": b, "big": big})
+			if a.id == "longbow" and u.swing == 2 and move.length() > 0.3:
+				_slip(u, move.normalized(), 2.0, 11.0)
 		Ability.Shape.ARC:
 			var reach := a.reach * (1.15 if big else 1.0)
 			var half := deg_to_rad(a.arc * (1.35 if big else 1.0)) * 0.5
@@ -451,6 +458,8 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 					struck = true
 			if struck:
 				event.emit("connect", {"unit": u, "ability": a, "big": big})
+			if a.id == "twin_knives":
+				_step_in(u, dir, reach)
 		Ability.Shape.DASH:
 			var way := move.normalized() if a.tag == "free_dash" and move.length() > 0.1 else dir
 			u.dash_dir = way
@@ -552,18 +561,21 @@ func _offer(u: Unit) -> void:
 	if not u.offers.is_empty():
 		u.owed += 1
 		return
-	# The first is always one of the champion's own while any is left.
+	# First three that anyone can swear. Then the champion's own two against each
+	# other, so taking one costs the other. Last, the great ones.
 	var own: Array[String] = []
 	var pool: Array[String] = []
+	var great := u.vows.size() >= 2
 	for v: String in Kits.VOWS:
-		if v in u.vows:
+		var d: Dictionary = Kits.VOWS[v]
+		if v in u.vows or d.has("great") != great:
 			continue
-		if not Kits.VOWS[v].has("champion"):
+		if not d.has("champion"):
 			pool.append(v)
-		elif Kits.VOWS[v].champion == u.key:
+		elif d.champion == u.key:
 			own.append(v)
-	if not own.is_empty():
-		u.offers.append(own[rng.randi_range(0, own.size() - 1)])
+	if u.vows.size() > 0:
+		u.offers.append_array(own)
 	while u.offers.size() < 3:
 		var pick := rng.randi_range(0, pool.size() - 1)
 		u.offers.append(pool[pick])
@@ -669,7 +681,7 @@ func _run_soldier(u: Unit) -> void:
 				var around := Vector2(-d.y, d.x).normalized()
 				dir = (dir + around * signf(around.dot(dir) + 0.01) + d.normalized() * 0.5).normalized()
 	u.face(u.facing().lerp(dir, 0.15))
-	u.velocity = dir * u.speed()
+	u.velocity = dir * u.speed() * (1.12 if u.kind == Unit.Kind.MINION and rallied(u.team) else 1.0)
 
 
 func _soldier_target(u: Unit) -> int:
@@ -741,6 +753,8 @@ func _wild() -> void:
 				c.haste_t = 4.0
 				event.emit("font", {"unit": c})
 				break
+	if marching and not marching.alive:
+		marching = null
 	_step_ember()
 	if absf(time - LAST_HOUR) < DT * 0.5:
 		event.emit("last_hour", {})
@@ -820,6 +834,38 @@ func _move(u: Unit) -> void:
 		u.pos = Field.push_out(u.pos + u.velocity * DT, u.radius)
 
 
+## The feet of the knives: each cut closes the gap, the fourth goes right through.
+func _step_in(u: Unit, dir: Vector2, reach: float) -> void:
+	var near: Unit = null
+	for t in enemies_near(u.team, u.pos, reach + 0.8):
+		if t.is_structure() or absf(dir.angle_to(t.pos - u.pos)) > 1.1:
+			continue
+		if near == null or t.pos.distance_to(u.pos) < near.pos.distance_to(u.pos):
+			near = t
+	if near == null:
+		return
+	var way := near.pos - u.pos
+	var gap := way.length() - near.radius - u.radius
+	if u.swing == 4 and near.is_champion():
+		var far := way.length() + near.radius + u.radius + 0.3
+		if Field.clearance(u.pos + way.normalized() * far) > u.radius:
+			_slip(u, way.normalized(), far, 17.0)
+			u.behind_id = near.id
+			u.behind_until = time + 1.0
+			event.emit("crossed", {"unit": u, "over": near})
+	elif gap > 0.25:
+		_slip(u, way.normalized(), minf(gap - 0.1, 0.9), 9.0)
+
+
+## A few quick steps that are part of an attack, not an ability of their own.
+func _slip(u: Unit, way: Vector2, far: float, pace: float) -> void:
+	u.dash_dir = way
+	u.dash_left = far
+	u.dash_speed = pace
+	u.dash_hits.clear()
+	event.emit("slip", {"unit": u, "way": way, "far": far, "pace": pace})
+
+
 func _step_dash(u: Unit) -> void:
 	var a := u.acting
 	var hop := minf(u.dash_speed * DT, u.dash_left)
@@ -831,7 +877,7 @@ func _step_dash(u: Unit) -> void:
 	if next.distance_to(u.pos) < hop * 0.35:
 		u.dash_left = 0.0
 	u.pos = next
-	if a == null or a.damage <= 0.0:
+	if a == null or a.damage <= 0.0 or a.basic:
 		return
 	for t in enemies_near(u.team, u.pos, a.width + 0.3):
 		if t.id in u.dash_hits:
@@ -961,7 +1007,7 @@ func _step_zones() -> void:
 # --- Damage -----------------------------------------------------------------
 
 func _growth(u: Unit) -> float:
-	return 1.0 + 0.07 * (u.level - 1)
+	return 1.0 + 0.075 * (u.level - 1)
 
 
 func tower_open(t: Unit) -> bool:
@@ -982,7 +1028,7 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 		return
 	var amount := a.damage * power
 	if src.is_champion():
-		amount *= _growth(src) * (1.12 if src.ember_t > 0.0 else 1.0) * src.mod("damage") * (src.mod("basic") if a.basic else src.mod("skill"))
+		amount *= _growth(src) * (1.2 if src.ember_t > 0.0 else 1.0) * src.mod("damage") * (src.mod("basic") if a.basic else src.mod("skill"))
 		if t.is_structure():
 			amount *= src.mod("siege") * (0.75 if a.basic else 0.45)
 			if not _soldiers_near(src.team, t.pos):
@@ -991,7 +1037,11 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 			amount *= src.mod("duel") * (src.mod("execute") if t.hp < t.max_hp * 0.5 else src.mod("opener"))
 			match a.tag:
 				"seam", "pass_through", "last_debt":
-					if (t.pos - src.pos).normalized().dot(t.facing()) > 0.35:
+					if a.tag == "pass_through":
+						src.behind_id = t.id
+						src.behind_until = time + 1.3
+					# The first cuts after passing through a foe count as from behind.
+					if (t.pos - src.pos).normalized().dot(t.facing()) > 0.35 or (a.tag == "seam" and src.behind_id == t.id and time < src.behind_until):
 						amount *= 1.35
 						event.emit("seam", {"unit": t, "by": src})
 					if a.tag == "last_debt":
@@ -1128,24 +1178,41 @@ func _kill(src: Unit, t: Unit) -> void:
 			c.max_hp = c.base_hp
 			c.hp = c.base_hp
 			c.expires = time + 100.0
+			marching = c
 			event.emit("bound", {"unit": c, "team": src.team, "by": src})
 		return
 	if t.team < 2 and Kits.UNITS.has(t.key):
 		_share_xp(1 - t.team, t.pos, Kits.UNITS[t.key].xp)
 	if t.kind == Unit.Kind.TOWER:
 		event.emit("tower_down", {"unit": t, "by": src})
+		_rally(1 - t.team, 14.0)
 		for c in champions:
 			if c.team != t.team:
-				_gain_xp(c, 60.0)
+				_gain_xp(c, 75.0)
 	elif t.kind == Unit.Kind.CORE:
 		winner = 1 - t.team
 		event.emit("victory", {"team": winner})
 
 
+## A won fight is worth ground: the soldiers push hard while the foe is short.
+func _rally(team: int, seconds: float) -> void:
+	if practice:
+		return
+	if not rallied(team):
+		event.emit("rally", {"team": team})
+	rally[team] = maxf(rally[team], time + seconds)
+
+
+func rallied(team: int) -> bool:
+	return team < 2 and rally[team] > time
+
+
 func _champion_down(src: Unit, t: Unit) -> void:
 	t.deaths += 1
+	# Bringing down someone who was running away with it pays more.
+	var bounty := 45.0 * minf(t.streak, 6.0)
 	t.streak = 0
-	t.respawn = minf(4.0 + time / 60.0 * 1.0 + t.level * 0.3, 18.0) if not practice else 2.0
+	t.respawn = minf(4.0 + time / 60.0 * 1.0 + t.level * 0.35, 20.0) if not practice else 2.0
 	t.stun_t = 0.0
 	t.burn_t = 0.0
 	var killer := src if src and src.is_champion() else null
@@ -1164,10 +1231,11 @@ func _champion_down(src: Unit, t: Unit) -> void:
 				helpers.append(h)
 	t.hurt_by.clear()
 	score[1 - t.team] += 1
+	_rally(1 - t.team, minf(t.respawn, 7.0))
 	if killer:
 		killer.kills += 1
 		killer.streak += 1
-		_gain_xp(killer, 90.0 + 12.0 * t.level)
+		_gain_xp(killer, 90.0 + 12.0 * t.level + bounty)
 		for h in helpers:
 			h.assists += 1
 			_gain_xp(h, 50.0 + 6.0 * t.level)

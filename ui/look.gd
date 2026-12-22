@@ -25,6 +25,8 @@ static var _icons := {}
 
 
 static func icon(id: String) -> Texture2D:
+	if Kits.VOWS.has(id):
+		id = Kits.VOWS[id].get("icon", id)  # great vows borrow a sign
 	if not _icons.has(id):
 		_icons[id] = load("res://assets/ui/icons/%s.svg" % id)
 	return _icons[id]

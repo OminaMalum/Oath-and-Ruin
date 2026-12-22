@@ -5,7 +5,7 @@ extends Node3D
 
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
-const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.3}
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.9}
 ## idle, walk, run and, for champions, the sprint outside a fight.
 const GAIT := {
 	"oathwarden": ["Stance", "Walk", "Run", "Sprint"],
@@ -101,7 +101,7 @@ func _dress(m: MeshInstance3D) -> void:
 
 
 ## Where each weapon starts and ends, measured along the grip of a hand.
-const BLADE := {"oathwarden": [["hand_r", 0.45, 1.74]], "ashrunner": [["hand_r", 0.28, 0.62], ["hand_l", 0.28, 0.62]],
+const BLADE := {"oathwarden": [["hand_r", 0.45, 1.74]], "ashrunner": [["hand_r", 0.20, 1.02], ["hand_l", 0.20, 1.02]],
 	"ruinscribe": [["hand_r", 0.55, 1.05]], "lanternkeeper": [["hand_r", 0.55, 1.10]]}
 
 
@@ -223,6 +223,7 @@ func _gear(from: StandardMaterial3D, kind: String) -> ShaderMaterial:
 	if kind == "enamel":
 		dye = dye * 1.5
 	m.set_shader_parameter("dye", Color(dye * 1.22, 1.0))
+	m.set_shader_parameter("side", GLOW[team])
 	m.set_shader_parameter("metal", from.metallic)
 	m.set_shader_parameter("rough", from.roughness)
 	m.set_shader_parameter("surface", load("res://assets/figures/surface_%s.png" % g[0]))
@@ -264,10 +265,15 @@ func wear(part: float) -> void:
 
 ## Skin, hair and eyes thin out close to the eye, as the gear shader does, so
 ## a hood never fades and leaves a bare head behind.
-static func thin(on: bool) -> void:
-	for m: Material in _mats.values():
+## The player's own body is always whole: `own` is its key.
+static func thin(on: bool, own := "") -> void:
+	for id: String in _mats:
+		var m: Material = _mats[id]
+		var solid := own != "" and id.begins_with(own + ":")
+		if m is ShaderMaterial and m.shader.resource_path.ends_with("gear.gdshader"):
+			m.set_shader_parameter("solid", 1.0 if solid else 0.0)
 		if m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if on else BaseMaterial3D.DISTANCE_FADE_DISABLED
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if on and not solid else BaseMaterial3D.DISTANCE_FADE_DISABLED
 			m.distance_fade_min_distance = 3.2
 			m.distance_fade_max_distance = 5.4
 

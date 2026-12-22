@@ -170,9 +170,16 @@ func _signature() -> void:
 		var u := w.champions[0]
 		var plain := Kits.abilities(key).duplicate()
 		var own := Kits.VOWS.keys().filter(func(v: String) -> bool: return Kits.VOWS[v].get("champion", "") == key)
-		_ok(key + " has two vows of its own", own.size() == 2)
+		_ok(key + " has two vows of its own and a great one", own.size() == 3)
 		w._offer(u)
-		_ok(key + " is offered one of them first", u.offers.size() == 3 and u.offers[0] in own and u.offers[1] not in own and u.offers[2] not in own)
+		_ok(key + " is first offered what anyone can swear", u.offers.size() == 3 and not u.offers.any(func(v: String) -> bool: return v in own))
+		w.take_vow(u, 0)
+		w._offer(u)
+		_ok(key + " then has to choose between its own two", u.offers.size() == 3 and own[0] in u.offers and own[1] in u.offers)
+		w.take_vow(u, 0)
+		w._offer(u)
+		_ok(key + " is offered great vows last", u.offers.size() == 3 and u.offers.all(func(v: String) -> bool: return Kits.VOWS[v].has("great")))
+		u.vows.clear()
 		for v: String in own:
 			u.offers.assign([v])
 			w.take_vow(u, 0)
@@ -260,6 +267,16 @@ func _ashrunner() -> void:
 	var w := _duel("ashrunner", "oathwarden", Vector2(0, 8), Vector2(0, 5))
 	_run(w, 0.8, 4, Vector2(0, 0))
 	_ok("cinder dash passes through a champion", w.champions[0].pos.y < 3.0 and w.champions[0].dealt > 50.0)
+	w = _duel("ashrunner", "oathwarden", Vector2(0, 8), Vector2(0, 5.4))
+	for i in 4:
+		_run(w, 0.6, 1)
+	_ok("the fourth cut of the knives crosses the target", w.champions[0].pos.y < w.champions[1].pos.y - 0.5)
+	w = _duel("thornwright", "oathwarden", Vector2(0, 8), Vector2(0, 0))
+	var hops := [0]
+	w.event.connect(func(what: String, _d: Dictionary) -> void: hops[0] += 1 if what == "slip" else 0)
+	for i in 4:
+		_run(w, 1.0, 1, Vector2.INF, Vector2(0, 1))
+	_ok("every second arrow on the move carries her on", hops[0] == 2)
 
 
 func _chainbound() -> void:
@@ -363,6 +380,7 @@ func _colossus() -> void:
 	w._kill(w.champions[0], w.colossus)
 	_run(w, 0.1)
 	var ours := w.units.filter(func(u: Unit) -> bool: return u.kind == Unit.Kind.COLOSSUS and u.team == 0)
+	_ok("and the game knows which one marches", ours.size() == 1 and w.marching == ours[0] and w.colossus == null)
 	_ok("and marches for whoever breaks it", ours.size() == 1)
 	_run(w, 25.0)
 	_ok("it finds its way out to the lane", absf((ours[0] as Unit).pos.x) < Field.LANE)
@@ -388,5 +406,5 @@ func _data() -> void:
 			_ok(a.id + " says what it does", a.text.length() > 10)
 		_ok(key + " says how to beat it", String(Kits.CHAMPIONS[key].beat).length() > 10)
 	for v: String in Kits.VOWS:
-		_ok(v + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % v))
+		_ok(v + " has an icon", ResourceLoader.exists("res://assets/ui/icons/%s.svg" % Kits.VOWS[v].get("icon", v)))
 		_ok(v + " has a price", String(Kits.VOWS[v].price).length() > 5)

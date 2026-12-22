@@ -198,7 +198,7 @@ func flash(at: Vector3, c: Color, power := 3.0, reach := 6.0, seconds := 0.22) -
 	l.omni_range = reach
 	_for(l, at, seconds)
 	l.create_tween().tween_property(l, "light_energy", 0.0, seconds)
-	var s := particles("spark", 1, seconds, reach * 0.3, Color(c, 0.8), 2.0)
+	var s := particles("spark", 1, seconds, minf(reach * 0.22, 2.0), Color(c, 0.4), 1.3)
 	s.one_shot = true
 	s.explosiveness = 1.0
 	(s.process_material as ParticleProcessMaterial).gravity = Vector3.ZERO
@@ -238,10 +238,30 @@ func sparks(at: Vector3, way: Vector3, c: Color) -> void:
 	burst(at, c.lightened(0.5), 8, 3.0, 0.22, 0.16)
 
 
+## One iron door, planted: hinge straps, a keyhole with light behind it.
+func door(at: Vector3, yaw: float, stay: float, c: Color) -> void:
+	var n := Node3D.new()
+	for part: Array in [[Vector3(2.1, 2.7, 0.18), Vector3(0, 1.35, 0), false], [Vector3(2.2, 0.2, 0.27), Vector3(0, 2.05, 0), false], [Vector3(2.2, 0.2, 0.27), Vector3(0, 0.65, 0), false], [Vector3(0.2, 2.75, 0.24), Vector3(-1.0, 1.36, 0), false], [Vector3(0.2, 2.75, 0.24), Vector3(1.0, 1.36, 0), false],
+			[Vector3(0.12, 0.42, 0.21), Vector3(0, 1.28, 0), true], [Vector3(0.22, 0.2, 0.21), Vector3(0, 1.5, 0), true]]:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = part[0]
+		b.material = Stage.glow(c, 1.6) if part[2] else _iron()
+		m.mesh = b
+		m.position = part[1]
+		n.add_child(m)
+	n.rotation.y = yaw
+	_sprout(n, at, stay, 2.9, 0.1)
+
+
 ## Slabs of old iron that stand up out of the floor in a ring, then sink.
 func palisade(at: Vector3, radius: float, count: int, stay: float, c: Color) -> void:
+	var eye := get_viewport().get_camera_3d()
 	for i in count:
 		var a := i * TAU / count
+		# Never a slab right before the lens: the player has to see the way out.
+		if eye and eye.global_position.distance_to(at + Vector3(sin(a) * radius, 2.0, cos(a) * radius)) < 4.5:
+			continue
 		var n := Node3D.new()
 		var tall := randf_range(1.7, 2.5)
 		for part: Array in [[Vector3(1.15, tall, 0.16), Vector3(0, tall * 0.5, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.72, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.28, 0), false], [Vector3(0.10, 0.34, 0.18), Vector3(0, tall * 0.5, 0), true]]:
@@ -361,6 +381,60 @@ static func bubble(radius: float, c: Color) -> MeshInstance3D:
 	n.mesh = s
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
+
+
+## An arrow that points along -Z: shaft, broad head, three feathers.
+static func arrow() -> ArrayMesh:
+	if _cache.has("arrow"):
+		return _cache["arrow"]
+	var mesh := ArrayMesh.new()
+	var lay := Basis(Vector3.RIGHT, -PI / 2)
+	for part: Array in [[0.016, 0.016, 0.95, 0.0, Color(0.42, 0.28, 0.16), 0.0], [0.0, 0.055, 0.20, -0.56, Color(0.75, 0.78, 0.80), 0.8]]:
+		var c := CylinderMesh.new()
+		c.top_radius = part[0]
+		c.bottom_radius = part[1]
+		c.height = part[2]
+		c.radial_segments = 6
+		c.rings = 1
+		var st := SurfaceTool.new()
+		st.append_from(c, 0, Transform3D(lay, Vector3(0, 0, part[3])))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = part[4]
+		m.metallic = part[5]
+		m.roughness = 0.5
+		st.set_material(m)
+		st.commit(mesh)
+	var f := SurfaceTool.new()
+	f.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 3:
+		var out := Vector3.UP.rotated(Vector3.BACK, i * TAU / 3.0) * 0.09
+		for v: Vector3 in [Vector3(0, 0, 0.22), Vector3(0, 0, 0.47), out + Vector3(0, 0, 0.50), Vector3(0, 0, 0.22), out + Vector3(0, 0, 0.50), out + Vector3(0, 0, 0.32)]:
+			f.set_normal(out.normalized())
+			f.add_vertex(v)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.45, 0.62, 0.22)
+	fm.emission_enabled = true
+	fm.emission = Color(0.45, 0.70, 0.22)
+	fm.emission_energy_multiplier = 0.6
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	f.set_material(fm)
+	f.commit(mesh)
+	_cache["arrow"] = mesh
+	return mesh
+
+
+## A flat, broken piece of a letter with a sharp front.
+static func glyph() -> ArrayMesh:
+	if _cache.has("glyph"):
+		return _cache["glyph"]
+	var st := SurfaceTool.new()
+	for part: Array in [[Vector3(0.10, 0.05, 0.62), Vector3.ZERO, 0.0], [Vector3(0.34, 0.05, 0.09), Vector3(0.0, 0, 0.02), 0.5], [Vector3(0.24, 0.05, 0.08), Vector3(0.08, 0, 0.20), -0.6]]:
+		var p := PrismMesh.new() if part[0].z > 0.5 else BoxMesh.new() as PrimitiveMesh
+		p.set("size", part[0] if part[0].z <= 0.5 else Vector3(0.16, 0.62, 0.05))
+		var b := Basis(Vector3.UP, part[2]) if part[0].z <= 0.5 else Basis(Vector3.RIGHT, -PI / 2)
+		st.append_from(p, 0, Transform3D(b, part[1]))
+	_cache["glyph"] = st.commit()
+	return _cache["glyph"]
 
 
 ## A door leaf, bowed round the body it guards. UVs run edge to edge.

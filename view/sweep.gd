@@ -3,8 +3,9 @@ extends MeshInstance3D
 ## The ribbon a weapon cuts through the air, drawn from where it really was.
 
 const LIFE := 0.16
-const FINE := 8  ## Pieces between two frames, so a fast swing stays round.
+const FINE := 14  ## Pieces between two frames, so a fast swing stays round.
 
+var life := LIFE
 var ends := Callable()  ## Gives the weapon's inner and outer end and the body's middle, in the world.
 var left := 0.3
 var wait := 0.0  ## The wind up leaves no light, only the cut does.
@@ -23,6 +24,9 @@ static func make(points: Callable, hue: Color, windup: float) -> Sweep:
 	s.custom_aabb = AABB(Vector3(-60, -2, -100), Vector3(120, 14, 200))
 	var m := Fx.shader("sweep")
 	m.set_shader_parameter("tint", hue)
+	if windup < 0.2:
+		s.life = 0.24
+		s.left = windup + 0.2
 	s.material_override = m
 	return s
 
@@ -32,7 +36,7 @@ func _process(delta: float) -> void:
 	wait -= delta
 	for p in _path:
 		p[2] += delta
-	while not _path.is_empty() and _path[0][2] > LIFE:
+	while not _path.is_empty() and _path[0][2] > life:
 		_path.pop_front()
 	if wait > 0.0:
 		return
@@ -56,15 +60,21 @@ func _process(delta: float) -> void:
 			var k := float(n) / FINE
 			for side in 2:
 				_sheet.surface_set_color(Color(1, 1, 1, quick))
-				_sheet.surface_set_uv(Vector2(lerpf(b[2], c[2], k) / LIFE, side))
-				_sheet.surface_add_vertex(_round(b[side], b[3], c[side], c[3], k))
+				_sheet.surface_set_uv(Vector2(lerpf(b[2], c[2], k) / life, side))
+				_sheet.surface_add_vertex(_curve(i, side, k))
 	_sheet.surface_end()
 
 
-## Between two frames a weapon travels round the body, not straight across it.
-func _round(a: Vector3, mid_a: Vector3, b: Vector3, mid_b: Vector3, k: float) -> Vector3:
-	var p := a - mid_a
-	var q := b - mid_b
-	var turn := lerp_angle(atan2(p.x, p.z), atan2(q.x, q.z), k)
-	var far := lerpf(Vector2(p.x, p.z).length(), Vector2(q.x, q.z).length(), k)
-	return mid_a.lerp(mid_b, k) + Vector3(sin(turn) * far, lerpf(p.y, q.y, k), cos(turn) * far)
+## Between two frames a weapon travels on a curve, never straight across. The
+## points either side bend it, measured from the body so a dash does not smear it.
+func _curve(i: int, side: int, k: float) -> Vector3:
+	var b: Array = _path[i]
+	var c: Array = _path[i - 1]
+	var before: Array = _path[mini(i + 1, _path.size() - 1)]
+	var after: Array = _path[maxi(i - 2, 0)]
+	var p: Vector3 = b[side] - b[3]
+	var q: Vector3 = c[side] - c[3]
+	var at := p.cubic_interpolate(q, before[side] - before[3], after[side] - after[3], k)
+	# Keep the reach: a curve through few points likes to cut the corner.
+	var far := lerpf(p.length(), q.length(), k)
+	return (b[3] as Vector3).lerp(c[3], k) + at.normalized() * lerpf(at.length(), far, 0.8)

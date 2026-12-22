@@ -18,9 +18,12 @@ uniform float inlay_metal = 0.9;
 uniform vec3 worn : source_color = vec3(0.9);
 uniform float wear = 0.6;
 uniform float rim_power = 0.35;
+uniform float solid = 0.0;  // 1 on the player's own champion, which never thins out
+global uniform float night;
+uniform vec3 side : source_color = vec3(1.0);  // the team's light, for the edge at night
 
 void fragment() {
-	if (!IN_SHADOW_PASS) { body_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
+	if (!IN_SHADOW_PASS && solid < 0.5) { body_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec3 m = texture(mask, UV).rgb;
 	// The figure is baked standing still; in motion no corner is ever this black.
 	m.r = 0.30 + 0.70 * m.r;
@@ -50,4 +53,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	RIM = rim_power;
 	RIM_TINT = 0.4;
+	// By night a cold edge and a little fill keep the shape apart from the dark.
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION = (mix(vec3(0.55, 0.66, 0.85), side, 0.5) * edge * 0.55 + c * 0.07) * night;
 }

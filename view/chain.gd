@@ -3,7 +3,7 @@ extends Node3D
 ## Real iron links strung between two moving points. The ends are read every
 ## frame, so the chain follows a hand, a flying hook or a body being hauled.
 
-const PITCH := 0.21  ## Distance from one link to the next.
+const PITCH := 0.27  ## Distance from one link to the next.
 const MOST := 160
 
 var from: Callable  ## -> Vector3
@@ -46,12 +46,12 @@ static func make(start: Callable, end: Callable, hue: Color, hooked := false) ->
 static func _metal(hue: Color) -> StandardMaterial3D:
 	if _iron == null:
 		_iron = StandardMaterial3D.new()
-		_iron.albedo_color = Color(0.62, 0.60, 0.64)
-		_iron.metallic = 0.7
-		_iron.roughness = 0.35
+		_iron.albedo_color = Color(0.17, 0.165, 0.18)
+		_iron.metallic = 0.85
+		_iron.roughness = 0.42
 		_iron.emission_enabled = true
 		_iron.emission = hue
-		_iron.emission_energy_multiplier = 0.8
+		_iron.emission_energy_multiplier = 0.10
 	return _iron
 
 
@@ -60,8 +60,8 @@ static func _torus() -> ArrayMesh:
 	if _link:
 		return _link
 	var t := TorusMesh.new()
-	t.inner_radius = 0.048
-	t.outer_radius = 0.1
+	t.inner_radius = 0.055
+	t.outer_radius = 0.135
 	t.rings = 10
 	t.ring_segments = 5
 	var st := SurfaceTool.new()
@@ -83,8 +83,8 @@ static func _make_hook(hue: Color) -> Node3D:
 			var next := Vector3(0, sin(k * 2.5) * 0.24, 0.12 - k * 0.52)
 			var seg := CylinderMesh.new()
 			seg.height = last.distance_to(next) * 1.12
-			seg.bottom_radius = 0.045 * (1.05 - k * 0.8)
-			seg.top_radius = 0.045 * (1.05 - (k - 0.2) * 0.8)
+			seg.bottom_radius = 0.062 * (1.05 - k * 0.8)
+			seg.top_radius = 0.062 * (1.05 - (k - 0.2) * 0.8)
 			seg.radial_segments = 6
 			seg.rings = 1
 			var y := (last - next).normalized()
@@ -95,7 +95,7 @@ static func _make_hook(hue: Color) -> Node3D:
 	m.mesh = st.commit()
 	m.material_override = _metal(hue)
 	n.add_child(m)
-	n.add_child(Fx.streak(1.5, 0.16, hue))
+	n.add_child(Fx.streak(1.1, 0.10, Color(hue, 0.5)))
 	var l := OmniLight3D.new()
 	l.light_color = hue
 	l.light_energy = 1.3

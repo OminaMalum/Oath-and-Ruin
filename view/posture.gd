@@ -17,6 +17,10 @@ var shield_pose := Quaternion.IDENTITY
 
 var _flinch := Vector2.ZERO
 var _flinch_v := Vector2.ZERO
+## A heavy blow, taken in the middle of anything: it folds the whole upper body
+## whatever move is playing, and springs back slower than a flinch.
+var _reel := Vector2.ZERO
+var _reel_v := Vector2.ZERO
 var _legs := 0.0
 var _shield := INF
 var _lean := Vector2.ZERO
@@ -26,6 +30,11 @@ var _rest := {}
 
 func kick(d: Vector2) -> void:
 	_flinch_v += d
+
+
+## `d` points the way the body is thrown: right, forward.
+func reel(d: Vector2) -> void:
+	_reel_v += d
 
 
 func _bone(n: String) -> int:
@@ -47,6 +56,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	_flinch_v += (-_flinch * 160.0 - _flinch_v * 15.0) * dt
 	_flinch += _flinch_v * dt
 	_flinch = _flinch.limit_length(0.5)
+	_reel_v += (-_reel * 105.0 - _reel_v * 13.0) * dt
+	_reel += _reel_v * dt
+	_reel = _reel.limit_length(1.0)
 	_legs = lerp_angle(_legs, legs, 1.0 - exp(-14.0 * dt))
 	_lean = _lean.lerp(lean, 1.0 - exp(-9.0 * dt))
 	if absf(_legs) > 0.01:
@@ -56,6 +68,17 @@ func _process_modification_with_delta(delta: float) -> void:
 	var tilt := Quaternion(Vector3.RIGHT, (_lean.y + _flinch.y) * 0.5) * Quaternion(Vector3.BACK, (_lean.x + _flinch.x) * 0.5)
 	_turn("spine_01", tilt)
 	_turn("spine_03", tilt * Quaternion(Vector3.RIGHT, pitch * 0.5))
+	if _reel.length() > 0.02:
+		var axis := Vector3(_reel.y, 0.0, _reel.x)
+		var far := axis.length()
+		axis /= far
+		_turn("spine_01", Quaternion(axis, far * 0.35))
+		_turn("spine_02", Quaternion(axis, far * 0.35) * Quaternion(Vector3.UP, _reel.x * 0.4))
+		_turn("spine_03", Quaternion(axis, far * 0.35))
+		# The head stays behind, then whips after.
+		_turn("Head", Quaternion(axis, clampf(-_reel_v.length() * 0.04 + far * 0.6, -0.5, 0.5)))
+		_turn("upperarm_l", Quaternion(Vector3.BACK, far * 0.55))
+		_turn("upperarm_r", Quaternion(Vector3.BACK, -far * 0.55))
 	if archer:
 		_archer()
 	if _bone("shield_0") >= 0:
@@ -98,7 +121,7 @@ func _archer() -> void:
 	_turn("Head", Quaternion(Vector3.UP, deg_to_rad(32.0) * bow))
 	var aim := Quaternion(Vector3.RIGHT, -pitch) * Vector3.BACK
 	var head := sk.get_bone_global_pose(_bone("Head")).origin
-	var grip := head + Vector3(0.05, -0.10, 0) + aim * 0.60
+	var grip := head + Vector3(0.05, -0.10, 0) + aim * 0.66
 	var chin := head + Vector3(-0.03, -0.02, 0.13)
 	_reach("upperarm_l", "lowerarm_l", "hand_l", grip, Vector3(0.6, -1.0, 0.0), bow)
 	# In the rest pose the arm lies along +X and the bow's limbs along Z.

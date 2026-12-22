@@ -34,12 +34,17 @@ var _combo := 0
 var _combo_t := 0.0
 var _stunned := false
 var _reel_t := 0.0
+var _knock := Vector3.ZERO  ## How far a blow has moved the body off its spot.
+var _knock_v := Vector3.ZERO
 var _shove := Vector3.ZERO  ## What is left of the blow that killed it.
 var _scrape: GPUParticles3D
 var _leap := 1.0  ## Share of a jump that is done.
 var _leap_time := 1.0
 var _leap_high := 0.0
 static var _white: ShaderMaterial
+
+## Something heavy put its foot down.
+signal stepped(at: Vector3)
 
 
 static func make(unit: Unit, effects: Fx, audio: Sounds) -> UnitView:
@@ -140,6 +145,10 @@ func tick(alpha: float, delta: float) -> void:
 	var fwd := Vector2(-sin(_yaw), -cos(_yaw))
 	var right := Vector2(-fwd.y, fwd.x)
 	figure.stride(Vector2(_vel.dot(right), _vel.dot(fwd)) if u.dash_left <= 0.0 else Vector2.ZERO, delta)
+	var dt := minf(delta, 0.04)
+	_knock_v += (-_knock * 120.0 - _knock_v * 17.0) * dt
+	_knock += _knock_v * dt
+	figure.position = _knock
 	_bow(delta)
 	_combo_t -= delta
 	_reel_t -= delta
@@ -195,8 +204,9 @@ func _steps(delta: float) -> void:
 		if u.is_champion():
 			sounds.at("step_%d" % (randi() % 4), position, -14.0 if mine else -10.0, 0.85 if u.key == "oathwarden" else 1.05, 0.1)
 		else:
-			sounds.at("hit_heavy", position, -8.0, 0.45)
-			fx.dust(position, 6, 1.0, 1.5)
+			sounds.at("hit_heavy", position, -3.0, 0.38)
+			fx.dust(position, 9, 1.6, 2.4)
+			stepped.emit(position)
 
 
 ## The great blade is too heavy to carry, so on the run it cuts the floor.
@@ -222,7 +232,7 @@ func _status(delta: float) -> void:
 			figure.stop_act()
 		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
-		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.32 if mine else 0.7))
+		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.22 if mine else 0.42))
 		b.position.y = height * 0.5
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:
@@ -236,7 +246,7 @@ func _status(delta: float) -> void:
 				var s := MeshInstance3D.new()
 				var q := PrismMesh.new()
 				q.size = Vector3(0.12, 0.17, 0.05)
-				q.material = Stage.glow(Color(1.0, 0.68, 0.22), 1.3)
+				q.material = Stage.glow(Color(1.0, 0.62, 0.18), 0.8)
 				s.mesh = q
 				s.position = Vector3(cos(i * TAU / 3), 0, sin(i * TAU / 3)) * 0.42
 				ring.add_child(s)
@@ -264,7 +274,7 @@ func _doors() -> Node3D:
 	for i in 4:
 		var s := MeshInstance3D.new()
 		s.mesh = c
-		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36, 0.38 if mine else 0.9))
+		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36, 0.25 if mine else 0.5))
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := i * TAU / 4.0
 		s.position = Vector3(sin(a), 0, cos(a)) * 1.05
@@ -369,6 +379,9 @@ func _own_move(a: Ability) -> String:
 	if a.id == "arcane_bolt":
 		cut = not cut
 		return "arcane_bolt" if cut else "arcane_bolt_2"
+	if World.CHAIN.has(a.id):
+		cut = u.swing % 2 == 0
+		return "%s_%d" % [COMBO[a.id][0], maxi(u.swing, 1)]
 	if COMBO.has(a.id):
 		_combo = _combo % int(COMBO[a.id][1]) + 1 if _combo_t > 0.0 else 1
 		_combo_t = 1.6
@@ -411,11 +424,12 @@ func broken() -> void:
 		figure.stop_act()
 
 
-func hit(from: Vector3, heavy: bool) -> void:
+## `part` is the share of its health the blow took.
+func hit(from: Vector3, heavy: bool, part := 0.1) -> void:
 	if _white == null:
 		_white = ShaderMaterial.new()
 		_white.shader = Shader.new()
-		_white.shader.code = "shader_type spatial; render_mode unshaded, blend_add, shadows_disabled; uniform float x = 1.0; void fragment() { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5); ALBEDO = vec3(1.0, 0.86, 0.7) * (0.18 + f * 0.9) * x; }"
+		_white.shader.code = "shader_type spatial; render_mode unshaded, blend_add, shadows_disabled; uniform float x = 1.0; void fragment() { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5); ALBEDO = vec3(1.0, 0.86, 0.7) * (0.10 + f * 0.6) * x; }"
 	# Your own body never whites out: you need to see it.
 	if not mine and u.kind != Unit.Kind.COLOSSUS:
 		_flash_t = FLASH_TIME * (1.4 if heavy else 1.0)
@@ -423,8 +437,17 @@ func hit(from: Vector3, heavy: bool) -> void:
 	if figure and u.kind != Unit.Kind.COLOSSUS:
 		var d := (position - from).normalized().rotated(Vector3.UP, -_yaw)
 		figure.posture.kick(Vector2(d.x, -d.z) * (6.5 if heavy else 3.0))
-		if heavy and u.is_champion() and u.alive and u.acting == null and u.dash_left <= 0.0 and not _stunned and _reel_t <= 0.0:
-			_reel_t = 0.9
+		if not heavy or not u.is_champion() or not u.alive or u.dash_left > 0.0:
+			return
+		# Every heavy blow moves the body it lands on. In the middle of a swing the
+		# legs and the weapon carry on, so the swing can still be read.
+		var weight := clampf(0.55 + part * 2.2, 0.6, 1.3)
+		figure.posture.reel(Vector2(d.x, -d.z) * 11.0 * weight)
+		_knock_v += (position - from).normalized() * Vector3(1, 0, 1) * (3.0 if mine else 5.0) * weight
+		if _stunned or _reel_t > 0.0:
+			return
+		if u.acting == null or u.act_released:
+			_reel_t = 0.55
 			var side := "stagger_front" if d.z > 0.0 else "stagger_back"
 			if absf(d.x) > absf(d.z):
 				side = "stagger_right" if d.x < 0.0 else "stagger_left"
@@ -496,6 +519,12 @@ func revive() -> void:
 	if figure:
 		figure.rise()
 	fx.lift(self, Figure.GLOW[u.team], 40, 1.2)
+
+
+## A great vow of size shows on the body.
+func grow(k: float) -> void:
+	figure.create_tween().tween_property(figure, "scale", figure.scale * k, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	height *= k
 
 
 func recall(on: bool) -> void:

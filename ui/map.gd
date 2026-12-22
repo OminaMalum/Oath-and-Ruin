@@ -55,7 +55,7 @@ func _draw() -> void:
 		else:
 			draw_circle(p, 11, Look.INK)
 			draw_circle(p, 8.0 + sin(w.time * 5.0), EmberView.HUE)
-	if w.colossus:
+	if w.colossus and w.colossus.alive:
 		var p := _px(Field.COURT)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -10), p + Vector2(9, 0), p + Vector2(0, 10), p + Vector2(-9, 0)]), Look.WILD)
 	for u in w.units:

@@ -28,11 +28,14 @@ Every key can be changed in Settings.
 
 - Out of a fight champions break into a run, fastest when leaving home.
 - A kill or an assist halves the wait on your abilities and gives some health and speed.
-- At levels 2, 5 and 8 you swear a vow: a power and its price. The first one offered
-  always belongs to your champion and changes one of its abilities.
-- An ember falls on one flank, then the other, about once a minute. Hold its circle with no enemy in
-  it and your whole team hits harder and gets abilities back sooner for 25 seconds.
-- The Bound Colossus wakes in the court. Whoever breaks it sends it down the lane.
+- At levels 2, 5 and 9 you swear a vow: a power and its price. Level 2 offers three general
+  vows, level 5 offers your champion's own two, each of which changes an ability, and level 9
+  offers great vows, one of them your champion's alone.
+- Killing champions or breaking a tower sends your soldiers down the lane faster for a while.
+- An ember falls on one flank, then the other, about every two minutes. Hold its circle with no enemy in
+  it and your whole team hits harder and gets abilities back sooner for 45 seconds.
+- The Bound Colossus wakes in the court. Whoever breaks it sends it down the lane,
+  and its health and goal stay on screen while it marches.
 
 Settings has a field of view slider and one that makes everything on screen in a match
 larger or smaller. The pause screen lists your champion's abilities and the vows you swore.

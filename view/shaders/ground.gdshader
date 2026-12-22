@@ -29,7 +29,7 @@ vec4 leaves(vec2 q, float many) {
 	float d = abs(f.y) - 0.17 * (1.0 - f.x * f.x * 11.0);
 	float w = fwidth(d) + 0.01;
 	float on = (1.0 - smoothstep(-w, w, d)) * step(h.x * 0.6 + h.y * 0.4, many);
-	vec3 c = mix(vec3(0.42, 0.11, 0.03), vec3(0.70, 0.40, 0.08), h.z);
+	vec3 c = mix(vec3(0.33, 0.19, 0.07), vec3(0.58, 0.43, 0.15), h.z);
 	return vec4(c * (0.8 + 0.4 * step(0.0, f.y)), on * (1.0 - smoothstep(0.25, 0.8, w)) * 0.95);
 }
 void fragment() {
@@ -63,7 +63,7 @@ void fragment() {
 	float many = smoothstep(0.38, 0.72, gust * 0.6 + mid * 0.3 + m.g * 0.25) * mix(0.75, 0.30, k) + m.g * m.g * 0.35;
 	for (int i = 0; i < 3; i++) {
 		vec4 l = leaves(p * (4.2 + float(i) * 0.9) + float(i) * 17.3, many);
-		c = mix(c, l.rgb * mix(0.75, 1.1, fine), l.a);
+		c = mix(c, l.rgb * mix(0.75, 1.1, fine), l.a * smoothstep(0.55, 0.85, wn.y));  // none on a steep bank
 	}
 	ALBEDO = mix(moonlit(c), c, k * 0.7);
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), mix(texture(stone_n, p / 4.2).rgb, texture(slab_n, p.yx / 4.6).rgb, court), k);

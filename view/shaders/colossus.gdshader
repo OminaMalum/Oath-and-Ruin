@@ -15,7 +15,7 @@ void fragment() {
 	float seam = smoothstep(0.42, 0.55, (c.r - c.b) / max(c.r, 0.01));
 	float lum = dot(c, vec3(0.3, 0.6, 0.1));
 	float worn = texture(brush, UV * 0.6).g;
-	ALBEDO = mix(vec3(0.34, 0.36, 0.40) * min(lum, 0.3) * 4.0, vec3(0.05, 0.045, 0.06), seam) * mix(0.7, 1.15, worn);
+	ALBEDO = mix(vec3(0.39, 0.36, 0.33) * min(lum, 0.3) * 4.0, vec3(0.05, 0.045, 0.06), seam) * mix(0.7, 1.15, worn);
 	NORMAL_MAP = texture(stone_n, uv).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
 	ROUGHNESS = 0.95;

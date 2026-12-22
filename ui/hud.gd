@@ -12,7 +12,7 @@ var map: MiniMap
 
 var _face: Control
 var _feed: Array[Dictionary] = []
-var _call := {"title": "", "sub": "", "c": Color.WHITE, "t": 99.0, "for": 3.0}
+var _call := {"title": "", "sub": "", "c": Color.WHITE, "t": 99.0, "for": 3.0, "loud": false}
 var _calls: Array[Dictionary] = []
 var _refused := PackedFloat32Array([9, 9, 9, 9, 9])
 var _ready_t := PackedFloat32Array([9, 9, 9, 9, 9])
@@ -132,8 +132,9 @@ func _teach(delta: float) -> void:
 			Settings.save_file()
 
 
-func announce(title: String, sub := "", c := Look.IVORY, seconds := 3.0) -> void:
-	var n := {"title": title, "sub": sub, "c": c, "t": 0.0, "for": seconds}
+## `loud` is for what changes the match. The rest is one small line.
+func announce(title: String, sub := "", c := Look.IVORY, seconds := 3.0, loud := true) -> void:
+	var n := {"title": title, "sub": sub, "c": c, "t": 0.0, "for": seconds, "loud": loud}
 	if _call.t > _call["for"]:
 		_call = n
 	elif _calls.size() < 3:
@@ -173,7 +174,7 @@ func on_event(what: String, d: Dictionary) -> void:
 				elif n >= 3:
 					announce(["Relentless", "Unbound", "Oathbreaker"][mini(n - 3, 2)], "%d without falling" % n, Look.GOLD)
 				else:
-					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8)
+					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8, false)
 		"say":
 			if d.unit.team == me.team and d.unit != me:
 				_feed.append({"by": d.unit.label, "by_team": me.team, "who": {"colossus": "Come to the Colossus", "help": "Help me"}[d.what], "team": -1, "t": 1.0, "me": false})
@@ -196,18 +197,24 @@ func on_event(what: String, d: Dictionary) -> void:
 				for i in [1, 2, 3]:
 					_ready_t[i] = 0.0
 		"ember_soon":
-			announce("An ember falls", "On the %s flank. Stand in its light to take it" % _flank(), Look.GOLD, 3.0)
+			announce("An ember falls", "On the %s flank. Stand in its light to take it" % _flank(), Look.GOLD, 3.0, false)
 		"ember_taken":
 			if d.team == me.team:
-				announce("The ember is ours", "Your blows hit harder and abilities return sooner", Look.GOLD, 2.6)
+				announce("The ember is ours", "Your blows hit harder and abilities return sooner", Look.GOLD, 2.6, false)
 			else:
-				announce("The enemy took the ember", "They hit harder for %d seconds" % World.EMBER_TIME, Look.PRICE, 2.6)
+				announce("The enemy took the ember", "They hit harder for %d seconds" % World.EMBER_TIME, Look.PRICE, 2.6, false)
 		"bound":
 			announce("The Colossus marches for %s" % ("us" if d.team == me.team else "the enemy"), "Walk with it" if d.team == me.team else "Defend together", Look.side(d.team), 4.0)
 		"crack":
 			announce("The Oathstones are cracking", "Each lost tower makes a stone crack faster", Look.PRICE, 5.0)
 		"last_hour":
 			announce("The last hour", "Soldiers now break stone faster and faster", Look.PRICE, 4.0)
+		"rally":
+			if d.team == me.team:
+				announce("Our soldiers rally", "Push while they are short", Look.GOLD, 2.4, false)
+		"broken":
+			if d.unit == me:
+				announce("Interrupted", "", Look.PRICE, 0.9, false)
 		"level":
 			if d.unit == me and me.level == Kits.ULT_LEVEL:
 				announce("%s awakens" % me.kit[4].title, "Press %s" % Keys.label("slot4"), Look.GOLD)
@@ -259,7 +266,7 @@ func _paint() -> void:
 	if not w.practice:
 		_teams(s)
 	_feed_lines(s)
-	if s.x > 1800.0 or not battle.boss_near():
+	if battle.me.alive and (s.x > 1800.0 or not battle.boss_near()):
 		_goal(s)
 	_boss(s)
 	_bar(s)
@@ -299,7 +306,7 @@ func _paint() -> void:
 	elif w.ember == 2 and battle.me.alive and battle.me.pos.distance_to(w.ember_spot) < World.EMBER_REACH + 0.5:
 		_taking(s)
 	if Input.is_action_pressed("board"):
-		board(_face, Vector2(s.x / 2, s.y * 0.44), battle.world, battle.me)
+		board(_face, Vector2(s.x / 2 + (170.0 if battle.me.offers.size() > 0 else 0.0), s.y * 0.44), battle.world, battle.me)
 
 
 ## How far the ember is taken, while the player stands in it.
@@ -394,7 +401,7 @@ func followed() -> void:
 func _boss(s: Vector2) -> void:
 	if not battle.boss_near():
 		return
-	var u := battle.world.colossus
+	var u := battle.boss()
 	var part := clampf(u.hp / u.max_hp, 0.0, 1.0)
 	_boss_slow = part if part > _boss_slow else lerpf(_boss_slow, part, 0.06)
 	var r := Rect2(s.x * 0.5 - 310, 140, 620, 20)
@@ -419,10 +426,12 @@ func _goal(_s: Vector2) -> void:
 		line = "Break the inner tower to open the Oathstone"
 	if w.time > World.CRACK_AT:
 		line = "The stones are cracking.  Ours %d%%  Theirs %d%%" % [ceili(w.cores[1 - foe].hp / w.cores[1 - foe].max_hp * 100.0), ceili(w.cores[foe].hp / w.cores[foe].max_hp * 100.0)]
+	elif w.marching:
+		line = "The Colossus marches for %s" % ("us. Walk with it" if w.marching.team == battle.me.team else "them. Stop it")
+	elif w.rallied(battle.me.team):
+		line = "They are short a champion. Push with your soldiers now"
 	elif w.colossus:
-		line = "The Bound Colossus is awake in the court" if w.colossus.team == 2 else "The Colossus marches for %s" % ("us. Walk with it" if w.colossus.team == battle.me.team else "them. Stop it")
-		if battle.boss_near() and w.colossus.team == 2:
-			line = "Break the Colossus and it marches for you"
+		line = "Break the Colossus and it marches for you" if battle.boss_near() else "The Bound Colossus is awake in the court"
 	elif w.ember == 2:
 		line = "An ember burns on the %s flank. Hold the ground to take it" % _flank()
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
@@ -512,7 +521,7 @@ func _offer(s: Vector2) -> void:
 	var x := 26.0
 	var y := s.y * 0.5 - 250
 	Look.plate(_face, Rect2(x, y, 520, 58), Look.INK, Look.GOLD, 12)
-	Look.text(_face, Look.title, Vector2(x + 24, y + 43), "Swear a vow", 42, Look.GOLD, 0, false)
+	Look.text(_face, Look.title, Vector2(x + 24, y + 43), "Swear a great vow" if Kits.VOWS[me.offers[0]].has("great") else ("Swear one of two, and lose the other" if Kits.VOWS[me.offers[0]].has("champion") else "Swear a vow"), 42 if not Kits.VOWS[me.offers[0]].has("champion") or Kits.VOWS[me.offers[0]].has("great") else 29, Look.GOLD, 0, false)
 	y += 66
 	for i in me.offers.size():
 		var v: Dictionary = Kits.VOWS[me.offers[i]]
@@ -558,13 +567,19 @@ func _banner(s: Vector2) -> void:
 	if _call.t > _call["for"] or not battle.me.alive:
 		return
 	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
-	var y := maxf(s.y * 0.215, 246.0 if battle.boss_near() else 0.0)
-	_band(Rect2(s.x / 2 - 620, y - 70, 1240, 146 if _call.sub else 104), 0.62 * k)
-	Look.text(_face, Look.title, Vector2(s.x / 2, y), _call.title, 64, Color(_call.c, k), 1)
-	var w := Look.width(Look.title, _call.title, 64) * 0.5 * k
-	_face.draw_line(Vector2(s.x / 2 - w, y + 18), Vector2(s.x / 2 + w, y + 18), Color(Look.GOLD, 0.7 * k), 2.0)
+	var top := 218.0 if battle.boss_near() else 196.0
+	if not _call.loud:
+		var line: String = _call.title + (".  " + _call.sub if _call.sub else "")
+		var wide := Look.width(Look.bold, line, 28) + 60
+		Look.plate(_face, Rect2(s.x / 2 - wide / 2, top - 30, wide, 50), Color(0.055, 0.07, 0.08, 0.8 * k), Color(_call.c, 0.5 * k), 8)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, top + 5), line, 28, Color(_call.c, k), 1, false)
+		return
+	# High on the screen, clear of the fight in the middle.
+	var y := top + 18.0
+	_band(Rect2(s.x / 2 - 560, y - 56, 1120, 116 if _call.sub else 80), 0.66 * k)
+	Look.text(_face, Look.title, Vector2(s.x / 2, y), _call.title, 52, Color(_call.c, k), 1)
 	if _call.sub:
-		Look.text(_face, Look.body, Vector2(s.x / 2, y + 54), _call.sub, 28, Color(Look.IVORY, k), 1)
+		Look.text(_face, Look.body, Vector2(s.x / 2, y + 40), _call.sub, 28, Color(Look.IVORY, k), 1)
 
 
 ## The scoreboard: the Tab screen and the results screen share it.

@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 // Marks on the ground: spell warnings, aim circles, shock rings.
-// mode 0 warning that fills, 1 thorns, 2 shock ring, 3 aim circle, 4 heavy slam
+// mode 0 letters, 1 thorns, 2 shock ring, 3 aim circle, 4 broken floor, 5 links, 6 lamplight
 uniform int mode = 0;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform vec4 sign_hue : source_color = vec4(1.0);
 uniform float fill = 0.0;
 uniform float fade = 1.0;
 uniform float radius = 3.0;
@@ -18,47 +19,69 @@ void fragment() {
 	float ink = 0.0;
 	float glow = 0.0;
 	if (mode == 2) {
-		float w = mix(0.9, 0.15, fill) * radius * 0.22;
+		float w = mix(0.8, 0.15, fill) * radius * 0.12;
 		float at = fill * radius;
-		w = min(w, at * 0.22);  // It is a ring from the first moment, never a disc.
+		w = min(w, at * 0.16);  // It is a ring from the first moment, never a disc.
 		ink = smoothstep(at - w * 2.2, at, d) * (1.0 - smoothstep(at, at + 0.08, d)) * (0.6 + n * 0.7);
 		glow = ink;
 	} else {
-		float edge = band(d, radius - 0.06, 0.045);
+		// The edge says exactly where it lands. Inside stays nearly clear, so
+		// the bodies standing in it can still be read.
+		float edge = band(d, radius - 0.07, 0.055);
 		float inside = 1.0 - smoothstep(radius - 0.05, radius, d);
+		float skirt = smoothstep(radius * 0.72, radius, d) * inside;
 		ink = edge;
-		glow = edge;
+		glow = edge * 0.6;
 		if (mode == 3) {
-			ink = edge * 0.8 + inside * 0.10 + band(d, 0.0, 0.10) * 0.8;
+			ink = edge * 0.8 + inside * 0.05 + band(d, 0.0, 0.10) * 0.8;
 		} else {
 			float at = fill * radius;
-			ink += inside * (0.16 + 0.12 * n);
-			ink += inside * (1.0 - step(at, d)) * 0.24;
-			ink += band(d, at, 0.03) * inside * 0.9;
-			glow += band(d, at, 0.03) * inside;
+			ink += skirt * (0.20 + 0.14 * n) + inside * 0.04;
+			ink += band(d, at, 0.035) * inside * 0.7;
 		}
+		float inner = 0.0;  // the champion's own sign, thinner than the edge
 		if (mode == 0) {
-			// Two rings with letters nobody should read aloud.
-			float r1 = radius * 0.78;
-			ink += band(d, r1, 0.02) * 0.8 + band(d, radius * 0.60, 0.015) * 0.6;
+			// Ruinscribe: a line of letters and a six sided seal.
 			float cells = floor(radius * 7.0);
 			float s = (a / TAU + 0.5 + TIME * 0.02) * cells;
-			vec2 q = vec2(fract(s) - 0.5, (d - radius * 0.69) / (radius * 0.07));
+			vec2 q = vec2(fract(s) - 0.5, (d - radius * 0.86) / (radius * 0.06));
 			float id = floor(s);
 			float stem = step(abs(q.x + 0.12), 0.07) * step(abs(q.y), 0.85);
 			float arm = step(abs(q.y - (hash(id) - 0.5) * 1.2 - q.x * (hash(id + 7.0) - 0.5) * 3.0), 0.16) * step(abs(q.x), 0.3);
-			ink += clamp(stem + arm, 0.0, 1.0) * 0.8;
-			float k = 6.28318 / 6.0;
+			inner = clamp(stem + arm, 0.0, 1.0) * 0.8;
+			float k = TAU / 6.0;
 			float hex = cos(floor(0.5 + (a - TIME * 0.1) / k) * k - (a - TIME * 0.1)) * d;
-			ink += band(hex, radius * 0.42, 0.018) * 0.6;
+			inner += band(hex, radius * 0.62, 0.025) * 0.6;
 		} else if (mode == 1) {
-			float w = sin(a * 7.0 + d * 1.8 + n * 2.5) * 0.5 + 0.5;
-			ink += inside * smoothstep(0.86, 0.95, w) * 0.7;
+			// Thornwright: thorns that point in from the rim.
+			float cells = floor(radius * 6.0);
+			float s = abs(fract(a / TAU * cells) - 0.5) * 2.0;
+			float deep = 1.0 - (radius - d) / (radius * 0.24);
+			inner = step(s, deep) * inside * 0.75;
 		} else if (mode == 4) {
+			// The Colossus: broken floor.
 			float c = abs(fract(a / TAU * 9.0 + n * 0.35) - 0.5);
-			ink += inside * (1.0 - smoothstep(0.02, 0.06, c * d / radius)) * 0.6;
+			inner = inside * (1.0 - smoothstep(0.02, 0.05, c * d / radius)) * 0.6;
+		} else if (mode == 5) {
+			// Chainbound: links laid round the rim, and lines that pull to the middle.
+			float cells = floor(radius * 4.0);
+			vec2 q = vec2((fract(a / TAU * cells + TIME * 0.05) - 0.5) * TAU * radius / cells, d - radius * 0.86);
+			vec2 e = abs(q) - vec2(TAU * radius / cells * 0.26, 0.0);
+			float link = length(vec2(max(e.x, 0.0), e.y));
+			inner = band(link, 0.15, 0.045) * 0.9;
+			float ray = abs(fract(a / TAU * 9.0) - 0.5) * TAU / 9.0 * d;
+			inner += (1.0 - smoothstep(0.02, 0.05, ray)) * step(d, radius * 0.7) * step(0.5, fract(d * 1.4 + TIME * 1.6)) * 0.5;
+		} else if (mode == 6) {
+			// Lanternkeeper: warm light on the floor, brightest at the lamp.
+			inner = inside * pow(1.0 - d / radius, 1.3) * (0.42 + 0.12 * n);
+			float petal = cos(a * 8.0) * 0.06 + 0.52;
+			inner += band(d, radius * petal, 0.03) * 0.5;
 		}
+		ALBEDO = mix(tint.rgb * (1.0 + glow), sign_hue.rgb, clamp(inner, 0.0, 1.0) * (1.0 - edge));
+		ALPHA = clamp(ink + inner, 0.0, 1.0) * tint.a * fade;
 	}
-	ALBEDO = tint.rgb * (1.0 + glow * 1.6);
-	ALPHA = clamp(ink, 0.0, 1.0) * tint.a * fade;
+	if (mode == 2) {
+		ALBEDO = tint.rgb * (1.0 + glow * 0.7);
+		ALPHA = clamp(ink, 0.0, 1.0) * tint.a * fade;
+	}
 }

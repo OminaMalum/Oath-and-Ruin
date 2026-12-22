@@ -12,7 +12,7 @@ void fragment() {
 	float fine = texture(brush, vec2(age * 0.5 + 0.3, UV.y * 6.1)).r;
 	float torn = smoothstep(0.25 + age * 0.35, 0.85, streaks * 0.7 + fine * 0.5);
 	float rim = smoothstep(0.90, 0.985, UV.y) * (1.0 - smoothstep(0.985, 1.0, UV.y));
-	float a = (across * torn * 0.42 + rim * 0.75) * pow(1.0 - age, 1.6) * COLOR.a;
-	ALBEDO = mix(tint.rgb * tint.rgb, vec3(1.0), rim * 0.6) * (1.0 + rim);
+	float a = (across * torn * 0.62 + rim * 0.5) * pow(1.0 - age, 1.6) * COLOR.a;
+	ALBEDO = mix(tint.rgb * tint.rgb, vec3(1.0), rim * 0.4) * (1.1 + rim * 0.7);
 	ALPHA = clamp(a * tint.a, 0.0, 1.0);
 }
