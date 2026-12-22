@@ -113,6 +113,7 @@ func _panel() -> PanelContainer:
 # --- Menu -------------------------------------------------------------------
 
 func open_menu() -> void:
+	stage.set_hour(0)
 	get_tree().paused = false
 	if battle:
 		battle.queue_free()
@@ -329,6 +330,7 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 	for k in LINEUP:
 		if k != key:
 			ours.append(k)
+	stage.set_hour(Settings.hour - 1 if Settings.hour > 0 else random_seed % Stage.HOURS.size())
 	battle = Battle.create([ours, LINEUP], random_seed, skill, auto)
 	while battle.world.time < warp and battle.world.winner < 0:
 		battle.world.step()
@@ -411,6 +413,13 @@ func open_settings(back: Callable) -> void:
 		Settings.volume = x
 		apply_settings())))
 	v.add_child(_row("Mouse speed", _slider(0.2, 3.0, Settings.sensitivity, func(x: float) -> void: Settings.sensitivity = x)))
+	var h := OptionButton.new()
+	h.add_item("Changes each match")
+	for hour: Dictionary in Stage.HOURS:
+		h.add_item(hour.name)
+	h.select(Settings.hour)
+	h.item_selected.connect(func(i: int) -> void: Settings.hour = i)
+	v.add_child(_row("Time of day", h))
 	var f := OptionButton.new()
 	f.add_item("Fullscreen")
 	f.add_item("Window")

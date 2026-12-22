@@ -152,6 +152,8 @@ func on_event(what: String, d: Dictionary) -> void:
 			announce("The Bound Colossus wakes", "Break it in the court to the %s and it marches for you" % ("right" if me.team == 0 else "left"), Look.WILD, 4.0)
 		"bound":
 			announce("The Colossus marches for %s" % ("us" if d.team == me.team else "the enemy"), "Walk with it" if d.team == me.team else "Defend together", Look.side(d.team), 4.0)
+		"crack":
+			announce("The Oathstones are cracking", "Each lost tower makes a stone crack faster", Look.PRICE, 5.0)
 		"last_hour":
 			announce("The last hour", "Soldiers now break stone faster and faster", Look.PRICE, 4.0)
 		"level":
@@ -244,7 +246,9 @@ func _goal(_s: Vector2) -> void:
 		line = "Walk with your soldiers and break the outer tower"
 	elif w.towers[foe][1].alive:
 		line = "Break the inner tower to open the Oathstone"
-	if w.colossus:
+	if w.time > World.CRACK_AT:
+		line = "The stones are cracking.  Ours %d%%  Theirs %d%%" % [ceili(w.cores[1 - foe].hp / w.cores[1 - foe].max_hp * 100.0), ceili(w.cores[foe].hp / w.cores[foe].max_hp * 100.0)]
+	elif w.colossus:
 		line = "The Bound Colossus is awake in the court"
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")

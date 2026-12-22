@@ -14,6 +14,21 @@ var _batches := {}
 var _grass: Array[MultiMeshInstance3D] = []
 
 
+## Times of day. Sun: tilt, colour, strength. Ambient: colour, strength. Fog
+## colour. Sky from the top down, then lit and dark cloud. Exposure.
+const HOURS := [
+	{"name": "Day", "tilt": -36.0, "sun": Color(1.0, 0.80, 0.56), "power": 2.1, "fill": Color(0.66, 0.68, 0.78), "fill_power": 0.55, "fog": Color(0.76, 0.72, 0.64),
+		"zenith": Color(0.23, 0.38, 0.55), "middle": Color(0.60, 0.68, 0.72), "horizon": Color(0.98, 0.80, 0.58), "cloud_lit": Color(1.0, 0.90, 0.78), "cloud_dark": Color(0.50, 0.50, 0.60), "exposure": 1.0, "fire": 1.0},
+	{"name": "Dusk", "tilt": -23.0, "sun": Color(1.0, 0.68, 0.46), "power": 2.1, "fill": Color(0.60, 0.58, 0.78), "fill_power": 0.70, "fog": Color(0.70, 0.46, 0.46),
+		"zenith": Color(0.13, 0.15, 0.36), "middle": Color(0.52, 0.36, 0.52), "horizon": Color(1.0, 0.55, 0.30), "cloud_lit": Color(1.0, 0.58, 0.44), "cloud_dark": Color(0.30, 0.24, 0.42), "exposure": 1.05, "fire": 1.7},
+	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.42, "fog": Color(0.20, 0.25, 0.32),
+		"zenith": Color(0.02, 0.035, 0.10), "middle": Color(0.07, 0.11, 0.22), "horizon": Color(0.19, 0.26, 0.40), "cloud_lit": Color(0.34, 0.42, 0.60), "cloud_dark": Color(0.06, 0.08, 0.15), "exposure": 1.22, "fire": 2.6},
+]
+
+var _hour := 0
+var _fires: Array[OmniLight3D] = []
+
+
 func _ready() -> void:
 	Field.setup()
 	_rng.seed = 7
@@ -310,12 +325,31 @@ func _crows() -> void:
 		add_child(n)
 
 
+## Turns the sky, sun, fog and fires to another time of day.
+func set_hour(i: int) -> void:
+	_hour = i
+	var h: Dictionary = HOURS[i]
+	sun.rotation_degrees.x = h.tilt
+	sun.light_color = h.sun
+	sun.light_energy = h.power
+	env.ambient_light_color = h.fill
+	env.ambient_light_energy = h.fill_power
+	env.fog_light_color = h.fog
+	var sky := env.sky.sky_material as ShaderMaterial
+	for k: String in ["zenith", "middle", "horizon", "cloud_lit", "cloud_dark"]:
+		sky.set_shader_parameter(k, h[k])
+	sky.set_shader_parameter("stars", 1.0 if h.name == "Night" else 0.0)
+	for l in _fires:
+		l.light_energy = l.get_meta("power") * float(h.fire)
+	apply_quality()
+
+
 func apply_quality() -> void:
 	var q := Settings.graphics
 	env.ssao_enabled = q >= 1
 	# The full renderer adds contact shadow, so it needs a little more light.
 	var full := RenderingServer.get_current_rendering_method() == "forward_plus"
-	env.tonemap_exposure = 1.28 if full else 1.12
+	env.tonemap_exposure = (1.28 if full else 1.12) * float(HOURS[_hour].exposure)
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 2.2
 	env.ssil_enabled = q >= 3
@@ -354,6 +388,8 @@ func _flame(at: Vector3, size := 1.0, light := true) -> void:
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 45.0
 		l.distance_fade_length = 10.0
+		l.set_meta("power", l.light_energy)
+		_fires.append(l)
 		l.position = at + Vector3(0, 0.5, 0)
 		add_child(l)
 

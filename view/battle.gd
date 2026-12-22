@@ -280,7 +280,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 		var d := 0.3
 		while d < arm:
 			var p := pivot + out * d
-			if (Field.clearance(Vector2(p.x, p.z)) < 0.28 and p.y < 5.0) or _in_tower(p):
+			if (Field.clearance(Vector2(p.x, p.z)) < 0.5 and p.y < 5.0) or _in_tower(p):
 				clear = maxf(d - 0.15, 0.7)
 				break
 			d += 0.15

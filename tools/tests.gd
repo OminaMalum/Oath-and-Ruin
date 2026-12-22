@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _colossus, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -138,6 +138,17 @@ func _return() -> void:
 	_run(w, 8.0)
 	_ok("a fallen champion comes back", u.alive)
 	_ok("and faces the fight", u.facing().dot(-u.home.normalized()) > 0.99)
+
+
+func _crack() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Vector2(0, 70), Vector2(0, -70))
+	w.time = World.CRACK_AT
+	w._kill(null, w.towers[1][0])
+	_run(w, 60.0)
+	_ok("stones crack late in a match", w.cores[0].hp < w.cores[0].max_hp * 0.9)
+	_ok("faster for the side missing a tower", w.cores[1].hp < w.cores[0].hp)
+	_run(w, 400.0)
+	_ok("so somebody always wins", w.winner == 0)
 
 
 func _colossus() -> void:

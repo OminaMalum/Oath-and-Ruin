@@ -10,6 +10,8 @@ static var auto := true
 static var taught := false
 static var volume := 0.8
 static var sensitivity := 1.0
+## 0 changes with every match, then day, dusk, night.
+static var hour := 0
 static var fullscreen := true
 static var skill := 1
 static var champion := "oathwarden"
@@ -24,6 +26,7 @@ static func load_file() -> void:
 	taught = bool(c.get_value("s", "taught", taught))
 	volume = clampf(float(c.get_value("s", "volume", volume)), 0.0, 1.0)
 	sensitivity = clampf(float(c.get_value("s", "sensitivity", sensitivity)), 0.2, 3.0)
+	hour = clampi(int(c.get_value("s", "hour", hour)), 0, 3)
 	fullscreen = bool(c.get_value("s", "fullscreen", fullscreen))
 	skill = clampi(int(c.get_value("s", "skill", skill)), 0, 2)
 	champion = str(c.get_value("s", "champion", champion))
@@ -35,8 +38,8 @@ static func load_file() -> void:
 
 static func save_file() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["graphics", "auto", "taught", "volume", "sensitivity", "fullscreen", "skill", "champion"]:
-		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "sensitivity": sensitivity, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
+	for k: String in ["graphics", "auto", "taught", "volume", "sensitivity", "hour", "fullscreen", "skill", "champion"]:
+		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "sensitivity": sensitivity, "hour": hour, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
 	for action: String in Keys.codes:
 		c.set_value("keys", action, Keys.codes[action])
 	c.save(PATH)

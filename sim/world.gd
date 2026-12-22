@@ -12,6 +12,8 @@ const COLOSSUS_FIRST := 150.0
 const COLOSSUS_AGAIN := 170.0
 const FONT_EVERY := 40.0
 const LAST_HOUR := 420.0
+## From here both Oathstones crack by themselves, so no match runs forever.
+const CRACK_AT := 900.0
 
 class Bolt:
 	extends RefCounted
@@ -137,6 +139,10 @@ func step(orders := {}) -> void:
 	time += DT
 	_waves()
 	_wild()
+	if time > CRACK_AT:
+		_crack()
+		if winner >= 0:
+			return
 	for u in units:
 		u.last_pos = u.pos
 		if u.alive:
@@ -576,6 +582,22 @@ func _wild() -> void:
 				break
 	if absf(time - LAST_HOUR) < DT * 0.5:
 		event.emit("last_hour", {})
+
+
+## A whole stone lasts under six minutes, and each lost tower makes it go faster.
+func _crack() -> void:
+	if time - DT <= CRACK_AT:
+		event.emit("crack", {})
+	var first: Unit = null
+	for core in cores:
+		var lost := 0
+		for t: Unit in towers[core.team]:
+			lost += 0 if t.alive else 1
+		core.hp -= core.max_hp * (0.003 + 0.0012 * lost) * DT
+		if core.hp <= 0.0 and (first == null or core.hp < first.hp):
+			first = core
+	if first:
+		_kill(null, first)
 
 
 ## How much harder soldiers hit structures as the match runs long, so it ends.
