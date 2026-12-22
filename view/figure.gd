@@ -330,7 +330,7 @@ func die() -> void:
 	act("Death01", 1.0, 0.8, true)
 	_dead = true
 	var slot := _slot
-	get_tree().create_timer(1.75, false).timeout.connect(func() -> void:
+	get_tree().create_timer(1.86, false).timeout.connect(func() -> void:
 		if _dead and is_instance_valid(_tree):
 			_tree["parameters/rate%d/scale" % slot] = 0.0)
 

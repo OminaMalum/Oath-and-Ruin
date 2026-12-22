@@ -64,6 +64,8 @@ func _process(delta: float) -> void:
 			continue
 		# A fight comes in fast and leaves slowly.
 		var speed := 34.0 if on else 13.0
-		p.volume_db = move_toward(p.volume_db, LEVEL[name] + hush if on else QUIET, speed * delta)
+		var level := move_toward(p.volume_db, LEVEL[name] + hush if on else QUIET, speed * delta)
+		if level != p.volume_db:
+			p.volume_db = level
 		if not on and p.volume_db <= QUIET:
 			p.stream_paused = true

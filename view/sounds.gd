@@ -2,10 +2,19 @@ class_name Sounds
 extends Node3D
 ## Plays the game's sounds: a pool of voices in the world and one for the player's
 ## own ears. Repeats within a breath are dropped so a wave never turns to noise.
+##
+## World sounds are short, so each gets its loudness and direction once, as it
+## starts. Engine 3D players rewrite their routing every tick instead, and the
+## mixing thread can crash reading it when the machine is busy (4.7.2).
 
 const VOICES := 28
+## A sound is at full strength this near, and gone at FAR.
+const NEAR := 9.0
+const FAR := 55.0
+## One bus for each direction, hard left to hard right.
+const PANS: Array[float] = [-0.75, -0.4, 0.0, 0.4, 0.75]
 
-var _world: Array[AudioStreamPlayer3D] = []
+var _world: Array[AudioStreamPlayer] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _last := {}
 var _loops := {}
@@ -14,12 +23,16 @@ static var _bank := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in PANS.size():
+		if AudioServer.get_bus_index("Side%d" % i) < 0:
+			var bus := AudioServer.bus_count
+			AudioServer.add_bus(bus)
+			AudioServer.set_bus_name(bus, "Side%d" % i)
+			var pan := AudioEffectPanner.new()
+			pan.pan = PANS[i]
+			AudioServer.add_bus_effect(bus, pan)
 	for i in VOICES:
-		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 9.0
-		p.max_distance = 55.0
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.max_polyphony = 1
+		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_world.append(p)
 	for i in 8:
@@ -38,6 +51,11 @@ func at(name: String, pos: Vector3, db := 0.0, pitch := 1.0, wobble := 0.06) -> 
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(name, -1000)) < 45:
 		return
+	var cam := get_viewport().get_camera_3d()
+	var to := cam.global_transform.affine_inverse() * pos if cam else Vector3.ZERO
+	var far := to.length()
+	if far >= FAR:
+		return
 	_last[name] = now
 	var best := _world[0]
 	for p in _world:
@@ -47,9 +65,9 @@ func at(name: String, pos: Vector3, db := 0.0, pitch := 1.0, wobble := 0.06) -> 
 		if p.get_playback_position() > best.get_playback_position():
 			best = p
 	best.stream = bank(name)
-	best.volume_db = db
+	best.volume_db = db + linear_to_db(minf(NEAR / maxf(far, 0.1), 1.2) * (1.0 - far / FAR))
+	best.bus = "Side%d" % clampi(roundi(to.x / maxf(far, 4.0) * 2.0) + 2, 0, 4)
 	best.pitch_scale = pitch * randf_range(1.0 - wobble, 1.0 + wobble)
-	best.global_position = pos
 	best.play()
 
 
