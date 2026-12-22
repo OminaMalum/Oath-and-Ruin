@@ -274,9 +274,17 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var out := tilt.z
 	var clear := arm
 	if _over < 0.0:
-		var side_ok := Field.clearance(Vector2(pivot.x, pivot.z))
-		if side_ok < 0.3:
-			pivot -= turn * Vector3(clampf(0.3 - side_ok, 0.0, PIVOT.x), 0, 0)
+		# Where the wall is close the camera leaves the shoulder, then the stone.
+		var side_ok := _room(Vector2(pivot.x, pivot.z))
+		if side_ok < 1.0:
+			pivot -= turn * Vector3(clampf(1.0 - side_ok, 0.0, PIVOT.x), 0, 0)
+		var open := Field.push_out(Vector2(pivot.x, pivot.z), 0.62)
+		for list: Array in world.towers:
+			for t: Unit in list:
+				var off := open - t.pos
+				if t.alive and off.length() < 2.6:
+					open = t.pos + off.normalized() * 2.6
+		pivot = Vector3(open.x, pivot.y, open.y)
 		var d := 0.3
 		while d < arm:
 			var p := pivot + out * d
@@ -298,6 +306,16 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 	v.figure.visible = _arm > 0.95
+
+
+## Metres to the nearest wall or standing tower.
+func _room(p: Vector2) -> float:
+	var best := Field.clearance(p)
+	for list: Array in world.towers:
+		for t: Unit in list:
+			if t.alive:
+				best = minf(best, p.distance_to(t.pos) - 2.1)
+	return best
 
 
 func _in_tower(p: Vector3) -> bool:
