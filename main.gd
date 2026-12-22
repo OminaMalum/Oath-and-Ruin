@@ -139,6 +139,8 @@ func open_menu() -> void:
 			f.rotation.y = PI
 			_menu_world.add_child(f)
 			_cast[key] = f
+			if key == "oathwarden":
+				f.rest("Idle_Loop")
 		_cam = Camera3D.new()
 		_cam.fov = 38
 		_cam.far = 420
@@ -164,7 +166,7 @@ func _scrim(left: bool, wide: float, a := 0.72) -> void:
 	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.add_child(r)
-	r.set_anchors_preset(Control.PRESET_LEFT_WIDE if left else Control.PRESET_RIGHT_WIDE)
+	r.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE if left else Control.PRESET_RIGHT_WIDE)
 	r.offset_left = 0.0 if left else -wide
 	r.offset_right = wide if left else 0.0
 
@@ -427,6 +429,7 @@ func open_settings(back: Callable) -> void:
 		Settings.fullscreen = i == 0
 		apply_settings())
 	v.add_child(_row("Screen", f))
+	v.add_child(_button("Show the controls again next match", func() -> void: Settings.taught = false))
 	v.add_child(_button("Done", func() -> void:
 		Settings.save_file()
 		back.call()))

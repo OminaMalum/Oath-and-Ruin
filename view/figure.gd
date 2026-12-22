@@ -108,6 +108,16 @@ func _tune(m: StandardMaterial3D, kind: String) -> StandardMaterial3D:
 			m.roughness = 0.75
 			m.uv1_triplanar = true
 			m.uv1_scale = Vector3.ONE * 2.2
+		"stone", "moss":
+			var stone := kind == "stone"
+			m.albedo_texture = Stage.tex("rubble.jpg" if stone else "brush.jpg")
+			m.albedo_color = Color(0.66, 0.76, 0.92) if stone else Color(0.20, 0.23, 0.07)
+			m.normal_enabled = true
+			m.normal_texture = Stage.tex("rubble_n.jpg" if stone else "plaster_n.jpg")
+			m.normal_scale = 1.2
+			m.uv1_scale = Vector3.ONE * (0.8 if stone else 3.0)
+			m.roughness = 1.0
+			m.rim = 0.15
 		"void":
 			m.rim_enabled = false
 	return m
@@ -204,6 +214,13 @@ func stride(v: Vector2, delta: float) -> void:
 		_tree["parameters/gait%s/blend_position" % side] = mix
 		_tree["parameters/pace%s/scale" % side] = pace
 	_tree["parameters/legs/blend_amount"] = _legs_only
+
+
+## Swaps the resting pose, for standing about rather than fighting.
+func rest(clip: String) -> void:
+	for side: String in ["", "2"]:
+		var space: AnimationNodeBlendSpace1D = (_tree.tree_root as AnimationNodeBlendTree).get_node("gait" + side)
+		(space.get_blend_point_node(0) as AnimationNodeAnimation).animation = clip
 
 
 ## Plays a clip so that the moment `at` in it lands `lead` seconds from now.

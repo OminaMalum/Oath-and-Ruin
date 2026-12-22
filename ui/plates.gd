@@ -61,7 +61,10 @@ func _draw() -> void:
 			continue
 		if u != battle.me and not Field.clear_line(eye.u.pos, u.pos, 0.05):
 			continue
-		_bar(u, cam.unproject_position(top), clampf(1.25 - far / 55.0, 0.65, 1.1))
+		var spot := cam.unproject_position(top)
+		if u.kind == Unit.Kind.COLOSSUS:
+			spot.y = maxf(spot.y, 128.0)
+		_bar(u, spot, clampf(1.25 - far / 55.0, 0.65, 1.1))
 	for n in _numbers:
 		if cam.is_position_behind(n.at):
 			continue
@@ -96,6 +99,8 @@ func _bar(u: Unit, at: Vector2, k: float) -> void:
 	if u.shield > 0.0:
 		var s := clampf(u.shield / u.max_hp, 0.0, 1.0)
 		draw_rect(Rect2(r.position + Vector2(w * minf(part, 1.0 - s), 0), Vector2(w * s, h)), Color(1, 1, 1, 0.85))
+	if u.kind == Unit.Kind.COLOSSUS:
+		Look.text(self, Look.bold, at + Vector2(0, -h - 8 * k), u.label, int(22 * k), Look.IVORY, 1)
 	if champion:
 		var x := 200.0 / u.max_hp * w
 		var at_x := x

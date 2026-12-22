@@ -2,6 +2,14 @@ class_name Hud
 extends CanvasLayer
 ## The match interface. Big, still and quiet until something matters.
 
+## The first match teaches one thing at a time and waits until it is done.
+const LESSONS: Array[String] = [
+	"Move with W A S D. Look with the mouse.",
+	"Hold the left mouse button to attack.",
+	"Hold Q to aim. Let go to cast.",
+	"Try E and F the same way.",
+	"Press 1, 2 or 3 to swear a vow.",
+]
 const VOW_WIDE := 350.0
 
 var battle: Battle
@@ -18,6 +26,8 @@ var _hurt := 0.0
 var _hp_slow := 1.0
 var _wound: ColorRect
 var _killer := ""
+var _lesson := 0
+var _lesson_t := 0.0
 
 
 func _ready() -> void:
@@ -60,6 +70,7 @@ func _process(delta: float) -> void:
 	_call.t += delta
 	if _call.t > _call["for"] and not _calls.is_empty():
 		_call = _calls.pop_front()
+	_teach(delta)
 	_hurt = move_toward(_hurt, 0.0, delta * 1.5)
 	var part := me.hp / me.max_hp
 	_hp_slow = maxf(part, move_toward(_hp_slow, part, delta * 0.45))
@@ -68,6 +79,24 @@ func _process(delta: float) -> void:
 	m.set_shader_parameter("hurt", maxf(_hurt, low * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006))))
 	m.set_shader_parameter("grey", 0.0 if me.alive or battle.world.winner >= 0 else 0.85)
 	_face.queue_redraw()
+
+
+func _teach(delta: float) -> void:
+	if Settings.taught or battle.autoplay or battle.world.time < 5.0:
+		return
+	var me := battle.me
+	var done: bool = [me.pos.distance_to(me.home) > 6.0, me.cooldowns[0] > 0.0, me.cooldowns[1] > 0.0,
+			me.cooldowns[2] > 0.0 or me.cooldowns[3] > 0.0, not me.vows.is_empty()][_lesson]
+	# Every line stays long enough to read, even when the player is ahead of it.
+	_lesson_t += delta
+	if done and _lesson_t > 2.5:
+		_lesson += 1
+		_lesson_t = 0.0
+		battle.sounds.ear("ui_click", -8.0)
+		if _lesson >= LESSONS.size():
+			_lesson = 0
+			Settings.taught = true
+			Settings.save_file()
 
 
 func announce(title: String, sub := "", c := Look.IVORY, seconds := 3.0) -> void:
@@ -128,8 +157,8 @@ func _paint() -> void:
 	if w.winner >= 0:
 		var won := w.winner == battle.me.team
 		var k := clampf((battle._over - 1.0) * 1.2, 0.0, 1.0)
-		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1)
-		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.40 + 64), "The enemy Oathstone is broken" if won else "Our Oathstone is broken", 34, Color(Look.IVORY, k), 1)
+		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), "VICTORY" if won else "DEFEAT", 170, Color(Look.GOLD if won else Look.RUIN, k), 1)
+		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "The enemy Oathstone is broken" if won else "Our Oathstone is broken", 34, Color(Look.IVORY, k), 1)
 		return
 	_score(s)
 	_feed_lines(s)
@@ -137,6 +166,12 @@ func _paint() -> void:
 	_bar(s)
 	_offer(s)
 	_banner(s)
+	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 4 or battle.me.offers.size() > 0):
+		var line := LESSONS[_lesson]
+		var wide := Look.width(Look.bold, line, 30) + 60
+		var r := Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58)
+		Look.plate(_face, r, Look.INK, Look.GOLD, 10, 2.0)
+		Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 40), line, 30, Look.IVORY, 1, false)
 	if not battle.me.alive:
 		_band(Rect2(s.x / 2 - 620, s.y * 0.40 - 84, 1240, 238), 0.6)
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.40), "You have fallen", 76, Look.IVORY, 1)

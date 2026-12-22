@@ -101,6 +101,18 @@ static func glow(c: Color, power := 2.5) -> StandardMaterial3D:
 	return _mats[id]
 
 
+## The living stone in towers and Oathstones.
+static func gem(c: Color, power := 1.6) -> ShaderMaterial:
+	var id := "gem" + c.to_html() + str(power)
+	if not _mats.has(id):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://view/shaders/gem.gdshader")
+		m.set_shader_parameter("hue", c)
+		m.set_shader_parameter("power", power)
+		_mats[id] = m
+	return _mats[id]
+
+
 static func _material(name: String, owner_name: String) -> Material:
 	match name:
 		"brick", "rubble", "trim":
@@ -154,9 +166,11 @@ static func _material(name: String, owner_name: String) -> Material:
 	return _plain("furniture.jpg", Color(0.85, 0.78, 0.7))
 
 
-## Queues a piece; everything of one kind is drawn together by _flush.
-func put(name: String, at: Vector3, turn := 0.0, size := Vector3.ONE, region := 0) -> void:
-	var key := "%s|%d" % [name, region]
+## Queues a piece; _flush draws all of one kind in one patch of ground together.
+## Patches keep what is behind the camera, or far away, cheap.
+func put(name: String, at: Vector3, turn := 0.0, size := Vector3.ONE, distant := false) -> void:
+	var patch := 30.0 if name.begins_with("Grass") else 90.0
+	var key := "%s|%d|%d|%s" % [name, floori(at.x / patch), roundi(at.z / patch), "far" if distant else ""]
 	if not _batches.has(key):
 		_batches[key] = []
 	_batches[key].append(Transform3D(Basis(Vector3.UP, turn).scaled_local(size), at))
@@ -178,7 +192,7 @@ func _flush() -> void:
 		if small:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_grass.append(node)
-		if name.begins_with("ridge"):
+		if name.begins_with("ridge") or key.ends_with("far"):
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 	_batches.clear()
@@ -522,16 +536,16 @@ func _plants() -> void:
 		if out > 14.0 and _rng.randf() < 0.5:
 			kind = "Pine_1" if _rng.randf() < 0.5 else "Pine_3"
 		var s := _rng.randf_range(0.62, 0.8) if inner else _rng.randf_range(1.0, 1.7)
-		put(kind, Vector3(p.x, rise(p.x, p.y) - 0.15, p.y), _rng.randf() * TAU, Vector3(s, s * _rng.randf_range(0.9, 1.15), s), (1 if p.y > 0 else 2) if not inner else 0)
+		put(kind, Vector3(p.x, rise(p.x, p.y) - 0.15, p.y), _rng.randf() * TAU, Vector3(s, s * _rng.randf_range(0.9, 1.15), s), out > 14.0)
 	for t: Array in [["TwistedTree_1", 47.5, 0.5, 1.25], ["TwistedTree_4", -41.0, 3.0, 1.0], ["TwistedTree_1", 26.0, 90.0, 1.1], ["TwistedTree_4", -26.0, 91.0, 1.1], ["TwistedTree_4", 27.0, -91.0, 1.1], ["TwistedTree_1", -26.0, -90.0, 1.1]]:
 		put(t[0], Vector3(t[1], rise(t[1], t[2]) - 0.5, t[2]), t[1], Vector3.ONE * float(t[3]))
 	for i in 420:
 		var p := Vector2(_rng.randf_range(-44, 44), _rng.randf_range(-82, 82))
 		var d := Field.exact(p)
 		if d < -1.4 and d > -6.0:
-			put("Bush_Common", Vector3(p.x, rise(p.x, p.y) - 0.1, p.y), _rng.randf() * TAU, Vector3.ONE * _rng.randf_range(0.7, 1.25))
+			put("Bush_Common", Vector3(p.x, rise(p.x, p.y) - 0.1, p.y), _rng.randf() * TAU, Vector3.ONE * _rng.randf_range(0.7, 1.25), true)
 		elif d > 0.1 and d < 1.0 and _rng.randf() < 0.45 and absf(p.y) < 56.0:
-			put(["Fern_1", "Plant_1", "Bush_Common", "Fern_1", "Mushroom_Common"][_rng.randi() % 5], Vector3(p.x, 0, p.y), _rng.randf() * TAU, Vector3.ONE * _rng.randf_range(0.3, 0.55), 1 if p.y > 0 else 2)
+			put(["Fern_1", "Plant_1", "Bush_Common", "Fern_1", "Mushroom_Common"][_rng.randi() % 5], Vector3(p.x, 0, p.y), _rng.randf() * TAU, Vector3.ONE * _rng.randf_range(0.3, 0.55))
 	for i in 17000:
 		var p := Vector2(_rng.randf_range(-45, 45), _rng.randf_range(-80, 80))
 		var d := Field.clearance(p)
@@ -542,9 +556,8 @@ func _plants() -> void:
 			continue
 		if d > 0.7 and _rng.randf() < 0.25:
 			continue
-		var region := 10 + int((p.y + 84) / 21.0) * 4 + int((p.x + 46) / 23.0)
 		var s := _rng.randf_range(0.22, 0.42) * (1.5 if d < 0.0 else 1.0)
-		put("Grass_Common_Short" if _rng.randf() < 0.75 else "Grass_Wispy_Tall", Vector3(p.x, rise(p.x, p.y), p.y), _rng.randf() * TAU, Vector3(s, s * _rng.randf_range(0.7, 1.2), s), region)
+		put("Grass_Common_Short" if _rng.randf() < 0.75 else "Grass_Wispy_Tall", Vector3(p.x, rise(p.x, p.y), p.y), _rng.randf() * TAU, Vector3(s, s * _rng.randf_range(0.7, 1.2), s))
 	for i in 60:
 		var p := Vector2(_rng.randf_range(-60, 60), _rng.randf_range(-100, 100))
 		var d := -Field.exact(p)

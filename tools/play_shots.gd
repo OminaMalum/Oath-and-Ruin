@@ -45,8 +45,26 @@ func _run() -> void:
 	elif o.page == "aim":
 		b.autoplay = false
 		b.aiming = 1
+		Settings.taught = false
 	elif o.page == "results":
 		main.open_results(true)
+	elif o.page == "court":
+		# Stand the player before the Colossus.
+		for i in 3:
+			b.world.champions[i].pos = Field.COURT + Vector2(-7.0 - i, 2.0 * i - 1.0)
+			b.world.champions[i].yaw = -PI / 2
+			b.world.champions[i].hp = b.me.max_hp
+		b._yaw = -PI / 2
+		b.world.colossus_at = 0.0
+		o.page = ""
+	elif o.page == "win":
+		for t: Unit in b.world.towers[1]:
+			b.world._kill(null, t)
+		b.world._kill(b.me, b.world.cores[1])
+		RenderingServer.render_loop_enabled = false
+		for i in 100:
+			await process_frame
+		RenderingServer.render_loop_enabled = true
 	if o.page:
 		for i in 6:
 			await process_frame
@@ -78,5 +96,7 @@ func _save(o: Dictionary, name: String, last: bool) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [o.out, name], 0.9)
+	print("%s: %d calls, %dk triangles, %d objects" % [name, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	if last:
 		quit()

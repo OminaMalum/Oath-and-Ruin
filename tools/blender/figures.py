@@ -412,11 +412,20 @@ def colossus():
         for at, r, b in (((s * .33, .04, 1.585), .10, "upperarm_" + sd), ((s * .62, .06, 1.545), .07, "lowerarm_" + sd)):
             f.ball(at, r, "moss", b, scale=(1.35, 1.2, .35), sub=2)
     f.ball((.04, .22, 1.61), .13, "moss", "spine_03", scale=(1.4, .9, .3)); f.ball((0, -.1, 1.735), .09, "moss", "Head", scale=(1.1, 1.1, .3))
-    for a in range(5):
-        t = rad(-140 + a * 25)
-        f.box((.17 * math.cos(t), -.17 + .11 * math.sin(t) * .1, 1.36 + .02 * a % 3 * .02), (.012, .16, .09), "glow", "spine_03", bevel=0) if 0 else None
     seal(f, "spine_03", Matrix.Translation((0, -.25, 1.38)), .10, "glow")
     f.sheet([((-.13, -.16, 1.02), (-.15, -.20, .80), (-.16, -.20, .52)), ((.13, -.16, 1.02), (.15, -.20, .80), (.16, -.20, .52))], "team", "tabf", "pelvis", links=3, rows=7, trim="gold", across=6, hem=.06)
+    # Stone and moss are textured in game: lay UVs from the three sides, in metres.
+    for o in f.gear:
+        kind = o.data.materials[0].name.split(".")[0] if o.data.materials else ""
+        if kind not in ("stone", "moss"): continue
+        if kind == "moss":
+            for v in o.data.vertices: v.co += Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.4, 1.2))) * .014
+        uv = o.data.uv_layers.new(name="UVMap"); shift = rnd.random()
+        for p in o.data.polygons:
+            n = p.normal; ax = max(range(3), key=lambda k: abs(n[k])); a, b = [(1, 2), (0, 2), (0, 1)][ax]
+            for li in p.loop_indices:
+                c = o.data.vertices[o.data.loops[li].vertex_index].co
+                uv.data[li].uv = (c[a] + shift, c[b] + shift)
     return f
 
 

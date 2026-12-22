@@ -62,11 +62,11 @@ func _build_structure() -> void:
 	var mesh := (_stone as MeshInstance3D).mesh
 	for i in mesh.get_surface_count():
 		if mesh.surface_get_material(i) == Stage.glow(Color(0.75, 0.62, 1.0)):
-			(_stone as MeshInstance3D).set_surface_override_material(i, Stage.glow(Figure.GLOW[u.team], 1.2))
+			(_stone as MeshInstance3D).set_surface_override_material(i, Stage.gem(Figure.GLOW[u.team], 1.2))
 	_heart = MeshInstance3D.new()
 	_heart.mesh = Stage.piece("crystal" if u.kind == Unit.Kind.TOWER else "heart")
 	var c := Figure.GLOW[u.team]
-	_heart.material_override = Stage.glow(c, 1.6)
+	_heart.material_override = Stage.gem(c, 1.8)
 	_heart.position.y = 7.6 if u.kind == Unit.Kind.TOWER else 4.1
 	add_child(_heart)
 	height = 9.2 if u.kind == Unit.Kind.TOWER else 7.4
@@ -160,7 +160,7 @@ func _status() -> void:
 		b.position.y = height * 0.5
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:
-		var m := Fx.mark(0.9, Color(0.8, 0.6, 1.0) if u.inscribed_t > 0.0 else Color(0.7, 0.95, 0.4), 0)
+		var m := Fx.mark(0.9, Color(0.8, 0.6, 1.0, 0.6) if u.inscribed_t > 0.0 else Color(0.7, 0.95, 0.4, 0.6), 0)
 		m.position.y = 0.06
 		return m)
 	_stars = _keep(_stars, u.stun_t > 0.0 or u.root_t > 0.0, func() -> Node3D:
@@ -176,7 +176,7 @@ func _status() -> void:
 				ring.add_child(s)
 			ring.position.y = height + 0.12
 			return ring
-		var r := Fx.mark(0.8, Color(0.85, 0.7, 1.0), 4)
+		var r := Fx.mark(0.8, Color(0.85, 0.7, 1.0, 0.6), 4)
 		r.position.y = 0.08
 		return r)
 	if _stars and u.stun_t > 0.0:
@@ -250,7 +250,7 @@ func hit(from: Vector3, heavy: bool) -> void:
 		_white.shader = Shader.new()
 		_white.shader.code = "shader_type spatial; render_mode unshaded, blend_add, shadows_disabled; uniform float x = 1.0; void fragment() { float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5); ALBEDO = vec3(1.0, 0.86, 0.7) * (0.18 + f * 0.9) * x; }"
 	# Your own body never whites out: you need to see it.
-	if not mine:
+	if not mine and u.kind != Unit.Kind.COLOSSUS:
 		_flash_t = FLASH_TIME * (1.4 if heavy else 1.0)
 		_overlay(_white)
 	if figure and u.kind != Unit.Kind.COLOSSUS:
@@ -271,6 +271,15 @@ func fall() -> void:
 	fx.burst(top, Figure.GLOW[u.team], 60, 14.0, 0.3, 1.4)
 	fx.dust(position + Vector3(0, 0.5, 0), 40, 3.4, 5.0)
 	fx.ring(position, 9.0, Figure.GLOW[u.team], 0.8)
+	if u.kind == Unit.Kind.CORE:
+		# The match ends here, so the stone takes its time.
+		fx.beam(top + Vector3(0.2, 30, 0), top, 2.0, Figure.GLOW[u.team], 1.6)
+		for i in 5:
+			get_tree().create_timer(0.25 + i * 0.28, false).timeout.connect(func() -> void:
+				var p := position + Vector3(randf_range(-2, 2), randf_range(1, 6), randf_range(-2, 2))
+				fx.burst(p, Figure.GLOW[u.team], 40, 11.0, 0.22, 1.2)
+				fx.flash(p, Figure.GLOW[u.team], 5.0, 10.0, 0.3)
+				fx.ring(position, 5.0 + i * 2.5, Figure.GLOW[u.team], 0.8))
 	_heart.visible = false
 	for c in get_children():
 		if c is OmniLight3D or (c is MeshInstance3D and c != _stone):
