@@ -26,6 +26,9 @@ var reach := 15.0
 var width := 0.3
 var speed := 30.0
 var pierce := false
+## Bolts thrown at once, and the degrees between them.
+var fan := 1
+var fan_gap := 8.0
 ## Radius of a zone or nova.
 var radius := 3.0
 ## Full width of an ARC in degrees.
@@ -66,4 +69,16 @@ static func make(d: Dictionary) -> Ability:
 	for k: String in d:
 		assert(k in a, "Ability has no field " + k)
 		a.set(k, d[k])
+	return a
+
+
+## A copy with some fields changed.
+func rewritten(patch: Dictionary) -> Ability:
+	var a := Ability.new()
+	for p in get_script().get_script_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			a.set(p.name, get(p.name))
+	for k: String in patch:
+		assert(k in a, "Ability has no field " + k)
+		a.set(k, patch[k])
 	return a

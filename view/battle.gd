@@ -97,6 +97,9 @@ func _ready() -> void:
 	sounds.loop("amb_wind", -20.0)
 	_leaves()
 	fx.warm()
+	var fallen := EmberView.new()
+	fallen.battle = self
+	add_child(fallen)
 	if watcher:
 		watcher.battle = self
 		add_child(watcher)
@@ -381,7 +384,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var k := _shake * _shake
 	camera.position = pos
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
-	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
+	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 9.0 * me.run) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 
 
@@ -427,6 +430,12 @@ func _show_reach() -> void:
 			_reticle.position = from + Vector3(0, 0.09, 0)
 			var d := aim - me.pos
 			_reticle.rotation.y = atan2(-d.x, -d.y)
+			for i in a.fan - 1:
+				# The outer shots of a fan, left and right in turn.
+				var more := MeshInstance3D.new()
+				more.mesh = q
+				more.rotation.y = deg_to_rad(a.fan_gap) * (i / 2 + 1) * (1.0 if i % 2 else -1.0)
+				_reticle.add_child(more)
 	add_child(_reticle)
 
 
@@ -505,7 +514,7 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 			m.gravity = Vector3.ZERO
 			n.add_child(corona)
 	n.add_child(body)
-	if src.u.is_champion() or b.ability.id == "tower_shot":
+	if (src.u.is_champion() and b.ability.fan == 1) or b.ability.id == "tower_shot":
 		var l := OmniLight3D.new()
 		l.light_color = hue
 		l.light_energy = 1.3
@@ -592,6 +601,8 @@ func _on_event(what: String, d: Dictionary) -> void:
 			add_child(m)
 			m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, z.ability.delay).from(0.0)
 			_zones[z.id] = m
+			if z.ability.tag == "follow":
+				_carry(m, z)
 		"burst":
 			_on_burst(d.zone)
 		"zone_end":
@@ -687,6 +698,31 @@ func _on_event(what: String, d: Dictionary) -> void:
 			sounds.ear("flourish_big" if d.team == me.team else "horn_enemy", -8.0)
 			fx.ring(views[d.unit.id].position, 7.0, Figure.GLOW[d.team], 0.8)
 			fx.lift(views[d.unit.id], Figure.GLOW[d.team], 60, 1.6)
+		"surge":
+			var v: UnitView = views[d.unit.id]
+			fx.lift(v, Fx.GOLD, 34, 0.9)
+			fx.ring(v.position, 2.2, Fx.GOLD, 0.4)
+			if d.unit == me:
+				sounds.ear("flourish", -9.0, 1.25)
+		"ember_soon":
+			sounds.ear("ward_rise", -9.0, 0.8)
+		"ember":
+			var at := Vector3(d.at.x, 0.05, d.at.y)
+			fx.ring(at, 7.0, EmberView.HUE, 0.8)
+			fx.burst(at, EmberView.HUE, 60, 12.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
+			fx.dust(at, 30, 2.6, 6.0)
+			fx.flash(at + Vector3(0, 1.5, 0), EmberView.HUE, 8.0, 14.0, 0.5)
+			sounds.at("area_land", at, 4.0, 0.7)
+			shake(0.7, at)
+			pinged = {"at": d.at, "born": world.time, "hue": EmberView.HUE}
+		"ember_taken":
+			var at := Vector3(d.at.x, 1.5, d.at.y)
+			fx.burst(at, EmberView.HUE, 50, 9.0, 0.16, 0.8)
+			fx.flash(at, EmberView.HUE, 6.0, 12.0, 0.4)
+			for c in world.champions:
+				if c.team == d.team and c.alive:
+					fx.lift(views[c.id], EmberView.HUE, 40, 1.3)
+			sounds.ear("upgrade" if d.team == me.team else "horn_enemy", -7.0 if d.team == me.team else -13.0)
 		"font":
 			fx.lift(views[d.unit.id], Color(0.4, 1.0, 0.8), 40)
 			sounds.at("heal", views[d.unit.id].position, -4.0)
@@ -771,8 +807,12 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 				if own:
 					shake(0.4)
 		"judgement":
-			fx.slash(v.position + Vector3(0, 1.3, 0), yaw, a.reach, a.arc * 1.25, hue, 0.34, false, 0.1)
-			var p := v.position + Vector3(dir.x, 0, dir.y) * 2.8
+			var round := a.arc >= 360.0
+			fx.slash(v.position + Vector3(0, 1.3, 0), yaw, a.reach, minf(a.arc * 1.25, 340.0), hue, 0.34, false, 0.1)
+			var p := v.position + Vector3(dir.x, 0, dir.y) * (0.0 if round else 2.8)
+			if round:
+				fx.slash(v.position + Vector3(0, 1.0, 0), yaw + PI, a.reach, 340.0, hue, 0.4, true, 0.0)
+				fx.ring(v.position, a.reach, hue, 0.45)
 			fx.dust(p, 20, 1.8, 5.0)
 			fx.burst(p + Vector3(0, 0.3, 0), hue, 26, 8.0, 0.12, 0.5, Vector3(dir.x, 0.7, dir.y), 45.0)
 			fx.flash(p + Vector3(0, 0.8, 0), hue, 4.0, 7.0)
@@ -918,6 +958,10 @@ func _on_burst(z: World.Zone) -> void:
 	var at := Vector3(z.pos.x, 0.05, z.pos.y)
 	var hue: Color = HUE.get(world.unit(z.owner).key if world.unit(z.owner) else "", Color.WHITE)
 	var near := me.pos.distance_to(z.pos)
+	if z.strikes > 0 and a.heal <= 0.0 and _zones.has(z.id):
+		# The warning refills for the next burst.
+		var m: MeshInstance3D = _zones[z.id]
+		m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, 0.4).from(0.0)
 	match a.id:
 		"binding_glyph":
 			fx.ring(at, a.radius, hue)
@@ -938,7 +982,9 @@ func _on_burst(z: World.Zone) -> void:
 		"lantern_light":
 			# The first pulse lights the lantern; the rest keep it burning.
 			if z.strikes == a.strikes - 1:
-				_light_circle(at, a.radius, hue, 0.42 * a.strikes)
+				var lit := _light_circle(at, a.radius, hue, 0.42 * a.strikes)
+				if a.tag == "follow":
+					_carry(lit, z)
 				sounds.at("heal", at, -5.0)
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.burst(at + Vector3(0, 0.2, 0), hue, 14, 3.0, 0.1, 0.8, Vector3.UP, 60.0, -2.0)
@@ -976,10 +1022,6 @@ func _on_burst(z: World.Zone) -> void:
 			sounds.at("hit_bolt", at, 0.0, 0.8)
 			sounds.at("cast_arrow", at, -4.0, 1.3)
 			shake(0.2, at)
-			# The warning refills for the next wave.
-			if z.strikes > 0 and _zones.has(z.id):
-				var m: MeshInstance3D = _zones[z.id]
-				m.create_tween().tween_property(Fx.mat(m), "shader_parameter/fill", 1.0, 0.4).from(0.0)
 		_:
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.dust(at, 26, 2.2, 6.0)
@@ -989,7 +1031,7 @@ func _on_burst(z: World.Zone) -> void:
 
 
 ## A lantern set down in the middle of its circle, with light that stays.
-func _light_circle(at: Vector3, radius: float, hue: Color, seconds: float) -> void:
+func _light_circle(at: Vector3, radius: float, hue: Color, seconds: float) -> Node3D:
 	var n := Node3D.new()
 	n.position = at
 	add_child(n)
@@ -1019,6 +1061,17 @@ func _light_circle(at: Vector3, radius: float, hue: Color, seconds: float) -> vo
 	t.parallel().tween_property(flame, "scale", Vector3.ONE * 0.01, 0.4)
 	t.tween_interval(0.9)
 	t.tween_callback(n.queue_free)
+	return n
+
+
+## Keeps something on the ground under whoever carries the zone.
+func _carry(n: Node3D, z: World.Zone) -> void:
+	var by: UnitView = views[z.owner]
+	var t := n.create_tween().set_loops()
+	t.tween_callback(func() -> void:
+		if by.u.alive:
+			n.position = Vector3(by.position.x, n.position.y, by.position.z))
+	t.tween_interval(0.015)
 
 
 func _on_nova(u: Unit, a: Ability) -> void:

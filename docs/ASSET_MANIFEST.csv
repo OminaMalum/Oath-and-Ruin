@@ -8,7 +8,7 @@ assets/stage/nature.glb,"Trees, plants, rocks, vines and props","https://quatern
 assets/stage/tex/*,"Stone, bark, leaf, wood and metal textures",https://quaternius.itch.io,CC0,"copied, resized"
 assets/sounds/*.wav,"All sounds, synthesized by our own scripts (chain sounds: tools/art/chain_sounds.py)",own,own,"script, no samples and no AI"
 assets/ui/logo_*.png,"PactFall logo, lettered in Forum",own,own,script
-"assets/ui/icons/*.svg, icon.svg","26 ability and vow icons, app icon",own,own,tools/art/icons.py
+"assets/ui/icons/*.svg, icon.svg","53 ability and vow icons, app icon",own,own,tools/art/icons.py
 assets/fonts/forum.woff2,Forum (titles),https://www.npmjs.com/package/@fontsource/forum,SIL OFL 1.1,licenses/FORUM_OFL.txt
 assets/fonts/atkinson*.woff2,Atkinson Hyperlegible (all reading text),https://www.npmjs.com/package/@fontsource/atkinson-hyperlegible,SIL OFL 1.1,licenses/ATKINSON_OFL.txt
 assets/music/menu.ogg,"Fantasy Orchestral Theme by Joth, 2016. Menu",https://opengameart.org/content/fantasy-orchestral-theme,CC0,"trimmed, levelled, ogg"

@@ -48,6 +48,13 @@ func _draw() -> void:
 	var w := battle.world
 	if w.time > w.font_at:
 		draw_circle(_px(Field.FONT), 6, Color(0.4, 1.0, 0.8))
+	if w.ember > 0:
+		var p := _px(w.ember_spot)
+		if w.ember == 1:
+			draw_arc(p, 9, -PI / 2, -PI / 2 + TAU * (1.0 - (w.ember_at - w.time) / World.EMBER_WARN), 24, EmberView.HUE, 4.0, true)
+		else:
+			draw_circle(p, 11, Look.INK)
+			draw_circle(p, 8.0 + sin(w.time * 5.0), EmberView.HUE)
 	if w.colossus:
 		var p := _px(Field.COURT)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -10), p + Vector2(9, 0), p + Vector2(0, 10), p + Vector2(-9, 0)]), Look.WILD)

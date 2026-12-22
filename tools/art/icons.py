@@ -92,6 +92,29 @@ ICONS = {
 # A hole makes the thorns vow read as a ring, not a sun.
 ICONS["thorns"] = f'<mask id="m"><rect width="96" height="96" fill="#fff"/><circle cx="48" cy="48" r="10" fill="#000"/></mask><g mask="url(#m)">{ICONS["thorns"]}</g>'
 
+# The champions' own vows.
+def line(d, w=6):
+    return p(d, w, False)
+
+
+KNIFE = "M0 -34L7 -18L5 8H-5L-7 -18ZM-10 11H10V16H-10ZM-3 19H3V34H-3Z"
+SHAFT = line("M0 34V-14", 5) + p("M0 -38L9 -16H-9Z") + line("M0 34L-7 42M0 34L7 42M0 24L-7 32M0 24L7 32", 4)
+LINKS = "".join(f'<ellipse cx="{x}" cy="{y}" rx="9" ry="6" transform="rotate(-30 {x} {y})" fill="none" stroke="{I}" stroke-width="5"/>' for x, y in [(40, 54), (52, 46), (64, 38)])
+ICONS |= {
+    "avalanche": g(p(SHIELD), "translate(40 14) scale(.62)") + line("M6 20L26 30M4 48H30M6 76L26 66") + line("M34 10L20 4M34 86L20 92", 5),
+    "verdict": g(p("M-7 -26H7V20H-7ZM-17 -34H17V-20H-17Z"), "translate(48 48)") + line("M16 66A38 38 0 1 1 80 66") + p("M80 80L68 66H90Z"),
+    "three_clauses": "".join(g(p("M0 -76L7 -52L4 -6H-4L-7 -52Z"), f"translate(48 84) rotate({a})") for a in (-32, 0, 32)),
+    "refrain": c(48, 48, 12, 6) + c(48, 48, 26, 5) + c(48, 48, 40, 4) + p("M48 41L55 48L48 55L41 48Z"),
+    "split_shaft": "".join(g(SHAFT, f"translate(48 {58 if a else 50}) rotate({a})") for a in (-34, 0, 34)),
+    "open_road": line("M20 58A28 28 0 1 1 48 80", 7) + p("M50 66V94L30 80Z") + line("M36 48H60M50 38L60 48L50 58"),
+    "carried_flame": g(p(FLAME), "translate(24 6) scale(.5)") + c(48, 60, 30, 5) + line("M48 60V78M38 90L48 78L58 90", 5),
+    "white_fire": c(48, 48, 13, 9) + line("M4 48H22M74 48H92", 7) + line("M48 8V22M48 74V88M20 20L29 29M76 20L67 29M20 76L29 67M76 76L67 67", 5),
+    "scattered_embers": "".join(g(p(KNIFE), f"translate({48 + 35.7 * math.sin(math.radians(a)):.1f} {76 - 40 * math.cos(math.radians(a)):.1f}) rotate({a}) scale(.72)") for a in (-64, -32, 0, 32, 64)),
+    "unpaid_debt": line("M14 70L40 26M34 74L60 30M54 78L70 52") + p("M84 14L58 24L76 42Z"),
+    "long_reckoning": line("M6 74C22 74 24 58 36 58M72 32L84 16M84 16C94 26 88 42 76 42") + LINKS + c(16, 24, 8) + c(38, 16, 8),
+    "shackles": c(26, 60, 17, 7) + c(70, 60, 17, 7) + line("M30 34C38 24 58 24 66 34") + line("M20 38H32M64 38H76", 7),
+}
+
 os.makedirs(OUT, exist_ok=True)
 for name, inner in ICONS.items():
     with open(f"{OUT}/{name}.svg", "w") as f:

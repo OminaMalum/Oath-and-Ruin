@@ -191,6 +191,17 @@ func on_event(what: String, d: Dictionary) -> void:
 			announce("%s %s has fallen" % [_side(d.unit.team), d.unit.label.to_lower()], "The Oathstone is open" if battle.world.core_open(d.unit.team) else "", Look.side(1 - d.unit.team))
 		"colossus":
 			announce("The Bound Colossus wakes", "Break it in the court to the %s and it marches for you" % ("right" if me.team == 0 else "left"), Look.WILD, 4.0)
+		"surge":
+			if d.unit == me:
+				for i in [1, 2, 3]:
+					_ready_t[i] = 0.0
+		"ember_soon":
+			announce("An ember falls", "On the %s flank. Stand in its light to take it" % _flank(), Look.GOLD, 3.0)
+		"ember_taken":
+			if d.team == me.team:
+				announce("The ember is ours", "Your blows hit harder and abilities return sooner", Look.GOLD, 2.6)
+			else:
+				announce("The enemy took the ember", "They hit harder for %d seconds" % World.EMBER_TIME, Look.PRICE, 2.6)
 		"bound":
 			announce("The Colossus marches for %s" % ("us" if d.team == me.team else "the enemy"), "Walk with it" if d.team == me.team else "Defend together", Look.side(d.team), 4.0)
 		"crack":
@@ -204,6 +215,10 @@ func on_event(what: String, d: Dictionary) -> void:
 			_calls.clear()
 			map.visible = false
 			_call.t = 99.0
+
+
+func _flank() -> String:
+	return "right" if (battle.world.ember_spot.x > 0.0) == (battle.me.team == 0) else "left"
 
 
 # --- Drawing ----------------------------------------------------------------
@@ -281,8 +296,23 @@ func _paint() -> void:
 		_face.draw_rect(r.grow(3), Look.PANEL)
 		_face.draw_rect(Rect2(r.position, Vector2(300 * (1.0 - battle.me.recall_t / 5.0), 12)), Look.OATH)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.66 - 14), "Returning home", 26, Look.IVORY, 1)
+	elif w.ember == 2 and battle.me.alive and battle.me.pos.distance_to(w.ember_spot) < World.EMBER_REACH + 0.5:
+		_taking(s)
 	if Input.is_action_pressed("board"):
 		board(_face, Vector2(s.x / 2, s.y * 0.44), battle.world, battle.me)
+
+
+## How far the ember is taken, while the player stands in it.
+func _taking(s: Vector2) -> void:
+	var w := battle.world
+	var foe := false
+	for c in w.champions:
+		foe = foe or (c.alive and c.team != battle.me.team and c.pos.distance_to(w.ember_spot) < World.EMBER_REACH + c.radius)
+	var r := Rect2(s.x / 2 - 150, s.y * 0.735, 300, 14)
+	_face.draw_rect(r.grow(3), Look.PANEL)
+	if w.ember_team >= 0:
+		_face.draw_rect(Rect2(r.position, Vector2(300 * clampf(w.ember_hold, 0.0, 1.0), 14)), Look.side(w.ember_team))
+	Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.735 - 14), "Drive them off the ember" if foe else "Taking the ember", 28, Look.PRICE if foe else Look.IVORY, 1)
 
 
 func _score(s: Vector2) -> void:
@@ -393,6 +423,8 @@ func _goal(_s: Vector2) -> void:
 		line = "The Bound Colossus is awake in the court" if w.colossus.team == 2 else "The Colossus marches for %s" % ("us. Walk with it" if w.colossus.team == battle.me.team else "them. Stop it")
 		if battle.boss_near() and w.colossus.team == 2:
 			line = "Break the Colossus and it marches for you"
+	elif w.ember == 2:
+		line = "An ember burns on the %s flank. Hold the ground to take it" % _flank()
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
 	if w.practice:
@@ -429,6 +461,11 @@ func _bar(s: Vector2) -> void:
 	var xp := 1.0 if me.level >= Kits.MAX_LEVEL else me.xp / Kits.xp_to_next(me.level)
 	_face.draw_arc(lv, 38, -PI / 2, -PI / 2 + TAU * xp, 48, Look.GOLD, 6.0, true)
 	Look.text(_face, Look.title, lv + Vector2(0, 17), str(me.level), 50, Look.IVORY, 1, false)
+	if me.ember_t > 0.0:
+		var e := lv - Vector2(0, 92)
+		_face.draw_circle(e, 34, Look.INK)
+		_face.draw_arc(e, 30, -PI / 2, -PI / 2 + TAU * me.ember_t / World.EMBER_TIME, 40, EmberView.HUE, 5.0, true)
+		_face.draw_texture_rect(Look.icon("embers"), Rect2(e - Vector2(20, 20), Vector2(40, 40)), false, EmberView.HUE)
 	# Abilities
 	for i in 5:
 		_tile(i, Rect2(mid - 250 + i * 102, base - 134, 92, 92))
@@ -452,6 +489,9 @@ func _tile(i: int, r: Rect2) -> void:
 	r.position.x += shake
 	Look.plate(_face, r, Color(hue.r * 0.20, hue.g * 0.20, hue.b * 0.20, 0.94) if ready else Color(0.05, 0.06, 0.07, 0.92), Color(hue, 0.95) if ready else Color(1, 1, 1, 0.2), 10, 2.5 if ready else 1.5)
 	_face.draw_texture_rect(Look.icon(a.id), r.grow(-15), false, Look.IVORY if ready else Color(1, 1, 1, 0.3))
+	if a != Kits.abilities(me.key)[i]:  # rewritten by a vow
+		var p := r.position + Vector2(r.size.x - 13, 14)
+		_face.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -8), p + Vector2(7, 0), p + Vector2(0, 8), p + Vector2(-7, 0)]), Look.GOLD)
 	if open and cd > 0.0 and i > 0:
 		Look.sweep(_face, r.grow(-3), cd / full, Color(0, 0, 0, 0.62))
 		Look.text(_face, Look.bold, r.get_center() + Vector2(0, 14), str(ceili(cd)) if cd > 1.0 else "%.1f" % maxf(cd, 0.1), 40, Look.IVORY, 1)
@@ -480,9 +520,12 @@ func _offer(s: Vector2) -> void:
 		var price := _lines(v.price)
 		var r := Rect2(x, y, 520, 66 + (gain + price) * 27)
 		y += r.size.y + 8
-		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.94), Color(Look.GOLD, 0.7), 12)
-		_face.draw_texture_rect(Look.icon(me.offers[i]), Rect2(r.position.x + 20, r.get_center().y - 29, 58, 58), false, Look.GOLD)
-		Look.text(_face, Look.title, r.position + Vector2(98, 38), v.title, 32, Look.IVORY, 0, false)
+		# The champion's own vows wear the champion's colour.
+		var own: bool = v.has("champion")
+		var hue: Color = Battle.HUE[me.key] if own else Look.GOLD
+		Look.plate(_face, r, Color(hue.r * 0.17, hue.g * 0.17, hue.b * 0.17, 0.96) if own else Color(0.055, 0.07, 0.08, 0.94), Color(hue, 1.0 if own else 0.7), 12, 3.0 if own else 1.5)
+		_face.draw_texture_rect(Look.icon(me.offers[i]), Rect2(r.position.x + 20, r.get_center().y - 29, 58, 58), false, hue)
+		Look.text(_face, Look.title, r.position + Vector2(98, 38), v.title, 30 if own else 32, Look.IVORY, 0, false)
 		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 70), v.gain, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22, -1, Look.IVORY)
 		_face.draw_multiline_string(Look.body, r.position + Vector2(98, 70 + gain * 27), v.price, HORIZONTAL_ALIGNMENT_LEFT, VOW_WIDE, 22, -1, Look.PRICE)
 		var k := Rect2(r.end.x - 58, r.get_center().y - 22, 42, 44)

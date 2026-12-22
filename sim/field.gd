@@ -10,6 +10,8 @@ const CORE := Vector2(0, 66)
 const SPAWN := Vector2(0, 73)
 const COURT := Vector2(29.5, 0)
 const FONT := Vector2(-27.5, 0)
+## Where embers fall, one flank then the other.
+const EMBERS: Array[Vector2] = [Vector2(19.5, 0), Vector2(-19.0, 0)]
 const EXTENT := Vector2(46, 84)
 
 ## Walkable rectangles as centre x, centre y, half x, half y (mirrored in y).

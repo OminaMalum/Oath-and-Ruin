@@ -51,7 +51,7 @@ func _run() -> void:
 		main.open_pause()
 	elif o.page == "vow":
 		b.autoplay = false
-		b.me.offers = ["blood", "hunt", "siege"]
+		b.me.offers.assign([Kits.VOWS.keys().filter(func(v: String) -> bool: return Kits.VOWS[v].get("champion", "") == b.me.key)[int(o.seed) % 2], "hunt", "siege"])
 		b.world.time -= 0.0
 	elif o.page == "board":
 		Input.action_press("board")
@@ -64,6 +64,33 @@ func _run() -> void:
 		o.page = ""
 	elif o.page == "results":
 		main.open_results(true)
+	elif o.page == "struck":
+		# Somebody lands the ability named by `until` right on the player.
+		for c in b.world.champions:
+			for a in c.kit:
+				if a.id == o.until and c != b.me:
+					c.alive = true
+					c.pos = b.me.pos + b.me.facing() * 6.0
+					b.world._release(c, a, b.me.pos, Vector2.ZERO)
+		o.page = ""
+		o.until = ""
+	elif o.page == "ember":
+		# Stand the player beside an ember about to land.
+		b.world.ember_at = b.world.time + float(o.every)
+		for i in 3:
+			b.world.champions[i].pos = b.world.ember_spot + Vector2(2.0 * i - 2.0, 6.0 + i)
+			b.world.champions[i].hp = b.world.champions[i].max_hp
+		b.me.yaw = 0.0
+		b._settle()
+		o.page = ""
+	elif o.page == "sworn":
+		# Every vow of the champion's own, in the player's hands.
+		for v: String in Kits.VOWS:
+			if Kits.VOWS[v].get("champion", "") == b.me.key:
+				b.me.offers.assign([v])
+				b.world.take_vow(b.me, 0)
+		b.me.level = Kits.MAX_LEVEL
+		o.page = ""
 	elif o.page == "court":
 		# Stand the player before the Colossus.
 		for i in 3:

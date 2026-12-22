@@ -92,6 +92,13 @@ var dealt := 0.0
 var healed := 0.0
 var streak := 0
 var hurt_t := 99.0
+## Seconds since this unit last began an attack or ability.
+var calm_t := 99.0
+## Out of a fight a champion breaks into a run: 0 at rest, up to 0.35, or 0.8 leaving home.
+var run := 0.0
+var launch_t := 0.0
+## An ember burns for this champion's team: harder blows, quicker abilities.
+var ember_t := 0.0
 var hurt_by := {}
 ## Who healed or shielded this champion, and when. They share in its kills.
 var helped_by := {}
@@ -132,6 +139,7 @@ func speed() -> float:
 		s *= 1.0 - slow
 	if haste_t > 0.0:
 		s *= 1.0 + haste
+	s *= 1.0 + run
 	if acting:
 		s *= acting.walk
 	return s
@@ -149,6 +157,17 @@ func unlocked(slot: int) -> bool:
 func cooldown_of(slot: int) -> float:
 	var a := kit[slot]
 	return a.cooldown / mod("attack_speed") if a.basic else a.cooldown * mod("haste")
+
+
+## The kit as this champion plays it: some vows rewrite an ability.
+func rewrite_kit() -> void:
+	var patches := vows.filter(func(v: String) -> bool: return Kits.VOWS[v].has("patch"))
+	if patches.is_empty():
+		return
+	kit = Kits.abilities(key).duplicate()
+	for v: String in patches:
+		var d: Dictionary = Kits.VOWS[v]
+		kit[d.slot] = kit[d.slot].rewritten(d.patch)
 
 
 func recompute() -> void:

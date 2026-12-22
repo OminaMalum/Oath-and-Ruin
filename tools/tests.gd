@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _plea, _practice, _parties, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _allies, _surge, _signature, _ember, _healer, _ashrunner, _chainbound, _plea, _practice, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -128,6 +128,84 @@ func _roll() -> void:
 	var w := _duel("thornwright", "oathwarden", Vector2(0, 14), Vector2(0, 0))
 	_run(w, 0.7, 8, Vector2.INF, Vector2(1, 0))
 	_ok("a roll moves her sideways and readies an arrow", w.champions[0].pos.x > 4.0 and w.champions[0].keen_t > 0.0)
+
+
+func _allies() -> void:
+	var w := World.new()
+	w.start([["oathwarden", "ruinscribe"], ["thornwright"]], 1)
+	w._wave_at = 1e9
+	var me := w.champions[0]
+	me.pos = Vector2(0, 40)
+	w.champions[1].pos = Vector2(0.7, 40)
+	var c := Unit.Command.new()
+	c.move = Vector2(1, 0)
+	c.aim = Vector2(9, 40)
+	var against := Unit.Command.new()
+	against.move = Vector2(-1, 0)
+	against.aim = Vector2(-9, 40)
+	for i in 30:
+		w.step({me.id: c, w.champions[1].id: against, w.champions[2].id: Unit.Command.new()})
+	_ok("an ally in the way does not stop you", me.pos.x > 2.4)
+	w.close()
+
+
+func _surge() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Vector2(0, 40), Vector2(0, -40))
+	var u := w.champions[0]
+	u.cooldowns[1] = 8.0
+	u.hp = u.max_hp * 0.5
+	w._kill(u, w.champions[1])
+	_ok("a takedown halves the wait for abilities", absf(u.cooldowns[1] - 4.0) < 0.01)
+	_ok("and gives breath and speed", u.hp > u.max_hp * 0.55 and u.haste_t > 2.0)
+	_run(w, 4.0, 0, Vector2.INF, Vector2(0, -1))
+	_ok("a champion out of a fight runs", u.run > 0.3)
+	u.hurt_t = 0.0
+	_run(w, 0.1, 0, Vector2.INF, Vector2(0, -1))
+	_ok("and a blow ends the run", u.run == 0.0)
+
+
+func _signature() -> void:
+	for key: String in Kits.ORDER:
+		var w := _duel(key, "oathwarden" if key != "oathwarden" else "ruinscribe", Vector2(0, 10), Vector2(0, -30))
+		var u := w.champions[0]
+		var plain := Kits.abilities(key).duplicate()
+		var own := Kits.VOWS.keys().filter(func(v: String) -> bool: return Kits.VOWS[v].get("champion", "") == key)
+		_ok(key + " has two vows of its own", own.size() == 2)
+		w._offer(u)
+		_ok(key + " is offered one of them first", u.offers.size() == 3 and u.offers[0] in own and u.offers[1] not in own and u.offers[2] not in own)
+		for v: String in own:
+			u.offers.assign([v])
+			w.take_vow(u, 0)
+			var slot: int = Kits.VOWS[v].slot
+			_ok(v + " rewrites its ability", u.kit[slot] != plain[slot] and u.kit[slot].id == plain[slot].id and u.kit[slot].clip == plain[slot].clip)
+		_ok(key + " leaves everyone else's kit alone", Kits.abilities(key) == plain)
+	var w := _duel("thornwright", "oathwarden", Vector2(0, 14), Vector2(0, 0))
+	w.champions[0].offers.assign(["split_shaft"])
+	w.take_vow(w.champions[0], 0)
+	var shot := [0]
+	w.event.connect(func(what: String, _d: Dictionary) -> void: shot[0] += 1 if what == "bolt" else 0)
+	_run(w, 0.5, 1)
+	_ok("the split shaft looses three arrows", shot[0] == 3)
+	w = _duel("lanternkeeper", "oathwarden", Vector2(0, 14), Vector2(0, -40))
+	w.champions[0].offers.assign(["carried_flame"])
+	w.take_vow(w.champions[0], 0)
+	_run(w, 2.0, 4, Vector2.INF, Vector2(0, 1))
+	_ok("the carried flame follows its keeper", w.zones.size() == 1 and w.zones[0].pos.distance_to(w.champions[0].pos) < 0.2 and w.champions[0].pos.y > 18.0)
+
+
+func _ember() -> void:
+	var w := _duel("oathwarden", "ruinscribe", Field.EMBERS[0], Vector2(0, -60))
+	var spot := w.ember_spot
+	w.time = w.ember_at - 1.0
+	_run(w, 1.2)
+	_ok("an ember lands on a flank", w.ember == 2 and Field.clearance(spot) > 2.0)
+	w.champions[1].pos = spot + Vector2(0, -3)
+	_run(w, 3.0)
+	_ok("nobody takes it while both stand there", w.ember == 2)
+	w.champions[1].pos = Vector2(0, -60)
+	_run(w, 3.0)
+	_ok("alone he takes it for his team", w.ember == 0 and w.champions[0].ember_t > 20.0 and w.champions[1].ember_t <= 0.0)
+	_ok("and the next falls on the other flank", w.ember_spot.x * spot.x < 0.0)
 
 
 ## A keeper with a wounded friend beside him, and one enemy out of reach.

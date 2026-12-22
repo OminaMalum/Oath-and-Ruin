@@ -67,6 +67,9 @@ static func _mote(kind: String) -> Material:
 		m.vertex_color_use_as_albedo = true
 		m.albedo_texture = soft()
 		m.disable_receive_shadows = true
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		m.distance_fade_min_distance = 0.4
+		m.distance_fade_max_distance = 3.5
 		if kind == "dust":
 			m.albedo_texture = puff()
 			m.particles_anim_h_frames = 2

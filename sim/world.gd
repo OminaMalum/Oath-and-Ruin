@@ -12,6 +12,13 @@ const COLOSSUS_FIRST := 150.0
 const COLOSSUS_AGAIN := 170.0
 const FONT_EVERY := 40.0
 const LAST_HOUR := 420.0
+## An ember falls on one flank, then the other. Whoever holds the ground takes it.
+const EMBER_FIRST := 70.0
+const EMBER_EVERY := 55.0
+const EMBER_WARN := 10.0
+const EMBER_REACH := 3.4
+const EMBER_HOLD := 2.4
+const EMBER_TIME := 25.0
 ## From here both Oathstones crack by themselves, so no match runs forever.
 const CRACK_AT := 900.0
 
@@ -68,6 +75,12 @@ var colossus: Unit
 var _heart := Vector2.ZERO  ## Middle of the zone that is striking now.
 var colossus_at := COLOSSUS_FIRST
 var font_at := 30.0
+var ember_at := EMBER_FIRST
+var ember_spot := Field.EMBERS[0]
+## 0 waiting, 1 on its way down, 2 burning on the ground.
+var ember := 0
+var ember_team := -1  ## Who is taking it, and how far along (0 to 1).
+var ember_hold := 0.0
 var first_blood := false
 var rng := RandomNumberGenerator.new()
 var skill := 1.0
@@ -218,8 +231,21 @@ func step(orders := {}) -> void:
 
 ## Abilities come back at the same pace whether their owner stands or has fallen.
 func _recover(u: Unit) -> void:
+	var pace := DT * (1.35 if u.ember_t > 0.0 else 1.0)
 	for i in 5:
-		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - (DT * 4.0 if practice and i > 0 else DT))
+		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - (DT * 4.0 if practice and i > 0 else pace))
+
+
+## Walking is not the game: out of a fight a champion runs, and fastest from home.
+func _stride(u: Unit) -> void:
+	u.calm_t += DT
+	u.launch_t -= DT
+	if u.pos.distance_to(u.home) < 9.0:
+		u.launch_t = 4.0
+	var want := 0.0
+	if minf(u.hurt_t, u.calm_t) > 3.0:
+		want = 0.8 if u.launch_t > 0.0 else 0.35
+	u.run = move_toward(u.run, want, DT * 0.6) if want > 0.0 else 0.0
 
 
 func _timers(u: Unit) -> void:
@@ -233,6 +259,7 @@ func _timers(u: Unit) -> void:
 	u.keen_t -= DT
 	u.struck_champion_t -= DT
 	u.defy_cd -= DT
+	u.ember_t -= DT
 	u.hurt_t += DT
 	u.quarry_t -= DT
 	if u.quarry_t <= 0.0:
@@ -247,6 +274,7 @@ func _timers(u: Unit) -> void:
 		u.burn_t -= DT
 		_hurt(unit(u.burn_by), u, u.burn * DT, null)
 	if u.is_champion() and u.alive:
+		_stride(u)
 		var regen := 0.0
 		if u.hurt_t > 6.0:
 			regen = 0.022 * u.mod("regen")
@@ -350,6 +378,7 @@ func _begin(u: Unit, slot: int, aim: Vector2) -> void:
 	u.act_released = false
 	u.act_aim = aim
 	u.recall_t = 0.0
+	u.calm_t = 0.0
 	if a.tag == "third_swing":
 		u.swing = u.swing % 3 + 1
 		u.swing_t = 2.5
@@ -395,21 +424,22 @@ func _release(u: Unit, a: Ability, aim: Vector2, move: Vector2) -> void:
 	event.emit("release", {"unit": u, "ability": a, "dir": dir, "aim": aim, "big": big})
 	match a.shape:
 		Ability.Shape.BOLT:
-			var b := Bolt.new()
-			b.id = _next_id
-			_next_id += 1
-			b.team = u.team
-			b.owner = u.id
-			b.ability = a
-			b.pos = u.pos + dir * (u.radius * 0.5)
-			b.last_pos = b.pos
-			b.dir = dir
-			b.left = a.reach
-			b.power = power
-			if u.kind != Unit.Kind.CHAMPION:
-				b.target = u.target
-			bolts.append(b)
-			event.emit("bolt", {"bolt": b, "big": big})
+			for i in a.fan:
+				var b := Bolt.new()
+				b.id = _next_id
+				_next_id += 1
+				b.team = u.team
+				b.owner = u.id
+				b.ability = a
+				b.dir = dir.rotated(deg_to_rad((i - (a.fan - 1) * 0.5) * a.fan_gap))
+				b.pos = u.pos + b.dir * (u.radius * 0.5)
+				b.last_pos = b.pos
+				b.left = a.reach
+				b.power = power
+				if u.kind != Unit.Kind.CHAMPION:
+					b.target = u.target
+				bolts.append(b)
+				event.emit("bolt", {"bolt": b, "big": big})
 		Ability.Shape.ARC:
 			var reach := a.reach * (1.15 if big else 1.0)
 			var half := deg_to_rad(a.arc * (1.35 if big else 1.0)) * 0.5
@@ -510,6 +540,7 @@ func take_vow(u: Unit, choice: int) -> void:
 	var v := u.offers[choice]
 	u.vows.append(v)
 	u.offers.clear()
+	u.rewrite_kit()
 	u.recompute()
 	event.emit("vow", {"unit": u, "vow": v})
 	if u.owed > 0:
@@ -521,11 +552,19 @@ func _offer(u: Unit) -> void:
 	if not u.offers.is_empty():
 		u.owed += 1
 		return
+	# The first is always one of the champion's own while any is left.
+	var own: Array[String] = []
 	var pool: Array[String] = []
 	for v: String in Kits.VOWS:
-		if v not in u.vows:
+		if v in u.vows:
+			continue
+		if not Kits.VOWS[v].has("champion"):
 			pool.append(v)
-	for i in 3:
+		elif Kits.VOWS[v].champion == u.key:
+			own.append(v)
+	if not own.is_empty():
+		u.offers.append(own[rng.randi_range(0, own.size() - 1)])
+	while u.offers.size() < 3:
 		var pick := rng.randi_range(0, pool.size() - 1)
 		u.offers.append(pool[pick])
 		pool.remove_at(pick)
@@ -702,8 +741,49 @@ func _wild() -> void:
 				c.haste_t = 4.0
 				event.emit("font", {"unit": c})
 				break
+	_step_ember()
 	if absf(time - LAST_HOUR) < DT * 0.5:
 		event.emit("last_hour", {})
+
+
+## Both sides hear it coming. It is taken by standing in its light with no foe there.
+func _step_ember() -> void:
+	if ember == 0:
+		if time > ember_at - EMBER_WARN:
+			ember = 1
+			event.emit("ember_soon", {"at": ember_spot})
+		return
+	if ember == 1:
+		if time > ember_at:
+			ember = 2
+			ember_team = -1
+			ember_hold = 0.0
+			event.emit("ember", {"at": ember_spot})
+		return
+	var here := [0, 0]
+	for c in champions:
+		if c.alive and c.pos.distance_to(ember_spot) < EMBER_REACH + c.radius:
+			here[c.team] += 1
+	if here[0] > 0 and here[1] > 0:
+		return
+	var by := 0 if here[0] > 0 else (1 if here[1] > 0 else -1)
+	if by < 0 or (ember_team >= 0 and by != ember_team):
+		ember_hold = maxf(0.0, ember_hold - DT / EMBER_HOLD)
+		if ember_hold <= 0.0:
+			ember_team = by
+		return
+	ember_team = by
+	ember_hold += DT / EMBER_HOLD * (1.0 + 0.4 * (here[by] - 1))
+	if ember_hold < 1.0:
+		return
+	for c in champions:
+		if c.team == by:
+			c.ember_t = EMBER_TIME
+			_gain_xp(c, 45.0)
+	event.emit("ember_taken", {"team": by, "at": ember_spot})
+	ember = 0
+	ember_at = time + EMBER_EVERY
+	ember_spot = Field.EMBERS[1 if ember_spot == Field.EMBERS[0] else 0]
 
 
 ## A whole stone lasts under six minutes, and each lost tower makes it go faster.
@@ -759,7 +839,7 @@ func _step_dash(u: Unit) -> void:
 		u.dash_hits.append(t.id)
 		_strike(u, t, a, 1.0, u.dash_dir)
 		event.emit("connect", {"unit": u, "ability": a, "big": true})
-		if a.tag not in ["pass_through", "last_debt"] and (t.is_champion() or t.is_structure() or t.kind == Unit.Kind.COLOSSUS):
+		if a.tag not in ["pass_through", "last_debt", "plough"] and (t.is_champion() or t.is_structure() or t.kind == Unit.Kind.COLOSSUS):
 			u.dash_left = 0.0
 
 
@@ -786,6 +866,8 @@ func _separate() -> void:
 			if wa + wb <= 0.0:
 				continue
 			var give := 1.0 if a.is_structure() or b.is_structure() else 0.3
+			if a.team == b.team and a.is_champion() and b.is_champion():
+				give = 0.03  # allies slip past each other, and drift apart at rest
 			if wa > 0.0:
 				a.pos = Field.push_out(a.pos + fix * give * wa / (wa + wb), a.radius)
 			if wb > 0.0:
@@ -841,6 +923,10 @@ func _step_zones() -> void:
 	for i in range(zones.size() - 1, -1, -1):
 		var z := zones[i]
 		var a := z.ability
+		if a.tag == "follow":
+			var by := unit(z.owner)
+			if by and by.alive:
+				z.pos = by.pos
 		z.t -= DT
 		if z.linger > 0.0:
 			z.linger -= DT
@@ -896,7 +982,7 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 		return
 	var amount := a.damage * power
 	if src.is_champion():
-		amount *= _growth(src) * src.mod("damage") * (src.mod("basic") if a.basic else src.mod("skill"))
+		amount *= _growth(src) * (1.12 if src.ember_t > 0.0 else 1.0) * src.mod("damage") * (src.mod("basic") if a.basic else src.mod("skill"))
 		if t.is_structure():
 			amount *= src.mod("siege") * (0.75 if a.basic else 0.45)
 			if not _soldiers_near(src.team, t.pos):
@@ -1059,7 +1145,7 @@ func _kill(src: Unit, t: Unit) -> void:
 func _champion_down(src: Unit, t: Unit) -> void:
 	t.deaths += 1
 	t.streak = 0
-	t.respawn = minf(5.0 + time / 60.0 * 1.6 + t.level * 0.4, 26.0) if not practice else 2.0
+	t.respawn = minf(4.0 + time / 60.0 * 1.0 + t.level * 0.3, 18.0) if not practice else 2.0
 	t.stun_t = 0.0
 	t.burn_t = 0.0
 	var killer := src if src and src.is_champion() else null
@@ -1085,8 +1171,22 @@ func _champion_down(src: Unit, t: Unit) -> void:
 		for h in helpers:
 			h.assists += 1
 			_gain_xp(h, 50.0 + 6.0 * t.level)
+			_surge(h)
+		_surge(killer)
 	event.emit("kill", {"unit": t, "by": killer, "src": src, "helpers": helpers, "first": not first_blood})
 	first_blood = true
+
+
+## A takedown carries into the next fight: breath, speed and abilities half back.
+func _surge(u: Unit) -> void:
+	if not u.alive:
+		return
+	for i in [1, 2, 3]:
+		u.cooldowns[i] *= 0.5
+	u.hp = minf(u.max_hp, u.hp + (u.max_hp - u.hp) * 0.2)
+	u.haste = maxf(0.3, u.haste if u.haste_t > 0.0 else 0.0)
+	u.haste_t = maxf(u.haste_t, 3.0)
+	event.emit("surge", {"unit": u})
 
 
 func _revive(u: Unit) -> void:
@@ -1097,6 +1197,9 @@ func _revive(u: Unit) -> void:
 	u.hp = u.max_hp
 	u.shield = 0.0
 	u.hurt_t = 99.0
+	u.calm_t = 99.0
+	u.run = 0.8
+	u.launch_t = 4.0
 	u.slow_t = 0.0
 	u.root_t = 0.0
 	u.guard_t = 0.0

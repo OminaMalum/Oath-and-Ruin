@@ -24,6 +24,16 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 
 Every key can be changed in Settings.
 
+## What happens in a match
+
+- Out of a fight champions break into a run, fastest when leaving home.
+- A kill or an assist halves the wait on your abilities and gives some health and speed.
+- At levels 2, 5 and 8 you swear a vow: a power and its price. The first one offered
+  always belongs to your champion and changes one of its abilities.
+- An ember falls on one flank, then the other, about once a minute. Hold its circle with no enemy in
+  it and your whole team hits harder and gets abilities back sooner for 25 seconds.
+- The Bound Colossus wakes in the court. Whoever breaks it sends it down the lane.
+
 Settings has a field of view slider and one that makes everything on screen in a match
 larger or smaller. The pause screen lists your champion's abilities and the vows you swore.
 

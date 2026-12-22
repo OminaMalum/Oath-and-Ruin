@@ -23,6 +23,7 @@ var _aura: MeshInstance3D
 var _mark: MeshInstance3D
 var _stars: Node3D
 var _ward: Node3D
+var _embers: Node3D
 var _recall: Node3D
 var _heart: MeshInstance3D
 var _stone: Node3D
@@ -206,6 +207,7 @@ func _status(delta: float) -> void:
 		r.position.y = 0.08
 		return r)
 	_ward = _keep(_ward, u.guard_t > 0.0, _ash if u.key == "ashrunner" and u.haste_t > 0.0 else _shields)
+	_embers = _keep(_embers, u.ember_t > 0.0, _burning)
 	if _ward and _ward.get_child_count() > 1:
 		_ward.rotation.y += delta * 1.7
 	if _stars and u.stun_t > 0.0:
@@ -232,6 +234,18 @@ func _shields() -> Node3D:
 	n.position.y = height * 0.5
 	n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.3).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return n
+
+
+## Sparks that rise off a champion whose team holds an ember.
+func _burning() -> Node3D:
+	var p := Fx.particles("spark", 20, 0.9, 0.09, EmberView.HUE, 3.0)
+	p.local_coords = false
+	var m := p.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = 0.55
+	m.gravity = Vector3(0, 2.2, 0)
+	p.position.y = 0.9
+	return p
 
 
 ## Smoke that clings to a runner while it hides them.

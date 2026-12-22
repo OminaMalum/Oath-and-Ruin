@@ -3,7 +3,7 @@ extends RefCounted
 ## Plays a champion through the same Command a person uses. It may only know
 ## what a person could see: units near its team, and the clock.
 
-enum Plan { LANE, FIGHT, RETREAT, COLOSSUS, FONT, PLEA }
+enum Plan { LANE, FIGHT, RETREAT, COLOSSUS, FONT, PLEA, EMBER }
 
 const SIGHT := 26.0
 
@@ -87,6 +87,10 @@ func _decide() -> void:
 			_say("colossus", w.colossus.pos)
 		plan = Plan.FIGHT if rival else Plan.COLOSSUS
 		return
+	if w.ember > 0 and _want_ember():
+		var rival := _foe and _foe.pos.distance_to(w.ember_spot) < 9.0 and foes <= friends + 1
+		plan = Plan.FIGHT if rival else Plan.EMBER
+		return
 	if _foe and foes <= friends + 1 and not _under_tower(_foe.pos, _foe.hp > u.max_hp * 0.2):
 		plan = Plan.FIGHT
 		return
@@ -129,6 +133,18 @@ func _want_colossus() -> bool:
 			else:
 				theirs += 1
 	return ours >= 2 and ours >= theirs - 1 and (slot != 2 or theirs == 0 or w.colossus.hp < w.colossus.max_hp * 0.5)
+
+
+## The two nearest go for an ember, if it is not already lost to numbers.
+func _want_ember() -> bool:
+	var far := u.pos.distance_to(w.ember_spot)
+	if u.hp < u.max_hp * 0.45 or far > 62.0 or w.ember_at - w.time > far / 7.0 + 2.0:
+		return false
+	var nearer := 0
+	for c in w.champions:
+		if c.team == u.team and c != u and c.alive and c.pos.distance_to(w.ember_spot) < far:
+			nearer += 1
+	return nearer < 2 and _count(1 - u.team, w.ember_spot, 12.0) <= _count(u.team, w.ember_spot, 16.0) + 1
 
 
 func _count(team: int, at: Vector2, reach: float) -> int:
@@ -216,6 +232,8 @@ func _steer() -> Vector2:
 				# Wait beside a tower's reach, not under it.
 				if not plea.fall_back and _under_tower(_goal):
 					_goal = u.pos if _under_tower(u.pos + (_goal - u.pos).normalized() * 2.0) else _goal
+		Plan.EMBER:
+			_goal = w.ember_spot + Vector2(0, s * (1.2 + slot * 0.4))
 		Plan.COLOSSUS:
 			if w.colossus:
 				var near := 2.6 if Kits.CHAMPIONS[u.key].melee else 8.5
@@ -394,11 +412,11 @@ func _tend() -> bool:
 			continue
 		var worst: Unit
 		for c in w.champions:
-			if c.team == u.team and c.alive and c.hp < c.max_hp * 0.72 and c.pos.distance_to(u.pos) < u.kit[i].reach + 1.0:
+			if c.team == u.team and c.alive and c.hp < c.max_hp * 0.72 and c.pos.distance_to(u.pos) < maxf(u.kit[i].reach + 1.0, u.kit[i].radius):
 				if worst == null or c.hp / c.max_hp < worst.hp / worst.max_hp:
 					worst = c
 		if worst:
-			_aim = worst.pos + worst.velocity * 0.5
+			_aim = worst.pos + worst.velocity * 0.5 if u.kit[i].reach > 0.0 else _aim
 			_cmd.aim = _aim
 			_cmd.press |= 1 << i
 			return true
@@ -435,7 +453,7 @@ func _choose(t: Unit, d: float) -> int:
 				if d > 3.0 and d < a.reach and not _under_tower(t.pos):
 					return i
 			"hook":
-				if d > 4.0 and d < a.reach * 0.8 and _open_shot(t, a.width) and not _under_tower(u.pos):
+				if d > 4.0 and d < a.reach * 0.8 and (a.pierce or _open_shot(t, a.width)) and not _under_tower(u.pos):
 					return i
 			"close":
 				if d < a.reach * 0.9:
