@@ -6,12 +6,14 @@ const NAMES := {
 	"ahead": "Move forward", "back": "Move back", "left": "Move left", "right": "Move right",
 	"slot0": "Basic attack", "slot1": "First ability", "slot2": "Second ability", "slot3": "Third ability", "slot4": "Ultimate",
 	"recall": "Return home", "board": "Scoreboard",
+	"gather": "Call allies to your aim", "fall_back": "Call allies back",
 }
 ## Mouse buttons are written as negative numbers.
 const DEFAULTS := {
 	"ahead": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
 	"slot0": -MOUSE_BUTTON_LEFT, "slot1": KEY_Q, "slot2": KEY_E, "slot3": KEY_F, "slot4": KEY_R,
 	"recall": KEY_T, "board": KEY_TAB,
+	"gather": KEY_G, "fall_back": KEY_V,
 }
 ## The same actions on a controller. Triggers are axes, the rest are buttons.
 const PAD := {
@@ -19,6 +21,7 @@ const PAD := {
 	"slot2": ["button", JOY_BUTTON_RIGHT_SHOULDER, "RB"], "slot3": ["button", JOY_BUTTON_A, "A"],
 	"slot4": ["axis", JOY_AXIS_TRIGGER_LEFT, "LT"], "recall": ["button", JOY_BUTTON_DPAD_DOWN, "Pad down"],
 	"board": ["button", JOY_BUTTON_BACK, "View"],
+	"gather": ["button", JOY_BUTTON_RIGHT_STICK, "R3"], "fall_back": ["button", JOY_BUTTON_LEFT_STICK, "L3"],
 }
 const PAD_VOWS := {JOY_BUTTON_DPAD_LEFT: 1, JOY_BUTTON_DPAD_UP: 2, JOY_BUTTON_DPAD_RIGHT: 3}
 const PAD_VOW_NAMES: Array[String] = ["Left", "Up", "Right"]

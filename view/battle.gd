@@ -35,6 +35,8 @@ var _order := Unit.Command.new()
 var _taps := 0
 var _vow := 0
 var _recall := false
+var _plea := 0
+var pinged := {}  ## The last call by our side: its spot, kind and age.
 var _yaw := 0.0
 var _pitch := START_PITCH
 var _arm := ARM
@@ -159,6 +161,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action("recall"):
 		_recall = true
+	elif e.is_action("gather") and me.alive:
+		_plea = 1
+	elif e.is_action("fall_back") and me.alive:
+		_plea = 2
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		aiming = -1
 	elif e is InputEventKey and e.physical_keycode in [KEY_1, KEY_2, KEY_3]:
@@ -218,9 +224,11 @@ func _read_order() -> Unit.Command:
 		c.press |= 1
 	c.vow = _vow
 	c.recall = _recall
+	c.plea = _plea
 	_taps = 0
 	_vow = 0
 	_recall = false
+	_plea = 0
 	return c
 
 
@@ -631,6 +639,9 @@ func _on_event(what: String, d: Dictionary) -> void:
 			fx.ring(v.position, 2.6, Fx.GOLD, 0.6)
 			if d.unit == me:
 				sounds.ear("upgrade", -6.0)
+		"plea":
+			if d.unit.team == me.team:
+				_mark_plea(d.plea)
 		"recall", "recall_stop", "recall_done":
 			var v: UnitView = views[d.unit.id]
 			v.recall(what == "recall")
@@ -822,6 +833,17 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			sounds.at("cast_bolt", v.position, -6.0, 0.7)
 	if own and a.basic:
 		_punch = maxf(_punch, 0.5)
+
+
+## A call stands on the ground as a pillar of light everyone on the team can see.
+func _mark_plea(p: World.Plea) -> void:
+	var hue := Color(1.0, 0.72, 0.30) if not p.fall_back else Color(0.45, 0.85, 1.0)
+	var at := Vector3(p.at.x, 0.05, p.at.y)
+	pinged = {"plea": p, "born": world.time, "hue": hue}
+	fx.beam(at + Vector3(0.05, 9.0, 0), at, 0.45, hue, 1.6)
+	for i in 3:
+		get_tree().create_timer(i * 0.35, false).timeout.connect(func() -> void: fx.ring(at, 2.4, hue, 0.7))
+	sounds.ear("ward_rise" if p.fall_back else "objective", -10.0, 0.8 if p.fall_back else 1.5)
 
 
 ## A hook that caught nothing comes home.

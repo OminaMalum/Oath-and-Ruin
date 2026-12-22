@@ -415,7 +415,7 @@ func open_pause() -> void:
 	var box := _panel()
 	var keys := _column(12)
 	box.add_child(keys)
-	for k: Array in [["Left stick" if Keys.pad else "  ".join([Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]), "Move"], [Keys.label("slot0"), "Basic attack"], ["  ".join([Keys.label("slot1"), Keys.label("slot2"), Keys.label("slot3"), Keys.label("slot4")]), "Abilities. Hold to aim, release to cast"], ["B" if Keys.pad else "RMB", "Cancel an aimed ability"], ["  ".join(Keys.PAD_VOW_NAMES) if Keys.pad else "1  2  3", "Swear a vow when offered"], [Keys.label("recall"), "Return home (5 seconds)"], [Keys.label("board"), "Scoreboard"], ["Menu" if Keys.pad else "Esc", "Pause"]]:
+	for k: Array in [["Left stick" if Keys.pad else "  ".join([Keys.label("ahead"), Keys.label("left"), Keys.label("back"), Keys.label("right")]), "Move"], [Keys.label("slot0"), "Basic attack"], ["  ".join([Keys.label("slot1"), Keys.label("slot2"), Keys.label("slot3"), Keys.label("slot4")]), "Abilities. Hold to aim, release to cast"], ["B" if Keys.pad else "RMB", "Cancel an aimed ability"], ["  ".join(Keys.PAD_VOW_NAMES) if Keys.pad else "1  2  3", "Swear a vow when offered"], [Keys.label("recall"), "Return home (5 seconds)"], [Keys.label("gather"), "Call allies to where you aim"], [Keys.label("fall_back"), "Call allies back"], [Keys.label("board"), "Scoreboard"], ["Menu" if Keys.pad else "Esc", "Pause"]]:
 		var line := HBoxContainer.new()
 		var a := _label(k[0], 26, Look.GOLD, Look.bold)
 		a.custom_minimum_size.x = 190

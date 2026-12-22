@@ -40,6 +40,18 @@ class Zone:
 	var strikes := 1
 	var linger := 0.0
 
+## What someone asked of their team, and for how long it holds.
+class Plea:
+	extends RefCounted
+	var by := 0
+	var fall_back := false
+	var at := Vector2.ZERO
+	var target := 0  ## An enemy to strike, or 0.
+	var until := 0.0
+
+const PLEA_TIME := 9.0
+
+var pleas: Array = [null, null]
 var time := 0.0
 var units: Array[Unit] = []
 var by_id := {}
@@ -217,6 +229,8 @@ func _timers(u: Unit) -> void:
 func _run_champion(u: Unit, c: Unit.Command) -> void:
 	if c.vow > 0:
 		take_vow(u, c.vow - 1)
+	if c.plea > 0:
+		_ask(u, c.plea == 2, c.aim)
 	var move := c.move.limit_length(1.0)
 	var busy := u.acting != null
 	if u.can_act() and not (busy and u.act_released):
@@ -255,6 +269,39 @@ func _run_champion(u: Unit, c: Unit.Command) -> void:
 			u.queued = -1
 			_begin(u, slot, c.aim)
 	u.velocity = move * u.speed() if u.can_act() and u.root_t <= 0.0 else Vector2.ZERO
+
+
+## Calls to the team. Allies who can come say so; the badly hurt say no.
+func _ask(u: Unit, fall_back: bool, at: Vector2) -> void:
+	var old: Plea = pleas[u.team]
+	if old and old.by == u.id and time < old.until - PLEA_TIME + 1.0:
+		return
+	var p := Plea.new()
+	p.by = u.id
+	p.fall_back = fall_back
+	p.until = time + PLEA_TIME
+	p.at = at if at.distance_to(u.pos) < 45.0 else u.pos + (at - u.pos).normalized() * 45.0
+	if fall_back:
+		p.at = u.home
+		for t: Unit in towers[u.team]:
+			if t.alive:
+				p.at = t.pos + Vector2(0, 5.0 * side_of(u.team))
+				break
+	else:
+		for e in units:
+			if e.team != u.team and e.alive and e.is_champion() and e.pos.distance_to(at) < 1.6:
+				p.target = e.id
+				p.at = e.pos
+	pleas[u.team] = p
+	event.emit("plea", {"unit": u, "plea": p})
+	for f in champions:
+		if f.team == u.team and f != u and f.alive and f.is_bot:
+			event.emit("answer", {"unit": f, "yes": fall_back or f.hp > f.max_hp * 0.3})
+
+
+func plea_for(u: Unit) -> Plea:
+	var p: Plea = pleas[u.team]
+	return p if p and time < p.until and p.by != u.id else null
 
 
 func _begin(u: Unit, slot: int, aim: Vector2) -> void:

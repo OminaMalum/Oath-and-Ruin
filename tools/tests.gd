@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _parties, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _plea, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -197,6 +197,33 @@ func _chainbound() -> void:
 	w.champions[0].level = 5
 	_run(w, 1.7, 16, Vector2(0, 0))
 	_ok("her circle drags foes to its heart", w.champions[1].pos.distance_to(Vector2(0, 0)) < 2.0)
+
+
+func _plea() -> void:
+	var w := World.new()
+	w.start([["oathwarden", "ruinscribe", "thornwright"], ["ashrunner", "lanternkeeper", "chainbound"]], 4)
+	w._wave_at = 1e9
+	var me := w.champions[0]
+	for i in 3:
+		w.champions[i].pos = Vector2(i * 2.0 - 2.0, 34)
+		w.champions[3 + i].pos = Vector2(0, -70)
+	var said := [0]
+	w.event.connect(func(what: String, _d: Dictionary) -> void: said[0] += 1 if what == "answer" else 0)
+	var spot := Vector2(-14, 34)
+	var c := Unit.Command.new()
+	c.aim = spot
+	c.plea = 1
+	for i in 300:
+		w.step({me.id: c})
+		c.plea = 0
+	_ok("both allies answer a call", said[0] == 2)
+	_ok("and come to the spot", w.champions[1].pos.distance_to(spot) < 5.0 and w.champions[2].pos.distance_to(spot) < 5.0)
+	c.plea = 2
+	for i in 420:
+		w.step({me.id: c})
+		c.plea = 0
+	_ok("they fall back behind the tower when told", w.champions[1].pos.y > 25.0 and w.champions[2].pos.y > 25.0 and w.pleas[0].fall_back)
+	w.close()
 
 
 func _parties() -> void:

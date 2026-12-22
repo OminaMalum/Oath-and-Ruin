@@ -14,6 +14,8 @@ class Command:
 	var recall := false
 	## 0 none, else the offered vow (1 to 3).
 	var vow := 0
+	## What to ask of allies: 0 nothing, 1 come to the aimed spot, 2 fall back.
+	var plea := 0
 
 var id := 0
 ## 0 Oath, 1 Ruin, 2 the wild.

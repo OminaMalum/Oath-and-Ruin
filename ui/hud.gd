@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The match interface. Big, still and quiet until something matters.
 
 ## The first match teaches this many things, one at a time, and waits for each.
-const LESSONS := 5
+const LESSONS := 6
 const VOW_WIDE := 350.0
 
 var battle: Battle
@@ -99,6 +99,8 @@ func _lesson_line() -> String:
 			return "Hold %s to aim. Let go to cast." % Keys.label("slot1")
 		3:
 			return "Try %s and %s the same way." % [Keys.label("slot2"), Keys.label("slot3")]
+		4:
+			return "Aim somewhere and press %s. Your allies will come." % Keys.label("gather")
 	return "Press 1, 2 or 3 to swear a vow."
 
 
@@ -107,7 +109,7 @@ func _teach(delta: float) -> void:
 		return
 	var me := battle.me
 	var done: bool = [me.pos.distance_to(me.home) > 6.0, me.cooldowns[0] > 0.0, me.cooldowns[1] > 0.0,
-			me.cooldowns[2] > 0.0 or me.cooldowns[3] > 0.0, not me.vows.is_empty()][_lesson]
+			me.cooldowns[2] > 0.0 or me.cooldowns[3] > 0.0, not battle.pinged.is_empty(), not me.vows.is_empty()][_lesson]
 	# Every line stays long enough to read, even when the player is ahead of it.
 	_lesson_t += delta
 	if done and _lesson_t > 2.5:
@@ -162,6 +164,13 @@ func on_event(what: String, d: Dictionary) -> void:
 					announce(["Relentless", "Unbound", "Oathbreaker"][mini(n - 3, 2)], "%d without falling" % n, Look.GOLD)
 				else:
 					announce("%s struck down" % d.unit.label, "", Look.IVORY, 1.8)
+		"answer":
+			if d.unit.team == me.team:
+				var words := "Not now, I am hurt"
+				if d.yes:
+					var p: World.Plea = battle.world.pleas[me.team]
+					words = "Falling back" if p.fall_back else ("I see them" if p.target else "On my way")
+				_feed.append({"by": d.unit.label, "by_team": d.unit.team, "who": words, "team": -1, "t": 2.5, "me": false})
 		"tower_down":
 			var ours: bool = d.unit.team == me.team
 			announce("%s %s has fallen" % [_side(d.unit.team), d.unit.label.to_lower()], "The Oathstone is open" if battle.world.core_open(d.unit.team) else "", Look.side(1 - d.unit.team))
@@ -229,7 +238,7 @@ func _paint() -> void:
 			Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.30 + 38), warn, 30, Look.IVORY, 1, false)
 	_offer(s)
 	_banner(s)
-	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 4 or battle.me.offers.size() > 0):
+	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 5 or battle.me.offers.size() > 0):
 		var line := _lesson_line()
 		var wide := Look.width(Look.bold, line, 30) + 60
 		var r := Rect2(s.x / 2 - wide / 2, s.y - 262, wide, 58)
@@ -277,14 +286,15 @@ func _feed_lines(s: Vector2) -> void:
 		var k := clampf((6.5 - float(f.t)) * 2.0, 0.0, 1.0) * clampf(float(f.t) * 6.0, 0.0, 1.0)
 		var wa := Look.width(Look.bold, f.by, 24)
 		var wb := Look.width(Look.bold, f.who, 24)
-		var total := wa + wb + 92
+		var gap := 56.0 if f.team >= 0 else 14.0
+		var total := wa + wb + 36 + gap
 		var r := Rect2(s.x - 26 - total, y - 14, total, 42)
 		Look.plate(_face, r, Color(0.055, 0.07, 0.08, 0.8 * k), Color(Look.GOLD, (0.95 if f.me else 0.0) * k), 8)
 		Look.text(_face, Look.bold, r.position + Vector2(18, 30), f.by, 24, Color(Look.side(f.by_team), k), 0, false)
 		var m := r.position + Vector2(18 + wa + 28, 21)
-		for e: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+		for e: Vector2 in ([Vector2(1, 1), Vector2(1, -1)] if f.team >= 0 else []):
 			_face.draw_line(m - e * 9, m + e * 9, Color(Look.IVORY, 0.85 * k), 3.0, true)
-		Look.text(_face, Look.bold, r.position + Vector2(18 + wa + 56, 30), f.who, 24, Color(Look.side(f.team), k), 0, false)
+		Look.text(_face, Look.bold, r.position + Vector2(18 + wa + gap, 30), f.who, 24, Color(Look.side(f.team) if f.team >= 0 else Look.IVORY, k), 0, false)
 		y += 50
 
 

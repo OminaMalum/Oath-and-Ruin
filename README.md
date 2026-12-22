@@ -16,6 +16,8 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 | Left mouse | RT | Basic attack |
 | Q E F R | LB RB A LT | Abilities. Hold to aim, release to cast. Right mouse (or B) cancels |
 | 1 2 3 | Direction pad left, up, right | Swear a vow when one is offered |
+| G | R3 | Call your allies to the spot, or the enemy, you aim at |
+| V | L3 | Call your allies back |
 | T | Direction pad down | Return home |
 | Tab | View | Scoreboard |
 | Esc | Menu | Pause and settings |

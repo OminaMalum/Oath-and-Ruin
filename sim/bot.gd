@@ -3,7 +3,7 @@ extends RefCounted
 ## Plays a champion through the same Command a person uses. It may only know
 ## what a person could see: units near its team, and the clock.
 
-enum Plan { LANE, FIGHT, RETREAT, COLOSSUS, FONT }
+enum Plan { LANE, FIGHT, RETREAT, COLOSSUS, FONT, PLEA }
 
 const SIGHT := 26.0
 
@@ -74,6 +74,9 @@ func _decide() -> void:
 		if w.time > w.font_at - 3.0 and u.pos.distance_to(Field.FONT) < 34.0 and health > 0.15 and u.pos.y * World.side_of(u.team) > -6.0:
 			plan = Plan.FONT
 		return
+	var plea := w.plea_for(u)
+	if plea and _heed(plea, foes, friends):
+		return
 	if w.colossus and _want_colossus():
 		# Someone contesting it is a bigger worry than the stone itself.
 		var rival := _foe and _foe.pos.distance_to(u.pos) < 9.0 and foes <= friends + 1
@@ -83,6 +86,21 @@ func _decide() -> void:
 		plan = Plan.FIGHT
 		return
 	plan = Plan.LANE
+
+
+## Does what an ally asked, unless a fight is already in the way.
+func _heed(plea: World.Plea, foes: int, friends: int) -> bool:
+	plan = Plan.PLEA
+	if plea.fall_back:
+		return true
+	var target := w.unit(plea.target)
+	if target and target.alive and _seen(target):
+		if target.pos.distance_to(u.pos) < 21.0 and not _under_tower(target.pos, target.hp > u.max_hp * 0.2):
+			_foe = target
+			plan = Plan.FIGHT
+	elif _foe and _foe.pos.distance_to(u.pos) < 10.0 and foes <= friends + 1:
+		plan = Plan.FIGHT
+	return true
 
 
 func _want_colossus() -> bool:
@@ -178,6 +196,13 @@ func _steer() -> Vector2:
 				return Vector2.ZERO
 		Plan.FONT:
 			_goal = Field.FONT + Vector2(2.4, 0)
+		Plan.PLEA:
+			var plea := w.plea_for(u)
+			if plea:
+				_goal = plea.at + Vector2((slot - 1) * 1.8, s * 1.5)
+				# Wait beside a tower's reach, not under it.
+				if not plea.fall_back and _under_tower(_goal):
+					_goal = u.pos if _under_tower(u.pos + (_goal - u.pos).normalized() * 2.0) else _goal
 		Plan.COLOSSUS:
 			if w.colossus:
 				var near := 2.6 if Kits.CHAMPIONS[u.key].melee else 8.5

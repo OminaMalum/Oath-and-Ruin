@@ -69,6 +69,14 @@ func _draw() -> void:
 				if u.team < 2:
 					draw_circle(p, 8, Look.INK)
 					draw_circle(p, 6, c)
+	if not battle.pinged.is_empty():
+		var age: float = w.time - battle.pinged.born
+		if age < 4.0:
+			var at := _px((battle.pinged.plea as World.Plea).at)
+			for i in 2:
+				var k := fposmod(age * 1.2 + i * 0.5, 1.0)
+				draw_arc(at, 6 + k * 22, 0, TAU, 28, Color(battle.pinged.hue, (1.0 - k) * minf(1.0, 4.0 - age)), 4.0, true)
+			draw_circle(at, 5, battle.pinged.hue)
 	for u in w.champions:
 		if not u.alive:
 			continue
