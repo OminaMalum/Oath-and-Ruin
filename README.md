@@ -24,6 +24,9 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 
 Every key can be changed in Settings.
 
+Settings has a field of view slider and one that makes everything on screen in a match
+larger or smaller. The pause screen lists your champion's abilities and the vows you swore.
+
 "Practice" on the menu puts any champion at full strength in front of three targets.
 "Watch a match" on the menu lets the bots play while the camera follows the fight.
 1 to 6 or the arrow keys pick a champion, and Space hands the camera back.
@@ -38,7 +41,7 @@ Every key can be changed in Settings.
   - `field.gd` holds the shape of the arena. The art is built from these numbers.
 - `view/` draws it: `battle.gd` (camera, input, events), `stage.gd` (the arena),
   `figure.gd` and `posture.gd` (animation), `watcher.gd` (watching the bots), `opening.gd` (the shots before a match),
-  `fx.gd`, `sounds.gd`.
+  `fx.gd`, `sounds.gd`, `music.gd`.
 - `ui/` is the interface. `look.gd` has the colours, fonts and drawing helpers.
 - `main.gd` is the menu, settings, pause and results.
 - `tools/` builds assets and checks the game. It is not exported.
