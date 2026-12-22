@@ -54,7 +54,7 @@ for cx, cy in [(0.25, 0.25), (0.75, 0.25), (0.0, 0.75), (0.5, 0.75), (1.0, 0.75)
 for cx, cy in [(0.0, 0.25), (0.5, 0.25), (1.0, 0.25), (0.25, 0.75), (0.75, 0.75)]:
     motif = np.maximum(motif, step(0.030, 0.020, np.abs(x - cx) + np.abs(y - cy)))
 worn = motif * (0.7 + 0.3 * step(-0.6, 0.1, cloud(5, 20, 20)))
-save("brocade", 0.66 + folds * 0.07 + mottle * 0.05 + fray * 0.015 + twill * 0.04 + worn * 0.26, folds * 4 + fray * 0.2 + twill * 0.35 + worn * 1.6, 1.0)
+save("brocade", 0.66 + folds * 0.07 + mottle * 0.05 + fray * 0.015 + twill * 0.04 + worn * 0.09, folds * 4 + fray * 0.2 + twill * 0.35 + worn * 0.7, 1.0)
 
 # Leather: creases where noise crosses zero, scuffs that catch the light.
 crease = step(0.10, 0.0, np.abs(cloud(6, 16, 16))) * 0.6 + step(0.10, 0.0, np.abs(cloud(7, 34, 34))) * 0.4

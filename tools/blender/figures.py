@@ -36,7 +36,7 @@ def strap(f, at):
     f.chain("shield", "lowerarm_l", [at, at + Vector((0, 0, .1))])
 
 
-def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02, border=False):
+def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02, border=False, etch="", band=.05, across=5, rows=14, folds=.022):
     cols = []
     for i in range(n):
         k = i / (n - 1) * 2 - 1
@@ -45,7 +45,7 @@ def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5,
         mid = (wide * .95 * k, y + back * .55 - .05 * abs(k), (top_z + hem_z) * .5 + .12)
         bot = (wide * 1.12 * k, y + back - .07 * abs(k), hem_z + .03 * abs(k))
         cols.append((top, mid, bot))
-    return f.sheet(cols, mat, name, "spine_03", links=links, rows=14, folds=.022, hem=hem, trim=trim, border=border)
+    return f.sheet(cols, mat, name, "spine_03", links=links, rows=rows, folds=folds, hem=hem, trim=trim, border=border, etch=etch, band=band, across=across)
 
 
 def mark(f, cape, z, r, mat="gold", x=0):
@@ -119,7 +119,7 @@ def oathwarden():
         z = 1.708 - v * (.150 - .030 * (1 - k))
         r = 1.05 + .02 * math.sin(v * 3.1)
         return (.121 * r * math.sin(a), -(.143 * r * math.cos(a)) - .036 * max(0, 1 - abs(a) * 2.4) * (1 - v * .4), z)
-    f.plate(visor, "darksteel", "Head", nu=20, nv=6, rim="gold", edges="tb", rim_r=.0055, inner=(0, .05, 1.64))
+    f.plate(visor, "darksteel", "Head", nu=20, nv=6, rim="gold", edges="tb", rim_r=.0055, etch="b", band=.026, inner=(0, .05, 1.64))
     for s, _ in sides():
         f.box((0, 0, 0), (.040, .010, .012), "glow", "Head", bevel=0)
         f.gear[-1].data.transform(Matrix.Translation((s * .046, -.139, 1.7255)) @ Matrix.Rotation(s * .42, 4, "Z") @ Matrix.Rotation(s * -.10, 4, "Y"))
@@ -130,14 +130,18 @@ def oathwarden():
         f.ball((s * .126, .004, 1.692), .027, "gold", "Head", scale=(.45, 1, 1), sub=2)
     comb = [(0, -.128, 1.80), (0, -.085, 1.872), (0, -.02, 1.918), (0, .05, 1.915), (0, .105, 1.862), (0, .13, 1.79)]
     f.tube(comb, [.008, .013, .015, .015, .013, .008], "gold", "Head", seg=6)
-    # Horsehair: three rows of locks that rise, turn over and fall down his back.
-    for i in range(72):
-        t = i / 71; k = t * (len(comb) - 1.001); q = Vector(comb[int(k)]).lerp(Vector(comb[int(k) + 1]), k % 1)
-        side = (i % 3 - 1) * .013; out = (q - Vector((0, .02, 1.72))).normalized()
-        l = .075 + .045 * math.sin(t * 2.4) + rnd.uniform(-.012, .012); fall = .06 + .17 * t ** 1.5
-        a1 = q + out * l * .65 + Vector((side, .012, 0)); a2 = q + out * l + Vector((side * 1.8, .050 + .02 * t, .004))
-        a3 = a2 + Vector((side, .060, -.030 - fall * .35)); a4 = a3 + Vector((side * .6, .030, -.035 - fall * .7))
-        f.tube([q, a1, a2, a3, a4], [.009, .013, .014, .011, .002], "plume", "Head", seg=6, smooth=80)
+    # Horsehair: fine strands that stand up off the comb and pour down his back.
+    for i in range(330):
+        t = rnd.random() ** .85; k = t * (len(comb) - 1.001); j = int(k); q = Vector(comb[j]).lerp(Vector(comb[j + 1]), k % 1)
+        way = (Vector(comb[j + 1]) - Vector(comb[j])).normalized(); out = (q - Vector((0, .02, 1.72))).normalized()
+        side = rnd.gauss(0, .011); l = .30 + .10 * math.sin(t * 3) + rnd.uniform(-.05, .05); lift = .062 + .035 * math.sin(t * 2.6) + rnd.uniform(-.012, .012)
+        p = [q + Vector((side * .5, 0, 0))]; v = (out * 1.0 + way * .35).normalized() * 1.0
+        for n in range(6):
+            step = l / 6
+            p.append(p[-1] + v * (step if n else lift)); v = (v + Vector((side * 1.4, .55, -.10 - .24 * n))).normalized()
+        w = rnd.uniform(.0075, .0105)
+        shade = rnd.choice(((1, 1, 1), (.82, .82, .82), (.66, .66, .66)))
+        f.tube(p, [w * .7, w, w * 1.05, w, w * .8, w * .55, .0008], "plume", "Head", seg=4, smooth=80)
     # Neck: mail, then a flared gorget.
     f.loft([(1.44, 0, .02, .15, .14), (1.56, 0, .012, .098, .112)], "mail", "neck_01", seg=22)
     f.loft([(1.455, 0, .02, .155, .145), (1.485, 0, .02, .124, .130), (1.525, 0, .014, .112, .126), (1.545, 0, .014, .120, .134)], "steel", "neck_01", bevel=.005, seg=24, caps=False, thick=.006)
@@ -151,13 +155,14 @@ def oathwarden():
         fan = max(0, 1 - abs(front) / 1.35) * math.sin(min(1, v * 1.15) * math.pi)
         lift = .034 * max(0, 1 - abs(front) * 1.5) ** 1.5 * math.sin(min(1, v + .12) * math.pi) + .0095 * fan * math.cos(front * 11)
         return (rx * math.sin(a), .018 - (ry + lift) * math.cos(a), z)
-    f.plate(chest, "steel", "spine_03", nu=64, nv=12, closed=True, inner=(0, .02, 1.3))
+    f.plate(chest, "steel", "spine_03", nu=72, nv=16, closed=True, etch="t", band=.036, inner=(0, .02, 1.3))
+    f.emblem(f.gear[-1], 0, 1.352, .078, -1)
     f.loft([(1.470, 0, .022, .146, .134), (1.488, 0, .022, .134, .126)], "gold", "spine_03", seg=26, bevel=.004)
     # A second plate rises to a point over the belly, edged in gold.
     def plack(u, v):
         a = (u * 2 - 1) * 1.45; peak = .52 + .30 * abs(u * 2 - 1) ** .8
         return chest((a / math.tau) % 1, peak + (1 - peak) * v, .011)
-    f.plate(plack, "darksteel", "spine_03", nu=36, nv=6, rim="gold", edges="t", rim_r=.0065, inner=(0, .02, 1.2))
+    f.plate(plack, "darksteel", "spine_03", nu=36, nv=6, rim="gold", edges="t", rim_r=.0065, etch="t", band=.030, inner=(0, .02, 1.2))
     for u in (.1, .22, .34, .66, .78, .9):
         q = Vector(plack(u, .16)); f.ball(q + (q - Vector((0, .02, q.z))).normalized() * .008, .0085, "gold", "spine_03", sub=1)
     # Mail skirt that follows the thighs, then faulds that step down over it.
@@ -174,9 +179,9 @@ def oathwarden():
             rx, ry = .172 + k + .022 * v, .150 + k + .020 * v
             dip = .022 * max(0, 1 - abs(front) * 2) * v
             return (rx * math.sin(a), .014 - (ry + .014 * max(0, 1 - abs(front) * 3)) * math.cos(a), z + .022 - v * .072 - dip)
-        f.plate(lame, "steel" if i % 2 == 0 else "darksteel", "spine_01" if i == 0 else "pelvis", nu=40, nv=2, closed=True, rim="gold" if i == 2 else None, rim_r=.0055, inner=(0, .014, z))
+        f.plate(lame, "steel" if i % 2 == 0 else "darksteel", "spine_01" if i == 0 else "pelvis", nu=48, nv=4, closed=True, rim="gold" if i == 2 else None, rim_r=.0055, etch="b" if i == 2 else "", band=.030, inner=(0, .014, z))
+        f.rivets([Vector(lame(u / 16, .22)) * 1.0 + (Vector(lame(u / 16, .22)) - Vector((0, .014, z))).normalized() * .009 for u in range(16)], .006, "gold", "spine_01" if i == 0 else "pelvis")
     f.loft([(1.082, 0, .012, .186, .166), (1.122, 0, .012, .184, .164)], "leather", "spine_01", seg=28, bevel=.006)
-    seal(f, "spine_03", Matrix.Translation((0, -.236, 1.372)) @ Matrix.Rotation(rad(8), 4, "X"), .046)
     for s, sd in sides():
         sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
         upper, lower = "upperarm_" + sd, "lowerarm_" + sd
@@ -195,13 +200,13 @@ def oathwarden():
             flare = 1 + .10 * max(0, v - .82) / .18
             r = Vector((.150 * math.sin(t) * math.cos(a), .138 * math.sin(t) * math.sin(a), .142 * math.cos(t))) * big * flute * flare
             return mid + tilt @ r
-        f.plate(dome, "steel", nu=54, nv=10, closed=True, rim="gold", rim_r=.008, weights=half, inner=mid)
+        f.plate(dome, "steel", nu=54, nv=16, closed=True, rim="gold", rim_r=.008, etch="b", band=.056, weights=half, inner=mid)
         f.gem(tuple(mid + tilt @ Vector((0, 0, .142 * big + .004))), .020, .030, "gold", seg=8)
         o = f.gear[-1]; o.vertex_groups.clear(); half(o)
         if s > 0:  # a tall guard on the shield side, where the blows land
             def guard(u, v):
                 a = rad(-62 + u * 124); return Vector((.112 + .018 * v, sh.y - .004 + .150 * math.sin(a), sh.z + .06 + (.075 + .060 * math.cos(a)) * (1 - v)))
-            f.plate(guard, "darksteel", nu=16, nv=4, rim="gold", edges="t", rim_r=.007, weights=half, inner=(.30, sh.y, sh.z))
+            f.plate(guard, "darksteel", nu=16, nv=4, rim="gold", edges="t", rim_r=.007, etch="t", band=.036, weights=half, inner=(.30, sh.y, sh.z))
         for i, (x, r) in enumerate(((.285, .100), (.335, .088), (.380, .078))):
             f.loft([(s * (x - .035), sh.y - .004, sh.z, r * .90, r * .90), (s * (x + .030), sh.y - .004, sh.z, r, r)], "darksteel" if i % 2 == 0 else "steel", upper, axis="x", seg=22, thick=.007, caps=False, bevel=.003)
         # Elbow cop with a fan on the outside of the joint.
@@ -209,7 +214,10 @@ def oathwarden():
         fan = [(.0, -.05)] + [(.066 * math.sin(t) * (1 + .10 * (j % 2)), .010 + .066 * math.cos(t) * (1 + .10 * (j % 2))) for j, t in enumerate([rad(-80 + q * 20) for q in range(9)])]
         f.prism(fan, .012, "gold", lower, M=Matrix.Translation((s * .468, el.y + .004, el.z + .060)) @ Matrix.Rotation(rad(90), 4, "X"), bevel=.003)
         # Vambrace, swelling to the forearm, and a bell cuff.
-        f.loft([(s * .500, el.y - .002, el.z, .060, .060), (s * .555, el.y - .008, el.z, .070, .070), (s * .625, el.y - .016, el.z, .064, .064), (s * .685, el.y - .024, el.z, .053, .053), (s * .712, el.y - .027, el.z, .060, .059), (s * .755, el.y - .032, el.z, .088, .085)], "steel", lower, axis="x", seg=24, thick=.007, caps=False, bevel=.003)
+        f.shell([(s * .500, el.y - .002, el.z, .060, .060), (s * .555, el.y - .008, el.z, .070, .070), (s * .625, el.y - .016, el.z, .064, .064), (s * .685, el.y - .024, el.z, .053, .053), (s * .712, el.y - .027, el.z, .060, .059), (s * .755, el.y - .032, el.z, .088, .085)], "steel", lower, axis="x", nv=18, etch="b", band=.030)
+        for x, r in ((.600, .070), (.668, .060)):  # straps that close it on the inside of the arm
+            f.loft([(s * (x - .009), el.y - .014, el.z, r, r), (s * (x + .009), el.y - .016, el.z, r, r)], "darkleather", lower, axis="x", seg=22, thick=.005, caps=False)
+            f.box((s * x, el.y - .015 - r - .004, el.z), (.026, .008, .022), "gold", lower, bevel=.002)
         for x, r in ((.755, .092), (.507, .064)):
             f.loft([(s * (x - .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97), (s * (x + .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97)], "gold", lower, axis="x", seg=24, thick=.004, caps=False)
         for i in range(3):
@@ -219,14 +227,17 @@ def oathwarden():
             k = u * 2 - 1; a = k * 1.15 * (1 - .55 * v ** 3)
             z = .985 - v * (.315 - .055 * abs(k))
             return (s * .108 + .134 * math.sin(a) + s * .012 * v, .010 - (.146 + .010 * v) * math.cos(a) - .018 * max(0, 1 - abs(k) * 3), z)
-        f.plate(tasset, "steel", "thigh_" + sd, nu=18, nv=9, rim="gold", edges="lrb", rim_r=.006, inner=(s * .108, .05, .85))
+        f.plate(tasset, "steel", "thigh_" + sd, nu=22, nv=16, rim="gold", edges="lrb", rim_r=.006, etch="lrb", band=.030, inner=(s * .108, .05, .85))
         # Leg harness over dark cloth: cuisse, winged knee, shaped greave.
-        f.loft([(.545, s * .097, .020, .080, .092, .012), (.62, s * .098, .014, .094, .106, .018), (.70, s * .100, .010, .104, .114, .016), (.76, s * .102, .008, .106, .116, .010)], "darksteel", "thigh_" + sd, seg=26, thick=.006, caps=False, bevel=.003)
+        f.shell([(.76, s * .102, .008, .106, .116, .010), (.70, s * .100, .010, .104, .114, .016), (.62, s * .098, .014, .094, .106, .018), (.545, s * .097, .020, .080, .092, .012)], "darksteel", "thigh_" + sd, nv=10, etch="b", band=.030, rim="gold", rim_r=.005)
         f.ball((s * .092, -.042, .498), .076, "steel", "calf_" + sd, scale=(1, .92, 1.10), sub=3)
         f.prism([(-.014, .070), (.014, .070), (.028, .01), (0, -.075), (-.028, .01)], .022, "gold", "calf_" + sd, M=Matrix.Translation((s * .092, -.114, .505)), bevel=.006)
         wing = [(-.02, -.035)] + [(.058 * math.sin(t) * (1 + .12 * (j % 2)), .058 * math.cos(t) * (1 + .12 * (j % 2))) for j, t in enumerate([rad(-20 + q * 22) for q in range(8)])]
         f.prism(wing, .014, "gold", "calf_" + sd, M=Matrix.Translation((s * .168, -.015, .50)) @ Matrix.Rotation(rad(90), 4, "Z"), bevel=.003)
-        f.loft([(.105, s * .089, .056, .052, .062, .012), (.16, s * .089, .060, .058, .070, .018), (.25, s * .090, .066, .076, .092, .026), (.335, s * .093, .068, .088, .106, .028), (.405, s * .094, .060, .086, .104, .022), (.450, s * .094, .054, .092, .110, .018)], "steel", "calf_" + sd, seg=28, thick=.006, caps=False, bevel=.003)
+        f.shell([(.450, s * .094, .054, .092, .110, .018), (.405, s * .094, .060, .086, .104, .022), (.335, s * .093, .068, .088, .106, .028), (.25, s * .090, .066, .076, .092, .026), (.16, s * .089, .060, .058, .070, .018), (.105, s * .089, .056, .052, .062, .012)], "steel", "calf_" + sd, nu=36, nv=20, etch="t", band=.040)
+        for z, rx, ry in ((.355, .089, .107), (.215, .070, .084)):
+            f.loft([(z - .010, s * .092, .072, rx, ry), (z + .010, s * .092, .072, rx + .001, ry + .001)], "darkleather", "calf_" + sd, seg=26, thick=.005, caps=False)
+            f.box((s * (.092 + rx + .004), .072, z), (.008, .030, .026), "gold", "calf_" + sd, bevel=.002)
         for z, r in ((.450, 1.0), (.112, .60)):
             f.loft([(z - .008, s * .092, .055, .099 * r, .117 * r, .016), (z + .008, s * .092, .055, .099 * r, .117 * r, .016)], "gold", "calf_" + sd, seg=28, thick=.004, caps=False)
         # Sabaton: overlapping lames down to a point.
@@ -235,18 +246,20 @@ def oathwarden():
         for i, (y0, y1, r0, r1, h0, h1, bone) in enumerate(((.02, -.055, .058, .062, .064, .058, "foot_"), (-.04, -.105, .062, .060, .056, .047, "ball_"), (-.09, -.150, .059, .047, .046, .036, "ball_"), (-.135, -.225, .046, .010, .035, .016, "ball_"))):
             f.loft([(y0, x, h0 * .86, r0, h0), (y1, x, h1 * .86, r1, h1)], "steel" if i % 2 == 0 else "darksteel", bone + sd, axis="y", seg=18, bevel=.004)
     # Cloth in team colours: a tabard before and behind, and a great cape.
-    f.sheet([((-.075, -.205, 1.10), (-.085, -.250, .86), (-.098, -.225, .40)), ((.075, -.205, 1.10), (.085, -.250, .86), (.098, -.225, .40))], "team", "tabf", "pelvis", links=3, rows=10, folds=.010, trim="gold", across=7, border=True)
-    seal(f, "tabf0_0", Matrix.Translation((0, -.258, .87)), .052)
-    f.sheet([((-.10, .192, 1.06), (-.12, .215, .80), (-.13, .215, .5)), ((.10, .192, 1.06), (.12, .215, .80), (.13, .215, .5))], "team", "tabb", "pelvis", links=3, rows=8, folds=.012, trim="gold", across=6)
-    cape = cloak(f, .39, 1.475, .15, .205, .20, n=5, border=True)
-    mark(f, cape, 1.02, .150)
+    tab = f.sheet([((-.075, -.205, 1.10), (-.085, -.250, .86), (-.098, -.225, .40)), ((.075, -.205, 1.10), (.085, -.250, .86), (.098, -.225, .40))], "team", "tabf", "pelvis", links=3, rows=18, folds=.010, across=14, etch="lrb", band=.034)
+    f.emblem(tab, 0, .86, .056, -1)
+    f.sheet([((-.10, .192, 1.06), (-.12, .215, .80), (-.13, .215, .5)), ((.10, .192, 1.06), (.12, .215, .80), (.13, .215, .5))], "team", "tabb", "pelvis", links=3, rows=14, folds=.012, across=10, etch="lrb", band=.040)
+    cape = cloak(f, .39, 1.475, .15, .205, .20, n=5, etch="lrb", band=.080, across=9, rows=26, folds=.030, hem=.012, trim=None)
+    f.emblem(cape, 0, 1.00, .195)
     # A wolf's pelt over the shoulders: soft against all that steel.
     f.loft([(1.40, 0, .075, .205, .160), (1.455, 0, .06, .195, .155), (1.505, 0, .045, .150, .135)], "fur", "spine_03", seg=26, thick=.012, caps=False, arc=(-25, 205))
-    for ring, (rx, ry, z, l) in enumerate(((.208, .168, 1.400, .125), (.204, .165, 1.425, .115), (.194, .157, 1.452, .105), (.176, .146, 1.480, .090), (.150, .132, 1.506, .075))):
-        for i in range(34):
-            a = rad(-34 + (i + ring % 2 * .5) * 248 / 33 + rnd.uniform(-3, 3)); d = Vector((math.cos(a), math.sin(a), 0)); q = Vector((rx * d.x, .055 + ry * d.y, z))
-            lean = Vector((-d.y, d.x, 0)) * rnd.uniform(-.025, .025); drop = l * rnd.uniform(.8, 1.1)
-            f.tube([q - d * .02 + Vector((0, 0, .010)), q + d * .026 + Vector((0, 0, -drop * .25)), q + d * .040 + lean * .5 + Vector((0, 0, -drop * .65)), q + d * .034 + lean + Vector((0, 0, -drop))], [.014, .019, .013, .001], "fur", "spine_03", seg=6, smooth=80, color=((.30, .26, .21), (.20, .17, .14), (.42, .37, .30))[rnd.randrange(3)])
+    for i in range(620):
+        k = rnd.random(); a = rad(rnd.uniform(-38, 218)); d = Vector((math.cos(a), math.sin(a), 0))
+        rx, ry, z = np.interp(k, [0, .5, 1], [.208, .188, .140]), np.interp(k, [0, .5, 1], [.168, .152, .126]), 1.392 + .120 * k
+        q = Vector((rx * d.x, .055 + ry * d.y, z)); l = (.135 - .055 * k) * rnd.uniform(.75, 1.15); lean = Vector((-d.y, d.x, 0)) * rnd.uniform(-.030, .030)
+        puff = rnd.uniform(.020, .040); w = rnd.uniform(.0065, .011)
+        f.tube([q - d * .012 + Vector((0, 0, .008)), q + d * puff + Vector((0, 0, -l * .15)) + lean * .2, q + d * (puff + .012) + Vector((0, 0, -l * .55)) + lean * .6, q + d * puff * .8 + Vector((0, 0, -l)) + lean],
+               [w * .8, w, w * .75, .0008], "fur", "spine_03", seg=4, smooth=80, color=((.30, .26, .21), (.20, .17, .14), (.42, .37, .30), (.55, .50, .42))[min(3, int(abs(rnd.gauss(0, 1.4))))])
     for s, sd in sides():
         f.ball((s * .135, -.112, 1.468), .032, "gold", "spine_03", scale=(1, .6, 1), sub=2)
         f.tube([(s * .135, -.118, 1.468), (s * .07, -.168, 1.447), (0, -.186, 1.438)], .0075, "gold", "spine_03", seg=6)
@@ -262,21 +275,19 @@ def oathwarden():
     weapon(f, "Weapon", "hand_r", fist(f, -1, "r"), mace)
 
     def shield():
-        out = [(0, .56), (.13, .545), (.25, .48), (.285, .34), (.27, .10), (.20, -.16), (.10, -.38), (0, -.52)]
-        out = out + [(-x, z) for x, z in out[-2:0:-1]]
-        def bowl(o, amt=.55):
-            for v in o.data.vertices: v.co.y += amt * v.co.x ** 2 + .05 * (v.co.z / .5) ** 2
-        rim = f.prism(out, .034, "steel", bevel=.008); inn = [(x * .88, z * .9 + .005) for x, z in out]
-        # Subdivide so the plate can bow round the arm.
-        for o in (rim, f.prism(inn, .05, "team", bevel=.004)):
-            bpy.context.view_layer.objects.active = o; o.select_set(True)
-            m = o.modifiers.new("r", "REMESH"); m.mode = "SHARP"; m.octree_depth = 5; m.use_remove_disconnected = False
-            bpy.ops.object.modifier_apply(modifier="r"); bpy.ops.object.shade_smooth_by_angle(angle=rad(30)); o.select_set(False); bowl(o)
-        for r, y in ((.15, 0),):
-            f.tube([(r * math.cos(t), -.036 + .55 * (r * math.cos(t)) ** 2, .10 + r * math.sin(t)) for t in [rad(75 + i * 310 / 24) for i in range(25)]], .013, "gold", seg=6)
-        f.prism([(0, .40), (.03, .13), (.055, .10), (.03, .07), (0, -.30), (-.03, .07), (-.055, .10), (-.03, .13)], .03, "gold", M=Matrix.Translation((0, -.04, 0)), bevel=.006)
-        for x, z in ((0, .49), (.235, .36), (-.235, .36), (.21, .0), (-.21, 0), (0, -.44)):
-            f.ball((x, -.022 + .55 * x * x, z), .016, "gold", scale=(1, .6, 1), sub=1)
+        # A heater: flat shoulders, sides that draw in to a point, bowed round the arm.
+        half = ([0, .06, .16, .30, .48, .66, .82, .93, 1], [.235, .272, .288, .284, .262, .212, .135, .060, .004])
+        def face(u, v, off=0.0, grow=1.0):
+            k = u * 2 - 1; x = k * np.interp(v, *half) * grow
+            z = .54 - 1.08 * v + .030 * (1 - k * k) * (1 - v) ** 6
+            return (x, .62 * x * x + .06 * (z / .5) ** 2 - off - .016 * max(0, 1 - abs(k) * 4), z * grow)
+        f.plate(lambda u, v: face(u, v, 0, 1.03), "steel", nu=26, nv=26, thick=.016, rim="steel", edges="tblr", rim_r=.013, inner=(0, 5, 0))
+        o = f.plate(lambda u, v: face(u, v, .017, .955), "enamel", nu=30, nv=30, thick=.010, etch="lrtb", band=.050, inner=(0, 5, 0))
+        f.emblem(o, 0, .10, .165, -1)
+        f.ball((0, -.034, .10), .030, "gold", scale=(1, .7, 1), sub=2)
+        for u, v in [(q, w) for w in (.035, .30, .60) for q in (.035, .965)] + [(.5, .02), (.5, .955)]:
+            f.ball(face(u, v, .014, .99), .013, "gold", scale=(1, .7, 1), sub=2)
+        for z in (.16, -.08): f.box((0, .045, z), (.20, .012, .040), "leather", bevel=.004)
     n = len(f.gear); shield()
     # Strapped to the forearm. In the T pose the back of the arm looks up.
     el, ha = f.at("lowerarm_l"), f.at("hand_l")
@@ -917,4 +928,4 @@ if __name__ == "__main__":
     for name in (sys.argv[1:] or ALL):
         f = ALL[name]()
         shrink_images(1024)
-        f.finish(os.path.abspath(f"{ROOT}/assets/figures/{name}.glb"))
+        f.finish(os.path.abspath(f"{ROOT}/assets/figures/{name}.glb"), dict(colossus=0, soldier=1024, acolyte=1024).get(name, 2048))

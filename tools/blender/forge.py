@@ -6,6 +6,7 @@ cloth to its own chains, which the game swings with a spring simulator.
 """
 import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix, noise
+import bake
 
 PACKS = os.environ.get("PACKS", "/tmp/q/x")
 OUTFIT = PACKS + "/O/Exports/glTF (Godot-Unreal)/"
@@ -19,7 +20,7 @@ COLORS = {  # base colour, metallic, roughness, emission strength
     "mail": ((.34, .35, .38), .75, .5, 0), "plume": ((1, 1, 1), 0, .9, 0), "fur": ((.28, .24, .19), 0, 1, 0),
     "team": ((1, 1, 1), 0, .85, 0), "cloth": ((.9, .9, .9), 0, .9, 0),
     "ivory": ((.80, .74, .62), 0, .85, 0), "page": ((.85, .77, .60), 0, .9, 0),
-    "glow": ((1, 1, 1), 0, .5, 3), "stone": ((.55, .54, .52), 0, .9, 0),
+    "enamel": ((1, 1, 1), .35, .42, 0), "glow": ((1, 1, 1), 0, .5, 3), "stone": ((.55, .54, .52), 0, .9, 0),
     "moss": ((.27, .34, .13), 0, 1, 0), "void": ((.01, .01, .014), 0, 1, 0),
     "bone": ((.72, .64, .50), 0, .75, 0), "rope": ((.46, .37, .23), 0, .9, 0), "string": ((.85, .8, .65), 0, .8, 0),
 }
@@ -86,8 +87,15 @@ class Figure:
             b = o.modifiers.new("b", "BEVEL"); b.width = bevel; b.segments = 2; b.limit_method = "ANGLE"; b.angle_limit = math.radians(38)
         if sub:
             s = o.modifiers.new("u", "SUBSURF"); s.levels = sub; s.render_levels = sub
+        was = [(p.center.copy(), p.normal.copy()) for p in me.polygons] if thick else []
         for m in list(o.modifiers):
-            bpy.ops.object.modifier_apply(modifier=m.name)
+            kind = m.type; bpy.ops.object.modifier_apply(modifier=m.name)
+            if kind == "SOLIDIFY":
+                # Remember which side nobody sees, so it takes no room in the atlas.
+                at = o.data.attributes.new("inner", "INT", "FACE"); n = len(was); ps = o.data.polygons
+                for i, (c, d) in enumerate(was):
+                    a, b = (ps[i].center - c).dot(d), (ps[i + n].center - c).dot(d)
+                    at.data[i if a < b else i + n].value = 1
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(smooth))
         o.select_set(False)
         if weights:
@@ -196,7 +204,7 @@ class Figure:
         bpy.ops.object.mode_set(mode="OBJECT")
         return names
 
-    def sheet(self, columns, mat, name, parent, thick=.012, rows=10, links=4, folds=.012, hem=0.0, trim=None, across=5, color=None, trim_color=None, border=False):
+    def sheet(self, columns, mat, name, parent, thick=.012, rows=10, links=4, folds=.012, hem=0.0, trim=None, across=5, color=None, trim_color=None, border=False, etch="", band=.05):
         """Cloth hung between columns. Each column is a polyline (top to hem) and
         gets its own chain of `links` bones."""
         def along(line, t):
@@ -220,9 +228,17 @@ class Figure:
                 p = p + Vector((0, wave, 0))
                 v = bm.verts.new(p); line.append(v); info.append((c, f, tt))
             grid.append(line)
+        spots = {}
         for r in range(rows):
             for i in range(nx - 1):
-                bm.faces.new((grid[r][i], grid[r][i + 1], grid[r + 1][i + 1], grid[r + 1][i]))
+                spots[bm.faces.new((grid[r][i], grid[r][i + 1], grid[r + 1][i + 1], grid[r + 1][i]))] = ((i, r), (i + 1, r), (i + 1, r + 1), (i, r + 1))
+        bm.normal_update()
+        if sum(f.normal.dot(f.calc_center_median() - Vector((0, .02, f.calc_center_median().z))) for f in bm.faces) < 0:
+            flip = True
+        else: flip = False
+        # The embroidery starts where the coloured edge ends.
+        if etch: globals()["border"](bm, spots, [[v.co.copy() for v in line] for line in grid], etch, band, False)
+        if flip: bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.verts.index_update(); bm.to_mesh(me); bm.free()
 
         def weigh(o):
@@ -267,19 +283,22 @@ class Figure:
                     n = names[g.group]
                     (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], g.weight * k, "ADD")
 
-    def plate(self, fn, mat, bone=None, nu=16, nv=8, rim=None, edges="b", rim_r=.006, thick=.007, closed=False, **kw):
+    def plate(self, fn, mat, bone=None, nu=16, nv=8, rim=None, edges="b", rim_r=.006, thick=.007, closed=False, etch="", band=.036, **kw):
         """A shaped sheet of metal. fn(u, v) gives the surface for u and v from 0
         to 1; v runs from the top edge down. `rim` rolls a tube along the edges
-        named in `edges`: t(op), b(ottom), l(eft), r(ight)."""
+        named in `edges`: t(op), b(ottom), l(eft), r(ight). `etch` runs a vine
+        of width `band` beside the same edges."""
         me = bpy.data.meshes.new("plate"); bm = bmesh.new()
         n = nu if closed else nu + 1
         at = lambda i, j: Vector(fn(i / nu, j / nv))
         rows = [[bm.verts.new(at(i, j)) for i in range(n)] for j in range(nv + 1)]
         mid = sum((v.co for r in rows for v in r), Vector()) / (n * (nv + 1))
-        for a, b in zip(rows, rows[1:]):
+        spots = {}
+        for j, (a, b) in enumerate(zip(rows, rows[1:])):
             for i in range(nu if closed else n - 1):
                 k = (i + 1) % n
-                bm.faces.new((a[i], a[k], b[k], b[i]))
+                f = bm.faces.new((a[i], a[k], b[k], b[i])); spots[f] = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+        if etch: border(bm, spots, [[at(i, j) for i in range(nu + 1)] for j in range(nv + 1)], etch, band, closed)
         bm.normal_update()
         # Turn the sheet so its outside looks away from what it covers.
         inner = kw.pop("inner", None)
@@ -294,6 +313,38 @@ class Figure:
             for e in edges:
                 self.tube([Vector(fn(*q)) + (Vector(fn(*q)) - inner).normalized() * thick * .5 for q in lines[e]], rim_r, rim, bone, seg=6, weights=weights)
         return o
+
+    def shell(self, rings, mat, bone=None, axis="z", nu=28, nv=12, **kw):
+        """A plate that wraps right round a limb through the same rings as
+        loft(), but swelling smoothly from one to the next."""
+        R = [tuple(q[:5]) + ((q[5],) if len(q) > 5 else (0,)) for q in rings]
+        def fn(u, v):
+            k = v * (len(R) - 1); i = min(int(k), len(R) - 2); t = k - i
+            p0, p1, p2, p3 = (R[max(0, min(len(R) - 1, i + o))] for o in (-1, 0, 1, 2))
+            al, cu, cv, ru, rv, ridge = (.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p0, p1, p2, p3))
+            al = p1[0] + (p2[0] - p1[0]) * t
+            a = u * math.tau; ca, sa = math.cos(a), math.sin(a)
+            x, y = cu + ru * ca, cv + rv * sa
+            if ridge and sa < 0: y -= ridge * max(0, 1 - abs(ca) * 2.6) ** 1.3
+            return {"z": (x, y, al), "x": (al, x, y), "y": (x, al, y)}[axis]
+        c = Vector((0, 0, 0))
+        for q in R: c += Vector({"z": (q[1], q[2], q[0]), "x": (q[0], q[1], q[2]), "y": (q[1], q[0], q[2])}[axis]) / len(R)
+        kw.setdefault("inner", c)
+        return self.plate(fn, mat, bone, nu=nu, nv=nv, closed=True, **kw)
+
+    def rivets(self, points, r, mat, bone=None, **kw):
+        for q in points: self.ball(q, r, mat, bone, sub=1, smooth=80, **kw)
+
+    def emblem(self, o, x, z, r, side=1):
+        """Lays the PactFall mark on whatever faces the camera: side 1 behind
+        the figure, -1 before it."""
+        uv = (o.data.uv_layers.get("Mark") or o.data.uv_layers.new(name="Mark")).data
+        inner = o.data.attributes.get("inner")
+        for p in o.data.polygons:
+            ok = p.normal.y * side > .15 and not (inner and inner.data[p.index].value)
+            for li in p.loop_indices:
+                c = o.data.vertices[o.data.loops[li].vertex_index].co
+                uv[li].uv = ((c.x - x) * -side / (2 * r) + .5, (c.z - z) / (2 * r) + .5) if ok else (9, 9)
 
     # --- finish ------------------------------------------------------------
     def paint(self, o, seed=0):
@@ -313,7 +364,7 @@ class Figure:
         for i in range(n):
             c = curve[i] / max(cnt[i], 1)
             g = (co[i].z - lo) / max(hi - lo, .001)
-            s = .74 + .16 * g + max(-.3, min(.55, c * 1.0)) + .07 * noise.noise(co[i] * 11 + Vector((seed, 0, 0)))
+            s = .84 + .14 * g + max(-.10, min(.10, c * .4)) + .06 * noise.noise(co[i] * 11 + Vector((seed, 0, 0)))
             s = max(.25, min(1.25, s))
             # The road climbs up anything soft that hangs near it.
             mud = max(0.0, 1 - max(0.0, co[i].z) / .42) ** 1.5 * (.75 + .5 * noise.noise(co[i] * 9)) if soft else 0
@@ -322,15 +373,15 @@ class Figure:
     def unwrap(self, o):
         """UVs in metres, laid on from the three sides, for the game's surfaces."""
         me = o.data
-        if me.uv_layers: return
-        uv = me.uv_layers.new(name="UVMap")
+        if "Tile" in me.uv_layers: return
+        uv = me.uv_layers.new(name="Tile")
         for p in me.polygons:
             n = p.normal; ax = max(range(3), key=lambda k: abs(n[k])); a, b = [(1, 2), (0, 2), (0, 1)][ax]
             for li in p.loop_indices:
                 c = me.vertices[me.loops[li].vertex_index].co
                 uv.data[li].uv = (c[a], c[b])
 
-    def finish(self, path, keep_tint=()):
+    def finish(self, path, baked=2048):
         for i, o in enumerate(self.gear):
             self.paint(o, i)
             self.unwrap(o)
@@ -360,6 +411,10 @@ class Figure:
             for m in o.modifiers:
                 if m.type == "ARMATURE": m.object = self.arm
         body = join(self.meshes, "Body")
+        if baked:
+            for o in parts: bake.layers(o)
+            bake.atlas(parts)
+            bake.bake(parts, body, os.path.splitext(path)[0], baked)
         bpy.ops.object.select_all(action="DESELECT")
         for o in [self.arm, body, *parts]:
             if o: o.select_set(True)
@@ -369,6 +424,28 @@ class Figure:
             export_tangents=False, export_def_bones=False, export_rest_position_armature=True)
         tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in [body, *parts] if o)
         print("FORGED", os.path.basename(path), tris, "tris", os.path.getsize(path) // 1024, "KB")
+
+
+def border(bm, spots, grid, edges, band, closed):
+    """Writes the Etch layer: u runs along the nearest edge, v away from it."""
+    uv = bm.loops.layers.uv.new("Etch")
+    nj, ni = len(grid) - 1, len(grid[0]) - 1
+    def run(pts):
+        out = [0.0]
+        for a, b in zip(pts, pts[1:]): out.append(out[-1] + (b - a).length)
+        return out
+    across = [run([grid[j][i] for i in range(ni + 1)]) for j in range(nj + 1)]
+    down = [run([grid[j][i] for j in range(nj + 1)]) for i in range(ni + 1)]
+    away = {"t": lambda i, j: down[i][j], "b": lambda i, j: down[i][-1] - down[i][j], "l": lambda i, j: across[j][i], "r": lambda i, j: across[j][-1] - across[j][i]}
+    line = {"t": lambda i, j: across[0][i], "b": lambda i, j: across[-1][i], "l": lambda i, j: down[0][j], "r": lambda i, j: down[-1][j]}
+    rep = band * 2
+    fit = {}
+    for e in "tblr":
+        full = {"t": across[0][-1], "b": across[-1][-1], "l": down[0][-1], "r": down[-1][-1]}[e]
+        fit[e] = max(1, round(full / rep)) / max(full, 1e-6)
+    for f, spot in spots.items():
+        e = min(edges, key=lambda e: sum(away[e](*q) for q in spot))
+        for loop, q in zip(f.loops, spot): loop[uv].uv = (line[e](*q) * fit[e], away[e](*q) / band)
 
 
 def cut_head(meshes, neck_z):

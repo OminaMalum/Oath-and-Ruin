@@ -122,6 +122,8 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 			body.set_shader_parameter(pair[0], Stage.tex(pair[1]))
 		body.set_shader_parameter("light", PACT if team == 2 else GLOW[team])
 		return body
+	if key != "colossus" and GEAR.has(kind):
+		return _gear(m, kind)
 	# A thin rim keeps every figure readable against dark stone.
 	m.rim_enabled = true
 	m.rim = 0.35
@@ -170,6 +172,44 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 			m.rim = 0.15
 		"void":
 			m.rim_enabled = false
+	return m
+
+
+## How each thing a figure wears is made: painted surface, tiles per metre,
+## grain, colour of a rubbed edge and how far it is rubbed.
+const GEAR := {
+	"steel": ["metal", 1.6, 0.5, Color(0.95, 0.95, 0.97), 0.8], "darksteel": ["metal", 1.6, 0.5, Color(0.70, 0.72, 0.78), 0.8],
+	"gold": ["metal", 1.6, 0.4, Color(1.0, 0.88, 0.62), 0.7], "enamel": ["metal", 1.2, 0.35, Color(0.80, 0.80, 0.80), 0.9],
+	"team": ["brocade", 2.6, 0.7, Color(0.75, 0.75, 0.70), 0.12], "cloth": ["cloth", 1.7, 0.7, Color(0.80, 0.78, 0.72), 0.15],
+	"ivory": ["cloth", 1.7, 0.7, Color(1.0, 0.98, 0.90), 0.2], "page": ["cloth", 1.7, 0.4, Color(1.0, 0.98, 0.90), 0.2],
+	"leather": ["leather", 2.4, 0.8, Color(0.72, 0.52, 0.36), 0.5], "darkleather": ["leather", 2.4, 0.8, Color(0.50, 0.38, 0.29), 0.5],
+	"wood": ["leather", 1.4, 0.5, Color(0.75, 0.58, 0.38), 0.45], "bone": ["leather", 1.2, 0.3, Color(0.95, 0.90, 0.78), 0.4],
+	"rope": ["cloth", 6.0, 1.0, Color(0.8, 0.7, 0.5), 0.0], "mail": ["mail", 4.0, 1.0, Color.WHITE, 0.0],
+	"plume": ["fur", 2.4, 1.0, Color.WHITE, 0.0], "fur": ["fur", 3.0, 1.0, Color.WHITE, 0.0],
+}
+
+
+func _gear(from: StandardMaterial3D, kind: String) -> ShaderMaterial:
+	var g: Array = GEAR[kind]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/gear.gdshader")
+	# The painting averages below white, so the dye is lifted to match.
+	var dye := TEAM[team] if kind in ["team", "plume", "enamel"] else from.albedo_color
+	if kind == "enamel":
+		dye = dye * 1.5
+	m.set_shader_parameter("dye", Color(dye * 1.22, 1.0))
+	m.set_shader_parameter("metal", from.metallic)
+	m.set_shader_parameter("rough", from.roughness)
+	m.set_shader_parameter("surface", load("res://assets/figures/surface_%s.png" % g[0]))
+	m.set_shader_parameter("surface_n", load("res://assets/figures/surface_%s_n.png" % g[0]))
+	m.set_shader_parameter("tiles", g[1])
+	m.set_shader_parameter("grain", g[2])
+	m.set_shader_parameter("worn", g[3])
+	m.set_shader_parameter("wear", g[4])
+	m.set_shader_parameter("mask", load("res://assets/figures/%s_mask.png" % key))
+	m.set_shader_parameter("relief", load("res://assets/figures/%s_nrm.png" % key))
+	# On cloth the ornament is thread, on armour it is metal.
+	m.set_shader_parameter("inlay_metal", 0.72 if from.metallic > 0.2 else 0.12)
 	return m
 
 
