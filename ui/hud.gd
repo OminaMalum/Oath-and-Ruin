@@ -331,6 +331,8 @@ func _goal(_s: Vector2) -> void:
 		line = "The Bound Colossus is awake in the court"
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
+	if w.practice:
+		line = "Practice yard. Cooldowns run four times as fast"
 	if battle.watcher:
 		line = "%s, %s" % [battle.me.label, "Oath" if battle.me.team == 0 else "Ruin"]
 	var width := Look.width(Look.body, line, 25) + 66

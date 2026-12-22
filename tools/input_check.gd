@@ -225,5 +225,13 @@ func _run() -> void:
 	_ok("the auto camera leaves the fallen", seen.watcher.directing and seen.me.alive)
 	main.open_menu()
 	await _wait(5)
+	main.practice()
+	await _wait(30)
+	var yard := main.battle
+	_ok("the practice yard opens at full strength", yard.world.practice and yard.me.level == Kits.MAX_LEVEL and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	main.open_pause()
+	await _wait(2)
+	main.open_menu()
+	await _wait(5)
 	print("%d failed" % _bad)
 	quit(1 if _bad else 0)

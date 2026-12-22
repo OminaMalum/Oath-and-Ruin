@@ -24,6 +24,7 @@ Godot 4.7.2, typed GDScript. Open the folder in the editor and press play.
 
 Every key can be changed in Settings.
 
+"Practice" on the menu puts any champion at full strength in front of three targets.
 "Watch a match" on the menu lets the bots play while the camera follows the fight.
 1 to 6 or the arrow keys pick a champion, and Space hands the camera back.
 

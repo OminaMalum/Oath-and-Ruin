@@ -51,6 +51,7 @@ class Plea:
 
 const PLEA_TIME := 9.0
 
+var practice := false  ## Targets instead of foes, and no war around them.
 var pleas: Array = [null, null]
 var hushed := PackedFloat32Array([0.0, 0.0])  ## No bot speaks before this.
 var time := 0.0
@@ -103,6 +104,33 @@ func start(lineups: Array, random_seed: int, player_slot := 0) -> void:
 			champions.append(u)
 
 
+## One champion at full strength, and three targets between the towers.
+func start_practice(key: String, random_seed: int) -> void:
+	practice = true
+	start([[key], Kits.sides(key, random_seed)[1]], random_seed)
+	var u := champions[0]
+	u.pos = Vector2(0, 9)
+	u.last_pos = u.pos
+	u.xp = 1e6
+	_gain_xp(u, 0.0)
+	for i in 3:
+		var t := champions[1 + i]
+		t.home = Vector2((i - 1) * 4.5, -3.0 - absf(i - 1.0) * 2.0)
+		t.pos = t.home
+		t.last_pos = t.home
+
+
+## The targets stand still, but the middle one paces, to teach leading a shot.
+func _target_order(u: Unit) -> Unit.Command:
+	var c := Unit.Command.new()
+	c.aim = champions[0].pos
+	var post := u.home
+	if u == champions[2]:
+		post.x += sin(time * 0.9) * 3.0
+	c.move = (post - u.pos).limit_length(1.0) if u.pos.distance_to(post) > 0.3 else Vector2.ZERO
+	return c
+
+
 ## +1 for Oath (its base is at +y), -1 for Ruin.
 static func side_of(team: int) -> float:
 	return 1.0 if team == 0 else -1.0
@@ -151,9 +179,10 @@ func step(orders := {}) -> void:
 	if winner >= 0:
 		return
 	time += DT
-	_waves()
-	_wild()
-	if time > CRACK_AT:
+	if not practice:
+		_waves()
+		_wild()
+	if time > CRACK_AT and not practice:
 		_crack()
 		if winner >= 0:
 			return
@@ -174,7 +203,7 @@ func step(orders := {}) -> void:
 			continue
 		match u.kind:
 			Unit.Kind.CHAMPION:
-				_run_champion(u, orders[u.id] if orders.has(u.id) else u.brain.think())
+				_run_champion(u, orders[u.id] if orders.has(u.id) else (_target_order(u) if practice else u.brain.think()))
 			Unit.Kind.TOWER:
 				_run_tower(u)
 			Unit.Kind.MINION, Unit.Kind.COLOSSUS:
@@ -188,7 +217,7 @@ func step(orders := {}) -> void:
 
 func _timers(u: Unit) -> void:
 	for i in 5:
-		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - DT)
+		u.cooldowns[i] = maxf(0.0, u.cooldowns[i] - (DT * 4.0 if practice and i > 0 else DT))
 	u.stun_t -= DT
 	u.root_t -= DT
 	u.slow_t -= DT
@@ -215,7 +244,9 @@ func _timers(u: Unit) -> void:
 		var regen := 0.0
 		if u.hurt_t > 6.0:
 			regen = 0.022 * u.mod("regen")
-		if u.pos.distance_to(u.home) < 9.0:
+		if practice:
+			regen = 0.5 if u.hurt_t > 2.5 else 0.0
+		elif u.pos.distance_to(u.home) < 9.0:
 			regen = 0.22
 		u.hp = minf(u.max_hp, u.hp + u.max_hp * regen * DT)
 		_gain_xp(u, 2.2 * DT)
@@ -1022,7 +1053,7 @@ func _kill(src: Unit, t: Unit) -> void:
 func _champion_down(src: Unit, t: Unit) -> void:
 	t.deaths += 1
 	t.streak = 0
-	t.respawn = minf(5.0 + time / 60.0 * 1.6 + t.level * 0.4, 26.0)
+	t.respawn = minf(5.0 + time / 60.0 * 1.6 + t.level * 0.4, 26.0) if not practice else 2.0
 	t.stun_t = 0.0
 	t.burn_t = 0.0
 	var killer := src if src and src.is_champion() else null

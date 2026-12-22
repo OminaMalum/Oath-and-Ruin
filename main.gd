@@ -211,6 +211,7 @@ func _menu_page() -> void:
 	play.add_theme_font_override("font", Look.title)
 	play.add_theme_font_size_override("font_size", 52)
 	left.add_child(play)
+	left.add_child(_button("Practice", practice, 420))
 	left.add_child(_button("Watch a match", watch_match, 420))
 	var skill := _button("", Callable(), 420)
 	var name_skill := func() -> void: skill.text = "Bots: %s" % SKILLS[Settings.skill]
@@ -365,12 +366,21 @@ func start_match() -> void:
 	begin_match(Settings.champion, Settings.skill, randi(), false)
 
 
+## A quiet yard with three targets.
+func practice() -> void:
+	_leave_menu()
+	stage.set_hour(Settings.hour - 1 if Settings.hour > 0 else 0)
+	battle = Battle.practice(Settings.champion, randi())
+	_open_battle()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
 ## Two teams of bots, with a camera that finds the fight.
 func watch_match() -> void:
 	begin_match(LINEUP.pick_random(), 2, randi(), true, 0.0, true)
 
 
-func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0, watch := false) -> void:
+func _leave_menu() -> void:
 	_close_hall()
 	get_tree().paused = false
 	if battle:
@@ -381,6 +391,16 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 		_cast.clear()
 	_clear()
 	_sounds.stop("amb_wind")
+
+
+func _open_battle() -> void:
+	battle.process_mode = PROCESS_MODE_PAUSABLE
+	battle.finished.connect(open_results)
+	add_child(battle)
+
+
+func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 0.0, watch := false) -> void:
+	_leave_menu()
 	stage.set_hour(Settings.hour - 1 if Settings.hour > 0 else random_seed % Stage.HOURS.size())
 	var sides := Kits.sides(key, random_seed)
 	battle = Battle.create(sides, random_seed, skill, auto)
@@ -390,9 +410,7 @@ func begin_match(key: String, skill: int, random_seed: int, auto: bool, warp := 
 		battle.watcher = Watcher.new()
 	if (watch or not auto) and warp == 0.0:
 		battle.opening = Opening.new()
-	battle.process_mode = PROCESS_MODE_PAUSABLE
-	battle.finished.connect(open_results)
-	add_child(battle)
+	_open_battle()
 	if watch or not auto:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

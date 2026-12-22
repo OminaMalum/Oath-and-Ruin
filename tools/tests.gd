@@ -6,7 +6,7 @@ var _n := 0
 
 
 func _init() -> void:
-	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _plea, _parties, _replay, _data]:
+	for t: Callable in [_mirror, _bolt_hits_wall, _swing, _tower_order, _vow, _blink, _rush, _clause, _roll, _return, _crack, _colossus, _healer, _ashrunner, _chainbound, _plea, _practice, _parties, _replay, _data]:
 		t.call()
 	print("%d checks, %d failed" % [_n, _bad])
 	quit(1 if _bad else 0)
@@ -223,6 +223,20 @@ func _plea() -> void:
 		w.step({me.id: c})
 		c.plea = 0
 	_ok("they fall back behind the tower when told", w.champions[1].pos.y > 25.0 and w.champions[2].pos.y > 25.0 and w.pleas[0].fall_back)
+	w.close()
+
+
+func _practice() -> void:
+	var w := World.new()
+	w.start_practice("ashrunner", 3)
+	for i in 60 * 20:
+		w.step({w.champions[0].id: Unit.Command.new()})
+	_ok("the practice yard stays quiet", w.units.size() == 4 + 4 + 2 and w.winner < 0 and w.champions[0].hp == w.champions[0].max_hp)
+	_ok("with everything unlocked", w.champions[0].level == Kits.MAX_LEVEL and w.champions[0].unlocked(4))
+	w._kill(w.champions[0], w.champions[1])
+	for i in 150:
+		w.step({w.champions[0].id: Unit.Command.new()})
+	_ok("and a fallen target stands up again at its post", w.champions[1].alive and w.champions[1].pos.distance_to(w.champions[1].home) < 0.5)
 	w.close()
 
 

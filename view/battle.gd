@@ -55,6 +55,13 @@ var _on_body := false
 var _trigger := false
 
 
+static func practice(key: String, random_seed: int) -> Battle:
+	var b := create([], random_seed, 0)
+	b.world.start_practice(key, random_seed)
+	b.me = b.world.champions[0]
+	return b
+
+
 static func create(lineups: Array, random_seed: int, skill: int, auto := false) -> Battle:
 	var b := Battle.new()
 	b.autoplay = auto
@@ -62,8 +69,9 @@ static func create(lineups: Array, random_seed: int, skill: int, auto := false) 
 	b.world.skill = [0.55, 0.8, 1.0][skill]
 	b.fx = Fx.new()
 	b.sounds = Sounds.new()
-	b.world.start(lineups, random_seed, -1 if auto else 0)
-	b.me = b.world.champions[0]
+	if not lineups.is_empty():
+		b.world.start(lineups, random_seed, -1 if auto else 0)
+		b.me = b.world.champions[0]
 	return b
 
 
