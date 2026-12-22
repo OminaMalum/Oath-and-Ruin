@@ -38,8 +38,8 @@ folds = cloud(1, 9, 1.2) * 0.6 + cloud(2, 22, 2.5) * 0.4
 mottle = cloud(3, 14, 14)
 fray = cloud(4, 90, 12)
 twill = np.sin((x + y) * 2 * np.pi * 96) * np.cos((x * 2 - y) * 2 * np.pi * 48)
-cloth = 0.80 + folds * 0.13 + mottle * 0.06 + fray * 0.045 + twill * 0.03
-save("cloth", cloth, folds * 5 + fray * 0.8 + twill * 0.35, 1.0)
+cloth = 0.80 + folds * 0.06 + mottle * 0.06 + fray * 0.015 + twill * 0.05
+save("cloth", cloth, folds * 4 + fray * 0.2 + twill * 0.45, 1.0)
 
 # Brocade for the team colours: the same cloth with the broken ring woven in,
 # every other row shifted by half.
@@ -54,7 +54,7 @@ for cx, cy in [(0.25, 0.25), (0.75, 0.25), (0.0, 0.75), (0.5, 0.75), (1.0, 0.75)
 for cx, cy in [(0.0, 0.25), (0.5, 0.25), (1.0, 0.25), (0.25, 0.75), (0.75, 0.75)]:
     motif = np.maximum(motif, step(0.030, 0.020, np.abs(x - cx) + np.abs(y - cy)))
 worn = motif * (0.7 + 0.3 * step(-0.6, 0.1, cloud(5, 20, 20)))
-save("brocade", 0.66 + folds * 0.12 + mottle * 0.05 + fray * 0.04 + twill * 0.03 + worn * 0.30, folds * 5 + fray * 0.8 + twill * 0.35 + worn * 1.6, 1.0)
+save("brocade", 0.66 + folds * 0.07 + mottle * 0.05 + fray * 0.015 + twill * 0.04 + worn * 0.26, folds * 4 + fray * 0.2 + twill * 0.35 + worn * 1.6, 1.0)
 
 # Leather: creases where noise crosses zero, scuffs that catch the light.
 crease = step(0.10, 0.0, np.abs(cloud(6, 16, 16))) * 0.6 + step(0.10, 0.0, np.abs(cloud(7, 34, 34))) * 0.4

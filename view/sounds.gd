@@ -22,6 +22,11 @@ static var _bank := {}
 
 
 func _ready() -> void:
+	# A teamfight stacks many sounds at once: hold the peak just under full scale.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, limiter)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in PANS.size():
 		if AudioServer.get_bus_index("Side%d" % i) < 0:

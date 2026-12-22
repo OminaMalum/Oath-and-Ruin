@@ -42,6 +42,30 @@ def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5,
     return f.sheet(cols, mat, name, "spine_03", links=links, rows=14, folds=.022, hem=hem, trim=trim, border=border)
 
 
+def mark(f, cape, z, r, mat="gold", x=0):
+    """The PactFall mark sewn on a cape, so it folds with the cloth. The one
+    sign the player reads on a champion's back all match long."""
+    n = len(f.gear)
+    f.tube([(r * math.cos(t), 0, r * math.sin(t)) for t in [rad(70 + i * 320 / 28) for i in range(29)]], r * .14, mat, seg=5)
+    f.prism([(0, r * .7), (r * .33, 0), (0, -r * .7), (-r * .33, 0)], .020, mat, bevel=.004)
+    for o in f.gear[n:]:
+        for v in o.data.vertices:
+            v.co.z += z; v.co.x += x
+            hit, at, _, _ = cape.ray_cast(Vector((v.co.x, 2, v.co.z)), Vector((0, -1, 0)))
+            v.co.y = v.co.y * .7 + (at.y if hit else .25) + .012
+        f.stitch(o, cape)
+
+
+def greave(f, s, sd, mat, knee, trim, color=None, top=.45):
+    """A shaped shin guard and a closed knee: never an open tube."""
+    calf = "calf_" + sd
+    f.ball((s * .093, -.022, .498), .068, knee, calf, scale=(1, .98, 1.15), sub=3)
+    f.prism([(-.012, .062), (.012, .062), (.026, .01), (0, -.070), (-.026, .01)], .018, trim, calf, M=Matrix.Translation((s * .093, -.090, .505)), bevel=.005)
+    f.loft([(.11, s * .089, .056, .050, .060, .008), (.16, s * .089, .060, .054, .064, .014), (.25, s * .090, .066, .068, .082, .020), (.335, s * .093, .066, .080, .096, .020), (.40, s * .094, .058, .080, .096, .016), (top, s * .094, .052, .086, .102, .014)], mat, calf, seg=24, thick=.007, caps=False, bevel=.003, color=color)
+    for z, rx, ry in ((top, .091, .107), (.114, .055, .065)):
+        f.loft([(z - .007, s * .092, .055, rx, ry, .012), (z + .007, s * .092, .055, rx, ry, .012)], trim, calf, seg=24, thick=.004, caps=False)
+
+
 def seal(f, bone, M, r=.05, mat="gold"):
     """The PactFall mark: a broken ring round a diamond."""
     n = len(f.gear)
@@ -205,15 +229,7 @@ def oathwarden():
     seal(f, "tabf0_0", Matrix.Translation((0, -.258, .87)), .052)
     f.sheet([((-.10, .192, 1.06), (-.12, .215, .80), (-.13, .215, .5)), ((.10, .192, 1.06), (.12, .215, .80), (.13, .215, .5))], "team", "tabb", "pelvis", links=3, rows=8, folds=.012, trim="gold", across=6)
     cape = cloak(f, .39, 1.475, .15, .205, .20, n=5, border=True)
-    n = len(f.gear); r = .150
-    f.tube([(r * math.cos(t), 0, r * math.sin(t)) for t in [rad(70 + i * 320 / 28) for i in range(29)]], .021, "gold", seg=5)
-    f.prism([(0, .105), (.050, 0), (0, -.105), (-.050, 0)], .020, "gold", bevel=.004)
-    for o in f.gear[n:]:  # the mark on his back, sewn to the cape so it folds with it
-        for v in o.data.vertices:
-            v.co.z += 1.02
-            hit, at, _, _ = cape.ray_cast(Vector((v.co.x, 2, v.co.z)), Vector((0, -1, 0)))
-            v.co.y = v.co.y * .7 + (at.y if hit else .25) + .012
-        f.stitch(o, cape)
+    mark(f, cape, 1.02, .150)
     # A wolf's pelt over the shoulders: soft against all that steel.
     f.loft([(1.40, 0, .075, .205, .160), (1.455, 0, .06, .195, .155), (1.505, 0, .045, .150, .135)], "fur", "spine_03", seg=26, thick=.012, caps=False, arc=(-25, 205))
     for ring, (rx, ry, z, l) in enumerate(((.208, .168, 1.400, .125), (.204, .165, 1.425, .115), (.194, .157, 1.452, .105), (.176, .146, 1.480, .090), (.150, .132, 1.506, .075))):
@@ -305,7 +321,8 @@ def ruinscribe():
     f.loft([(1.43, 0, .08, .098, .092), (1.50, 0, .085, .112, .10), (1.555, 0, .092, .135, .115)], "cloth", "spine_03", seg=24, thick=.01, caps=False, arc=(-38, 218), color=deep, bevel=.003)
     f.loft([(1.548, 0, .092, .136, .116), (1.562, 0, .092, .138, .118)], "gold", "spine_03", seg=24, thick=.006, caps=False, arc=(-38, 218))
     f.ball((0, -.085, 1.37), .026, "gold", "spine_03", scale=(1, .6, 1)); f.gem((0, -.102, 1.37), .014, .02, "glow", "spine_03")
-    cloak(f, .20, 1.40, .30, .21, .17, n=3, hem=.03)
+    cape = cloak(f, .29, 1.40, .26, .21, .20, n=5, hem=.03, border=True)
+    mark(f, cape, .98, .115)
     for s, sd in sides():
         sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
         f.loft([(s * .15, sh.y, sh.z + .01, .088, .082), (s * .20, sh.y, sh.z + .008, .092, .086), (s * .255, sh.y, sh.z, .076, .074)], "team", "upperarm_" + sd, axis="x", seg=20, thick=.01, caps=False, bevel=.004)
@@ -347,6 +364,11 @@ def lanternkeeper():
     H = f.at("Head")
     # A pilgrim's hat: a wide brim and a bent crown. It is the shape you know him by.
     f.ball((0, H.y - .03, 1.635), .10, "void", "Head", scale=(.92, .98, 1.15), sub=3)
+    # Grey hair falls from under the hat to the collar.
+    locks = random.Random(3)
+    for i in range(21):
+        a = rad(-8 + i * 196 / 20); ca, sa = math.cos(a), math.sin(a); d = locks.uniform(-.02, .02)
+        f.tube([(.090 * ca, H.y - .03 + .092 * sa, 1.74), (.108 * ca, H.y - .02 + .112 * sa, 1.66), (.118 * ca, H.y + .124 * sa, 1.56 + d), (.112 * ca, H.y + .02 + .13 * sa, 1.48 + d)], [.020, .024, .021, .004], "cloth", "Head", seg=6, smooth=80, color=(.62, .60, .56))
     for s, _ in sides(): f.box((s * .037, H.y - .128, 1.668), (.030, .02, .009), "glow", "Head", bevel=0)
     f.loft([(1.735, 0, .0, .315, .325), (1.722, 0, -.002, .30, .31), (1.748, 0, .0, .20, .21), (1.768, 0, .0, .128, .142)], "cloth", "Head", seg=30, thick=.012, caps=False, color=dark, bevel=.003)
     f.loft([(1.728, 0, 0, .318, .328), (1.742, 0, 0, .318, .328)], "gold", "Head", seg=30, thick=.006, caps=False)
@@ -426,7 +448,8 @@ def thornwright():
     # A peak and a drop so the hood is no ball from behind.
     f.loft([(-.02, 0, 1.70, .05, .062), (.05, 0, 1.70, .04, .05), (.11, 0, 1.675, .022, .028), (.155, 0, 1.64, .004, .005)], "cloth", "Head", axis="y", seg=12, color=(.20, .30, .11)) if 0 else None
     # Half cloak in team colour over the left shoulder, leaving quiver and back clear.
-    f.sheet([((-.04, .165, 1.44), (-.05, .215, 1.0), (-.03, .25, .50)), ((.10, .17, 1.455), (.13, .23, 1.0), (.15, .28, .44)), ((.215, .10, 1.455), (.27, .16, 1.0), (.31, .20, .46)), ((.225, -.01, 1.44), (.30, .03, 1.02), (.34, .06, .56))], "team", "cape", "spine_03", links=5, rows=14, folds=.024, across=5, trim="gold", hem=.05)
+    cape = f.sheet([((-.04, .165, 1.44), (-.05, .215, 1.0), (-.03, .25, .50)), ((.10, .17, 1.455), (.13, .23, 1.0), (.15, .28, .44)), ((.215, .10, 1.455), (.27, .16, 1.0), (.31, .20, .46)), ((.225, -.01, 1.44), (.30, .03, 1.02), (.34, .06, .56))], "team", "cape", "spine_03", links=5, rows=14, folds=.024, across=5, trim="gold", hem=.05, border=True)
+    mark(f, cape, .86, .085, x=.12)
     f.loft([(1.40, .02, .07, .20, .135), (1.45, .015, .075, .165, .125), (1.49, .01, .08, .115, .11)], "team", "spine_03", seg=26, thick=.014, caps=False, bevel=.005)
     f.ball((-.075, -.045, 1.445), .028, "gold", "spine_03", scale=(1, .6, 1)); f.gem((-.075, -.066, 1.445), .013, .019, "glow", "spine_03")
     # Quiver across the back with bright fletching.
@@ -501,7 +524,7 @@ def ashrunner():
     f.loft([(1.40, 0, .03, .150, .135), (1.45, 0, .025, .162, .148), (1.50, 0, .02, .135, .135), (1.545, 0, .015, .112, .120)], "team", "spine_03", seg=26, thick=.014, caps=False, bevel=.006)
     f.loft([(1.435, .01, .02, .166, .152), (1.475, -.01, .02, .155, .146)], "team", "spine_03", seg=26, thick=.018, caps=False, bevel=.008)
     for s, _ in sides():
-        f.sheet([((s * .02, .165, 1.47), (s * .05, .29, 1.12), (s * .07, .38, .62)), ((s * .085, .155, 1.47), (s * .14, .28, 1.12), (s * .20, .36, .52))], "team", "cape", "spine_03", links=5, rows=14, folds=.016, across=5, trim="gold", hem=.05)
+        f.sheet([((s * .02, .165, 1.47), (s * .05, .29, 1.12), (s * .07, .38, .62)), ((s * .085, .155, 1.47), (s * .14, .28, 1.12), (s * .20, .36, .52))], "team", "cape", "spine_03", links=5, rows=14, folds=.016, across=5, trim="gold", hem=.05, border=True)
     # Fitted jerkin, crossed straps, a row of throwing knives.
     f.loft([(1.06, 0, .012, .142, .125), (1.14, 0, .008, .138, .122), (1.27, 0, .006, .165, .148), (1.38, 0, .015, .172, .145), (1.44, 0, .025, .145, .125)], "leather", "spine_02", color=hide, seg=26, thick=.01, caps=False, weights=lambda o: _torso(o))
     for z in (1.07, 1.10): f.loft([(z - .014, 0, .012, .152, .136), (z + .014, 0, .012, .151, .135)], "darkleather", "spine_01", seg=24, bevel=.005)
@@ -510,6 +533,7 @@ def ashrunner():
     for i in range(4):
         p = Vector((-.085, -.125, 1.345)).lerp(Vector((.06, -.158, 1.215)), i / 3)
         f.prism([(-.010, .045), (.010, .045), (.012, -.02), (0, -.06), (-.012, -.02)], .010, "steel", "spine_03", M=Matrix.Translation(p + Vector((0, -.016, 0))) @ Matrix.Rotation(rad(-20), 4, "Y"), bevel=.002)
+    seal(f, "spine_02", Matrix.Translation((0, .168, 1.255)) @ Matrix.Rotation(rad(180), 4, "Z"), .075)
     # Split coat tails, short enough to keep the legs clear.
     for s, _ in sides():
         f.sheet([((s * .05, .135, 1.07), (s * .07, .20, .86), (s * .08, .25, .60)), ((s * .13, .08, 1.07), (s * .19, .12, .86), (s * .24, .15, .62)), ((s * .148, -.02, 1.07), (s * .215, -.02, .88), (s * .25, -.03, .70))], "cloth", "skirt", "pelvis", links=3, rows=9, folds=.014, across=4, trim="leather", color=ash, hem=.03)
@@ -522,11 +546,11 @@ def ashrunner():
             f.loft([(s * .322, sh.y, sh.z + .010, .090, .087), (s * .332, sh.y, sh.z + .010, .090, .087)], "gold", "upperarm_" + sd, axis="x", seg=20, thick=.005, caps=False)
         else:
             f.loft([(s * .17, sh.y, sh.z + .006, .078, .074), (s * .30, sh.y, sh.z, .064, .062)], "cloth", "upperarm_" + sd, axis="x", seg=18, thick=.008, caps=False, color=ash)
-        for i in range(5):
+        for i in range(4):
             x = .50 + i * .048
             f.loft([(s * x, el.y - .004 - i * .006, el.z, .052 - i * .002, .050 - i * .002), (s * (x + .040), el.y - .008 - i * .006, el.z, .055 - i * .002, .053 - i * .002)], "leather", "lowerarm_" + sd, color=hide if i % 2 else coal, axis="x", seg=16, thick=.006, caps=False)
-        f.loft([(.44, s * .094, .04, .064, .072), (.56, s * .096, .018, .072, .082)], "darksteel", "calf_" + sd, seg=18, thick=.008, caps=False, bevel=.004)
-        f.loft([(.16, s * .09, .06, .058, .066), (.38, s * .094, .058, .070, .080)], "leather", "calf_" + sd, color=hide, seg=18, thick=.008, caps=False)
+        greave(f, s, sd, "leather", "darksteel", "gold", color=hide)
+        for z in (.20, .30): f.loft([(z - .012, s * .0905, .064, .066 + (z - .2) * .16, .079 + (z - .2) * .16, .018), (z + .012, s * .091, .064, .068 + (z - .2) * .16, .081 + (z - .2) * .16, .018)], "darkleather", "calf_" + sd, seg=22, thick=.006, caps=False)
 
     def knife():
         f.prism([(-.026, .06), (-.050, .22), (-.034, .42), (.026, .62), (.028, .36), (.022, .06)], .012, "steel", bevel=.004)
@@ -592,15 +616,31 @@ def chainbound():
         f.ball((s * .034, H.y - .108, 1.655), .0135, "glow", "Head", scale=(1.2, .7, .75))
         f.prism([(-.008, .02), (.02, .035), (.115, .055), (.03, -.005), (0, -.018)] if s > 0 else [(.008, .02), (0, -.018), (-.03, -.005), (-.115, .055), (-.02, .035)], .014, "bone", "Head", color=(.60, .43, .50), M=Matrix.Translation((s * .078, H.y - .012, 1.645)))
     # Sleeveless coat: high split collar, laced waist, long tails behind and open legs in front.
-    f.loft([(1.05, 0, .022, .150, .135), (1.13, 0, .02, .140, .125), (1.26, 0, .012, .166, .150), (1.36, 0, .02, .176, .148), (1.43, 0, .035, .150, .128)], "cloth", "spine_02", color=wine, seg=28, thick=.012, caps=False, weights=lambda o: _torso(o))
+    f.loft([(1.05, 0, .022, .150, .135), (1.13, 0, .02, .140, .125), (1.26, 0, .012, .166, .150), (1.36, 0, .02, .176, .148), (1.42, 0, .035, .162, .132), (1.468, 0, .045, .118, .108)], "cloth", "spine_02", color=wine, seg=28, thick=.012, caps=False, weights=lambda o: _torso(o))
+    # A laced corselet over the coat, plates down the middle, gold at every edge.
+    def corset(u, v):
+        a = u * math.tau; z = 1.300 - v * .225; front = (a + math.pi) % math.tau - math.pi
+        rx, ry = np.interp(1 - v, [0, .4, 1], [.160, .152, .180]), np.interp(1 - v, [0, .4, 1], [.145, .137, .163])
+        return (rx * math.sin(a), .018 - (ry + .014 * max(0, 1 - abs(front) * 2.2)) * math.cos(a), z + .045 * max(0, 1 - abs(front) * 1.4) * (1 - v) - .035 * max(0, 1 - abs(front) * 1.6) * v)
+    f.plate(corset, "darkleather", nu=44, nv=8, closed=True, rim="gold", edges="tb", rim_r=.0055, inner=(0, .018, 1.19), weights=lambda o: _torso(o))
+    for i in range(4):
+        z = 1.285 - i * .048; w = .045 - i * .006; y = -.156 + i * .006
+        f.prism([(-w, .016), (0, .026), (w, .016), (w * .8, -.012), (0, -.022), (-w * .8, -.012)], .014, "darksteel", "spine_02", M=Matrix.Translation((0, y - .006, z)), bevel=.003)
+    for s, _ in sides():
+        for u in (.13, .20): f.tube([Vector(corset((s * u) % 1, v)) * 1.0 + Vector((s * .006, -.004, 0)) for v in (.02, .3, .6, .98)], .0055, "leather", "spine_02", seg=5)
+        # Lapels: the coat folds open to a gold line on each side of the throat.
+        f.prism([(0, .0), (s * .055, .012), (s * .080, -.040), (s * .012, -.125)], .012, "team", "spine_03", M=Matrix.Translation((s * .020, -.128, 1.455)) @ Matrix.Rotation(rad(-14), 4, "X"), bevel=.003)
+        f.tube([(s * .020, -.140, 1.452), (s * .032, -.165, 1.335)], .0055, "gold", "spine_03", seg=5)
     f.loft([(1.40, 0, .055, .135, .125), (1.47, 0, .07, .118, .110), (1.54, 0, .085, .142, .120)], "team", "spine_03", seg=26, thick=.012, caps=False, arc=(-42, 222), bevel=.004)
     f.loft([(1.532, 0, .085, .143, .121), (1.548, 0, .085, .145, .123)], "gold", "spine_03", seg=26, thick=.006, caps=False, arc=(-42, 222))
     for z, r in ((1.055, .160), (1.095, .154)): f.loft([(z - .015, 0, .02, r, r - .016), (z + .015, 0, .02, r - .002, r - .018)], "darkleather", "spine_01", seg=24, bevel=.005)
     seal(f, "spine_01", Matrix.Translation((0, -.128, 1.075)), .036)
     for s, _ in sides():
         f.sheet([((s * .012, .165, 1.05), (s * .03, .26, .74), (s * .05, .36, .22)), ((s * .105, .135, 1.05), (s * .16, .22, .74), (s * .235, .30, .20)), ((s * .16, .03, 1.05), (s * .235, .06, .76), (s * .315, .10, .30))], "cloth", "skirt", "pelvis", links=4, rows=12, folds=.022, across=5, trim="gold", color=wine, hem=.035)
-    f.sheet([((-.085, .182, 1.06), (-.10, .285, .76), (-.12, .385, .34)), ((.085, .182, 1.06), (.10, .285, .76), (.12, .385, .34))], "team", "cape", "pelvis", links=4, rows=12, folds=.016, across=7, trim="gold", hem=.03)
+    f.sheet([((-.10, .186, 1.06), (-.13, .30, .76), (-.16, .41, .30)), ((.10, .186, 1.06), (.13, .30, .76), (.16, .41, .30))], "team", "cape", "pelvis", links=4, rows=12, folds=.016, across=9, trim="gold", hem=.03, border=True)
     f.sheet([((-.065, -.122, 1.05), (-.072, -.16, .84), (-.055, -.19, .58)), ((.065, -.122, 1.05), (.072, -.16, .84), (.055, -.19, .58))], "team", "stole", "pelvis", links=3, rows=8, folds=.008, across=5, trim="gold", hem=.02)
+    # The mark sits high on her back, where the tail never hides it.
+    seal(f, "spine_03", Matrix.Translation((0, .176, 1.33)) @ Matrix.Rotation(rad(180), 4, "Z"), .085)
     # A tail with a spade tip, on its own spring.
     line = [(.0, .16, .98), (.03, .30, .86), (.07, .40, .66), (.12, .47, .46), (.18, .50, .28), (.25, .49, .16)]
     names = f.chain("tail0", "pelvis", line)
@@ -613,12 +653,12 @@ def chainbound():
     f.prism([(-.035, 0), (0, .02), (.035, 0), (.012, -.045), (0, -.10), (-.012, -.045)], .014, "bone", names[-1], color=horn, M=Matrix.Translation((.265, .488, .135)) @ Matrix.Rotation(rad(-50), 4, "Y"))
     # The stolen chain: crossed on her back and chest, wound down the right arm.
     links(f, [(-.165, .10, 1.42), (-.06, .182, 1.31), (.06, .178, 1.20), (.150, .10, 1.09)], .021, .0062, "steel", "spine_02")
-    links(f, [(-.150, .02, 1.43), (-.06, -.128, 1.35), (.06, -.150, 1.22), (.145, -.06, 1.10)], .021, .0062, "steel", "spine_02")
+    links(f, [(-.155, .02, 1.45), (-.075, -.150, 1.36), (.065, -.182, 1.23), (.172, -.06, 1.10)], .021, .0062, "steel", "spine_02")
     for s, sd in sides():
         sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
         f.loft([(s * .43, el.y, el.z, .050, .050), (s * .56, el.y - .012, el.z - .004, .052, .050), (s * .70, ha.y, ha.z, .046, .042)], "darkleather", "lowerarm_" + sd, axis="x", seg=16, thick=.007, caps=False, bevel=.003)
         f.loft([(s * .69, ha.y, ha.z, .052, .048), (s * .71, ha.y, ha.z, .052, .048)], "gold", "lowerarm_" + sd, axis="x", seg=16, thick=.005, caps=False)
-        f.loft([(.42, s * .094, .045, .062, .070), (.55, s * .096, .022, .070, .080)], "darksteel", "calf_" + sd, seg=18, thick=.008, caps=False, bevel=.004)
+        greave(f, s, sd, "darksteel", "darksteel", "gold")
         if s < 0:
             # A gaoler's shoulder, spiked, on the chain arm only.
             for x, r in ((.0, .094), (.05, .088), (.10, .080)):
