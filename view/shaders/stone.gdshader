@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "step_aside.gdshaderinc"
 // Carved and laid stone. UVs are already in metres (see tools/blender/stage_kit.py).
 // COLOR.r is painted shade, COLOR.g is how much moss likes this spot.
 uniform sampler2D albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -15,6 +16,7 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec3 c = texture(albedo, UV).rgb;
 	c = mix(c, vec3(dot(c, vec3(0.4, 0.45, 0.15))), grey) * tint;
 	float big = texture(brush, world.xz * 0.043 + world.y * 0.06).r;

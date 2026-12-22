@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "step_aside.gdshaderinc"
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 varying float h;
 varying vec3 root;
@@ -11,6 +12,7 @@ void vertex() {
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.8));
 }
 void fragment() {
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	float n = texture(brush, root.xz * 0.05).r;
 	vec3 tip = mix(vec3(0.40, 0.40, 0.14), vec3(0.60, 0.42, 0.14), smoothstep(0.35, 0.75, n));
 	ALBEDO = mix(vec3(0.15, 0.17, 0.06), tip, h * 0.9 + 0.1);

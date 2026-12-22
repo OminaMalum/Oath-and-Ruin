@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "step_aside.gdshaderinc"
 // The whole floor in one surface: worn paving down the lane, turf and earth in
 // the flanks, leaves blown into the corners. mask: R paved, G near a wall, B court.
 uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -31,6 +32,7 @@ vec4 leaves(vec2 q, float many) {
 	return vec4(c * (0.8 + 0.4 * step(0.0, f.y)), on * (1.0 - smoothstep(0.25, 0.8, w)) * 0.95);
 }
 void fragment() {
+	if (world.y > 0.25 && !IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec2 p = world.xz;
 	vec2 q = p / (extent * 2.0) + 0.5;
 	vec4 m = texture(mask, q);

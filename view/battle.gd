@@ -37,7 +37,6 @@ var _vow := 0
 var _recall := false
 var _yaw := 0.0
 var _pitch := START_PITCH
-var _duck := 0.0  ## How far the camera looks down over the head, in a corner.
 var _arm := ARM
 var _snap := false
 var _shake := 0.0
@@ -131,6 +130,7 @@ func _leaves() -> void:
 
 
 func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("hero", Vector4.ZERO)
 	world.close()
 	Engine.time_scale = 1.0
 
@@ -299,7 +299,6 @@ func follow(u: Unit) -> void:
 func _settle() -> void:
 	_yaw = me.yaw
 	_pitch = START_PITCH
-	_arm = 0.0
 	_snap = true
 
 
@@ -320,44 +319,13 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var turn := Basis(Vector3.UP, _yaw)
 	var tilt := turn * Basis(Vector3.RIGHT, _pitch)
 	var pivot := focus + Vector3(0, PIVOT.y, 0) + turn * Vector3(PIVOT.x, 0, 0)
-	# Walls push the camera in at once and let it back out slowly.
-	var out := tilt.z
-	var clear := arm
-	if _over < 0.0:
-		# Where the wall is close the camera leaves the shoulder, then the stone.
-		var side_ok := _room(Vector2(pivot.x, pivot.z))
-		if side_ok < 1.0:
-			pivot -= turn * Vector3(clampf(1.0 - side_ok, 0.0, PIVOT.x), 0, 0)
-		var open := Field.push_out(Vector2(pivot.x, pivot.z), 0.62)
-		for list: Array in world.towers:
-			for t: Unit in list:
-				var off := open - t.pos
-				if t.alive and off.length() < 2.6:
-					open = t.pos + off.normalized() * 2.6
-		pivot = Vector3(open.x, pivot.y, open.y)
-		var d := 0.3
-		while d < arm:
-			var p := pivot + out * d
-			if (Field.clearance(Vector2(p.x, p.z)) < 0.5 and p.y < 5.0) or _in_tower(p):
-				clear = maxf(d - 0.15, 0.7)
-				break
-			d += 0.15
-		if pivot.y + out.y * clear < 0.35:
-			clear = minf(clear, (pivot.y - 0.35) / maxf(-out.y, 0.01))
-	_arm = clear if clear < _arm or _snap else lerpf(_arm, clear, 1.0 - exp(-4.0 * delta))
+	# The arm never shortens for a wall. Whatever stands in the way thins out
+	# instead (step_aside.gdshaderinc), so the view of a fight stays the same.
+	_arm = arm if _snap else lerpf(_arm, arm, 1.0 - exp(-4.0 * delta))
 	_snap = false
-	# Backed into a corner, the camera looks over the head, not into the back.
-	var lift := clampf((3.2 - _arm) * 0.75, 0.0, 2.1)
-	var pos := pivot + out * _arm + Vector3(0, lift, 0)
-	if lift > 0.0 and _over < 0.0:
-		# Look down just far enough to keep the champion in the picture.
-		var to := focus + Vector3(0, 1.3, 0) - pos
-		var ahead := maxf(0.05, to.dot(turn * Vector3.FORWARD))
-		var need := _pitch + atan2(-to.y, ahead) - 0.4
-		_duck = lerpf(_duck, clampf(need, 0.0, 0.8), 1.0 - exp(-14.0 * delta))
-	else:
-		_duck = lerpf(_duck, 0.0, 1.0 - exp(-8.0 * delta))
-	tilt = tilt * Basis(Vector3.RIGHT, -_duck)
+	var pos := pivot + tilt.z * _arm
+	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
+	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 if _over < 0.0 and not opening else 0.0))
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	var t := Time.get_ticks_msec() * 0.001
@@ -366,25 +334,6 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake, sin(t * 53.0 + 1.0) * 0.022 * k, sin(t * 41.0 + 2.0) * 0.016 * k))
 	var want := 64.0 + (6.0 if me.dash_left > 0.0 else 0.0) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
-	v.figure.visible = _arm > 0.95 or lift > 1.0
-
-
-## Metres to the nearest wall or standing tower.
-func _room(p: Vector2) -> float:
-	var best := Field.clearance(p)
-	for list: Array in world.towers:
-		for t: Unit in list:
-			if t.alive:
-				best = minf(best, p.distance_to(t.pos) - 2.1)
-	return best
-
-
-func _in_tower(p: Vector3) -> bool:
-	for list: Array in world.towers:
-		for t: Unit in list:
-			if t.alive and Vector2(p.x, p.z).distance_squared_to(t.pos) < 3.6:
-				return true
-	return false
 
 
 func shake(amount: float, at := Vector3.INF) -> void:
