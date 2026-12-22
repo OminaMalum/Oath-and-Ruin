@@ -30,7 +30,7 @@ def fist(f, s, side):
     p = h.lerp(m, .92); return Vector((p.x, p.y - .005, p.z - .038))
 
 
-def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02):
+def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5, trim="gold", hem=.02, border=False):
     cols = []
     for i in range(n):
         k = i / (n - 1) * 2 - 1
@@ -39,7 +39,7 @@ def cloak(f, wide, top_z, hem_z, y, back, name="cape", mat="team", n=4, links=5,
         mid = (wide * .95 * k, y + back * .55 - .05 * abs(k), (top_z + hem_z) * .5 + .12)
         bot = (wide * 1.12 * k, y + back - .07 * abs(k), hem_z + .03 * abs(k))
         cols.append((top, mid, bot))
-    return f.sheet(cols, mat, name, "spine_03", links=links, rows=14, folds=.022, hem=hem, trim=trim)
+    return f.sheet(cols, mat, name, "spine_03", links=links, rows=14, folds=.022, hem=hem, trim=trim, border=border)
 
 
 def seal(f, bone, M, r=.05, mat="gold"):
@@ -75,54 +75,155 @@ def oathwarden():
     f = Figure(arm, body, "oathwarden")
     slim_legs(f, body, .82, .98)
     P = .018
-    # Helm: a pointed barbute, narrow at the jaw, with a crest and a dark sight.
-    f.loft([(1.53, 0, .005, .098, .118, .02), (1.60, 0, -.002, .112, .132, .03), (1.70, 0, 0, .122, .142, .028), (1.78, 0, .004, .116, .136, .018), (1.86, 0, .012, .082, .102, .008), (1.905, 0, .02, .035, .045), (1.92, 0, .022, .004, .005)],
-           "steel", "Head", seg=28, bevel=.004)
-    f.box((0, -.135, 1.725), (.17, .06, .018), "void", "Head")
-    f.box((0, -.15, 1.64), (.02, .05, .15), "void", "Head")
+    rnd = random.Random(5)
+    # Helm: a pointed barbute with a separate visor, breaths and a swept plume.
+    f.loft([(1.53, 0, .005, .100, .120, .02), (1.60, 0, -.002, .110, .130, .03), (1.70, 0, 0, .120, .140, .028), (1.78, 0, .004, .115, .134, .018), (1.85, 0, .012, .088, .106, .010), (1.90, 0, .018, .046, .058), (1.922, 0, .022, .004, .005)],
+           "steel", "Head", seg=32, bevel=.004)
+    f.loft([(1.522, 0, .005, .108, .128, .018), (1.542, 0, .005, .107, .127, .02)], "gold", "Head", seg=32, bevel=.004)
+    f.box((0, -.128, 1.725), (.165, .05, .024), "void", "Head")
+    def visor(u, v):
+        a = (u * 2 - 1) * 1.25; k = 1 - abs(u * 2 - 1)
+        z = 1.708 - v * (.150 - .030 * (1 - k))
+        r = 1.05 + .02 * math.sin(v * 3.1)
+        return (.121 * r * math.sin(a), -(.143 * r * math.cos(a)) - .036 * max(0, 1 - abs(a) * 2.4) * (1 - v * .4), z)
+    f.plate(visor, "darksteel", "Head", nu=20, nv=6, rim="gold", edges="tb", rim_r=.0055, inner=(0, .05, 1.64))
     for s, _ in sides():
-        f.box((s * .045, -.152, 1.727), (.034, .03, .007), "glow", "Head", bevel=0)
-        f.tube([(s * .012, -.172, 1.60), (s * .016, -.178, 1.70), (s * .02, -.17, 1.752), (s * .115, -.075, 1.757)], .008, "gold", "Head", seg=6)
-        f.ball((s * .122, .0, 1.69), .021, "gold", "Head", scale=(.5, 1, 1), sub=1)
-    f.prism([(-.17, 1.70), (-.10, 1.90), (.0, 1.995), (.12, 1.975), (.20, 1.84), (.21, 1.70), (.13, 1.80), (.03, 1.885), (-.08, 1.86)], .03, "team", "Head", M=Matrix.Rotation(rad(90), 4, "Z"), bevel=.008)
-    f.loft([(1.455, 0, .02, .15, .14), (1.50, 0, .02, .118, .125), (1.555, 0, .012, .108, .122)], "steel", "neck_01", bevel=.006, seg=22)
-    # Breastplate with a keel, a gold rim, and overlapping faulds below.
-    f.loft([(1.12, 0, .01, .155, .135, .008), (1.19, 0, .006, .162, .142, .02), (1.30, 0, .01, .20, .165, .035), (1.39, 0, .02, .205, .165, .028), (1.455, 0, .025, .165, .14, .01), (1.475, 0, .025, .13, .12)], "steel", "spine_03", seg=30, bevel=.006)
-    f.loft([(1.462, 0, .025, .152, .134), (1.485, 0, .025, .14, .126)], "gold", "spine_03", seg=26, bevel=.004)
-    for i, z in enumerate((1.115, 1.06, 1.0)):
-        f.loft([(z - .055, 0, .012, .178 + i * .016, .16 + i * .013, .004), (z + .02, 0, .01, .157 + i * .013, .14 + i * .011, .004)], "steel", "spine_01" if i == 0 else "pelvis", seg=28, thick=.008, caps=False, bevel=.003)
-    f.loft([(1.07, 0, .01, .186, .17), (1.118, 0, .01, .184, .168)], "leather", "spine_01", seg=26, bevel=.006)
-    seal(f, "spine_01", Matrix.Translation((0, -.178, 1.095)), .042)
-    seal(f, "spine_03", Matrix.Translation((0, -.196, 1.335)), .058)
+        f.box((s * .044, -.144, 1.726), (.042, .03, .012), "glow", "Head", bevel=0)
+        for i in range(3):
+            f.box((s * (.034 + i * .021), -.160 + i * .0085, 1.633 - i * .002), (.0065, .03, .044 - i * .007), "void", "Head", bevel=0)
+        # A heavy brow that sweeps back to the visor's hinge.
+        f.tube([(s * .004, -.172, 1.752), (s * .05, -.150, 1.748), (s * .095, -.098, 1.752), (s * .122, -.03, 1.735), (s * .127, .0, 1.70)], [.013, .012, .011, .009, .008], "gold", "Head", seg=7)
+        f.ball((s * .126, .004, 1.692), .027, "gold", "Head", scale=(.45, 1, 1), sub=2)
+    comb = [(0, -.128, 1.80), (0, -.085, 1.872), (0, -.02, 1.918), (0, .05, 1.915), (0, .105, 1.862), (0, .13, 1.79)]
+    f.tube(comb, [.008, .013, .015, .015, .013, .008], "gold", "Head", seg=6)
+    # Horsehair: three rows of locks that rise, turn over and fall down his back.
+    for i in range(72):
+        t = i / 71; k = t * (len(comb) - 1.001); q = Vector(comb[int(k)]).lerp(Vector(comb[int(k) + 1]), k % 1)
+        side = (i % 3 - 1) * .013; out = (q - Vector((0, .02, 1.72))).normalized()
+        l = .075 + .045 * math.sin(t * 2.4) + rnd.uniform(-.012, .012); fall = .06 + .17 * t ** 1.5
+        a1 = q + out * l * .65 + Vector((side, .012, 0)); a2 = q + out * l + Vector((side * 1.8, .050 + .02 * t, .004))
+        a3 = a2 + Vector((side, .060, -.030 - fall * .35)); a4 = a3 + Vector((side * .6, .030, -.035 - fall * .7))
+        f.tube([q, a1, a2, a3, a4], [.009, .013, .014, .011, .002], "plume", "Head", seg=6, smooth=80)
+    # Neck: mail, then a flared gorget.
+    f.loft([(1.44, 0, .02, .15, .14), (1.56, 0, .012, .098, .112)], "mail", "neck_01", seg=22)
+    f.loft([(1.455, 0, .02, .155, .145), (1.485, 0, .02, .124, .130), (1.525, 0, .014, .112, .126), (1.545, 0, .014, .120, .134)], "steel", "neck_01", bevel=.005, seg=24, caps=False, thick=.006)
+    f.loft([(1.542, 0, .014, .127, .141), (1.553, 0, .014, .127, .141)], "gold", "neck_01", bevel=.003, seg=24, caps=False, thick=.004)
+    # Breastplate: a narrow waist, a proud keel and flutes that fan from it.
+    prof = ([0, .25, .5, .72, .9, 1], [.128, .188, .212, .202, .176, .168], [.118, .150, .178, .166, .146, .140])
+    def chest(u, v, off=0.0):
+        a = u * math.tau; z = 1.478 - v * .372
+        rx, ry = np.interp(v, prof[0], prof[1]) + off, np.interp(v, prof[0], prof[2]) + off
+        front = (a + math.pi) % math.tau - math.pi
+        fan = max(0, 1 - abs(front) / 1.35) * math.sin(min(1, v * 1.15) * math.pi)
+        lift = .034 * max(0, 1 - abs(front) * 1.5) ** 1.5 * math.sin(min(1, v + .12) * math.pi) + .0095 * fan * math.cos(front * 11)
+        return (rx * math.sin(a), .018 - (ry + lift) * math.cos(a), z)
+    f.plate(chest, "steel", "spine_03", nu=64, nv=12, closed=True, inner=(0, .02, 1.3))
+    f.loft([(1.470, 0, .022, .146, .134), (1.488, 0, .022, .134, .126)], "gold", "spine_03", seg=26, bevel=.004)
+    # A second plate rises to a point over the belly, edged in gold.
+    def plack(u, v):
+        a = (u * 2 - 1) * 1.45; peak = .52 + .30 * abs(u * 2 - 1) ** .8
+        return chest((a / math.tau) % 1, peak + (1 - peak) * v, .011)
+    f.plate(plack, "darksteel", "spine_03", nu=36, nv=6, rim="gold", edges="t", rim_r=.0065, inner=(0, .02, 1.2))
+    for u in (.1, .22, .34, .66, .78, .9):
+        q = Vector(plack(u, .16)); f.ball(q + (q - Vector((0, .02, q.z))).normalized() * .008, .0085, "gold", "spine_03", sub=1)
+    # Mail skirt that follows the thighs, then faulds that step down over it.
+    def hips(o):
+        g = {n: o.vertex_groups.new(name=n) for n in ("pelvis", "thigh_l", "thigh_r")}
+        for v in o.data.vertices:
+            t = max(0, min(1, (.98 - v.co.z) / .26)) * .85; r = max(0, min(1, .5 + v.co.x / .12))
+            g["pelvis"].add([v.index], 1 - t, "REPLACE"); g["thigh_l"].add([v.index], t * r, "REPLACE"); g["thigh_r"].add([v.index], t * (1 - r), "REPLACE")
+    f.loft([(1.06, 0, .012, .172, .150), (.98, 0, .012, .190, .165), (.86, 0, .012, .208, .176), (.735, 0, .014, .222, .188)], "mail", seg=36, caps=False, thick=.006, weights=hips)
+    for i, z in enumerate((1.095, 1.045, .995)):
+        k = i * .015
+        def lame(u, v, z=z, k=k):
+            a = u * math.tau; front = (a + math.pi) % math.tau - math.pi
+            rx, ry = .172 + k + .022 * v, .150 + k + .020 * v
+            dip = .022 * max(0, 1 - abs(front) * 2) * v
+            return (rx * math.sin(a), .014 - (ry + .014 * max(0, 1 - abs(front) * 3)) * math.cos(a), z + .022 - v * .072 - dip)
+        f.plate(lame, "steel" if i % 2 == 0 else "darksteel", "spine_01" if i == 0 else "pelvis", nu=40, nv=2, closed=True, rim="gold" if i == 2 else None, rim_r=.0055, inner=(0, .014, z))
+    f.loft([(1.082, 0, .012, .186, .166), (1.122, 0, .012, .184, .164)], "leather", "spine_01", seg=28, bevel=.006)
+    seal(f, "spine_03", Matrix.Translation((0, -.236, 1.372)) @ Matrix.Rotation(rad(8), 4, "X"), .046)
     for s, sd in sides():
         sh, el, ha = f.at("upperarm_" + sd), f.at("lowerarm_" + sd), f.at("hand_" + sd)
-        # Three lames step down each shoulder.
-        for i, (x, r) in enumerate(((.012, .128), (.075, .118), (.135, .104))):
-            rings = [(s * (sh.x * 0 + .184 + x - .055), sh.y - .012, sh.z + .012, r * .72, r * .70), (s * (.184 + x - .02), sh.y - .012, sh.z + .014, r * .98, r * .96), (s * (.184 + x + .055), sh.y - .012, sh.z + .010, r, r * .96)]
-            f.loft(rings, "steel", "upperarm_" + sd if i else "clavicle_" + sd, axis="x", seg=24, thick=.009, caps=False, bevel=.004)
-            f.loft([(s * (.184 + x + .049), sh.y - .012, sh.z + .010, r + .008, r * .96 + .008), (s * (.184 + x + .062), sh.y - .012, sh.z + .010, r + .008, r * .96 + .008)], "gold", "upperarm_" + sd if i else "clavicle_" + sd, axis="x", seg=24, caps=False, thick=.005)
-        f.loft([(s * (el.x * s + .02) if 0 else s * .37, sh.y + .008, sh.z, .066, .064), (s * .44, sh.y + .01, sh.z, .064, .062)], "steel", "upperarm_" + sd, axis="x", seg=18, thick=.006, caps=False, bevel=.003)
-        f.ball((s * .466, el.y + .012, el.z), .068, "steel", "lowerarm_" + sd, scale=(.9, 1.05, 1.02))
-        f.loft([(s * .50, el.y - .002, el.z, .062, .062), (s * .60, el.y - .012, el.z, .066, .066), (s * .69, el.y - .024, el.z, .056, .056), (s * .735, el.y - .03, el.z, .074, .072)], "steel", "lowerarm_" + sd, axis="x", seg=20, thick=.008, caps=False, bevel=.004)
-        f.loft([(s * .728, el.y - .03, el.z, .081, .079), (s * .742, el.y - .03, el.z, .081, .079)], "gold", "lowerarm_" + sd, axis="x", seg=20, thick=.004, caps=False)
-        f.box((s * .79, ha.y - .012, ha.z + .024), (.10, .096, .022), "steel", "hand_" + sd, bevel=.008)
-        # Legs: tasset, knee, greave, sabaton.
-        f.loft([(.74, s * .10, .0, .104, .112, .012), (.86, s * .107, .0, .112, .122, .01), (.97, s * .105, .0, .098, .115)], "steel", "thigh_" + sd, seg=22, thick=.008, caps=False, arc=(150 if s > 0 else 170, 370 if s > 0 else 390), bevel=.004)
-        f.loft([(.56, s * .097, .022, .085, .098, .01), (.70, s * .098, .012, .10, .112, .014)], "steel", "thigh_" + sd, seg=22, thick=.007, caps=False, bevel=.004)
-        f.ball((s * .092, -.05, .50), .073, "steel", "calf_" + sd, scale=(1, .8, 1.12))
-        f.prism([(-.02, .06), (.02, .06), (.035, 0), (0, -.07), (-.035, 0)], .03, "gold", "calf_" + sd, M=Matrix.Translation((s * .092, -.108, .505)), bevel=.006)
-        f.loft([(.13, s * .09, .055, .062, .076, .012), (.24, s * .09, .062, .074, .088, .02), (.38, s * .094, .062, .09, .108, .024), (.45, s * .094, .055, .088, .108, .016)], "steel", "calf_" + sd, seg=22, thick=.007, caps=False, bevel=.004)
-        f.loft([(.44, s * .094, .055, .096, .116, .016), (.457, s * .094, .055, .096, .116, .016)], "gold", "calf_" + sd, seg=22, thick=.004, caps=False)
-        f.loft([(.02, s * .088, .03, .058, .10), (.07, s * .088, .035, .06, .098), (.13, s * .088, .055, .05, .068)], "steel", "foot_" + sd, seg=18, bevel=.006)
-        f.loft([(-.17, s * .088, .03, .02, .015), (-.13, s * .088, .038, .045, .03), (-.05, s * .088, .05, .056, .045), (.0, s * .088, .055, .056, .05)], "steel", "ball_" + sd, axis="y", seg=16, bevel=.005) if 0 else f.box((s * .088, -.1, .042), (.108, .15, .062), "steel", "ball_" + sd, taper=.8, bevel=.02)
-    # Cloth in team colours: a tabard before and behind, and a long cape.
-    f.sheet([((-.085, -.172, 1.07), (-.092, -.20, .80), (-.10, -.19, .47)), ((.085, -.172, 1.07), (.092, -.20, .80), (.10, -.19, .47))], "team", "tabf", "pelvis", links=3, rows=8, folds=.01, trim="gold", across=6)
-    seal(f, "tabf0_0", Matrix.Translation((0, -.206, .91)), .05)
-    f.sheet([((-.10, .178, 1.06), (-.12, .20, .80), (-.13, .20, .5)), ((.10, .178, 1.06), (.12, .20, .80), (.13, .20, .5))], "team", "tabb", "pelvis", links=3, rows=8, folds=.012, trim="gold", across=6)
-    cloak(f, .27, 1.475, .22, .185, .14)
-    f.loft([(1.45, 0, .03, .20, .165), (1.50, 0, .03, .165, .15), (1.53, 0, .025, .135, .14)], "team", "spine_03", seg=24, bevel=.012)
+        upper, lower = "upperarm_" + sd, "lowerarm_" + sd
+        # Mail sleeve under everything, so no joint ever shows a gap.
+        f.loft([(s * .15, sh.y, sh.z, .082, .080), (s * .26, sh.y, sh.z, .070, .070), (s * .42, sh.y + .006, sh.z, .062, .062)], "mail", upper, axis="x", seg=18)
+        f.ball((s * .462, el.y + .004, el.z), .058, "mail", lower)
+        # The shoulder is a dome, not a pipe. It turns half as far as the arm.
+        def half(o, sd=sd):
+            for n, w in (("clavicle_" + sd, .5), ("upperarm_" + sd, .5)):
+                o.vertex_groups.new(name=n).add(range(len(o.data.vertices)), w, "REPLACE")
+        big = 1.24 if s > 0 else 1.14
+        tilt = Matrix.Rotation(rad(s * 24), 3, "Y"); mid = Vector((s * .205, sh.y - .006, sh.z - .012))
+        def dome(u, v, big=big, tilt=tilt, mid=mid):
+            a = u * math.tau; t = .05 + v * 1.42
+            flute = 1 + .030 * math.cos(a * 9) * math.sin(t) * v
+            flare = 1 + .10 * max(0, v - .82) / .18
+            r = Vector((.150 * math.sin(t) * math.cos(a), .138 * math.sin(t) * math.sin(a), .142 * math.cos(t))) * big * flute * flare
+            return mid + tilt @ r
+        f.plate(dome, "steel", nu=54, nv=10, closed=True, rim="gold", rim_r=.008, weights=half, inner=mid)
+        f.gem(tuple(mid + tilt @ Vector((0, 0, .142 * big + .004))), .020, .030, "gold", seg=8)
+        o = f.gear[-1]; o.vertex_groups.clear(); half(o)
+        if s > 0:  # a tall guard on the shield side, where the blows land
+            def guard(u, v):
+                a = rad(-62 + u * 124); return Vector((.112 + .018 * v, sh.y - .004 + .150 * math.sin(a), sh.z + .06 + (.075 + .060 * math.cos(a)) * (1 - v)))
+            f.plate(guard, "darksteel", nu=16, nv=4, rim="gold", edges="t", rim_r=.007, weights=half, inner=(.30, sh.y, sh.z))
+        for i, (x, r) in enumerate(((.285, .100), (.335, .088), (.380, .078))):
+            f.loft([(s * (x - .035), sh.y - .004, sh.z, r * .90, r * .90), (s * (x + .030), sh.y - .004, sh.z, r, r)], "darksteel" if i % 2 == 0 else "steel", upper, axis="x", seg=22, thick=.007, caps=False, bevel=.003)
+        # Elbow cop with a fan on the outside of the joint.
+        f.ball((s * .464, el.y + .010, el.z), .070, "steel", lower, scale=(.85, 1.02, 1.0), sub=3)
+        fan = [(.0, -.05)] + [(.066 * math.sin(t) * (1 + .10 * (j % 2)), .010 + .066 * math.cos(t) * (1 + .10 * (j % 2))) for j, t in enumerate([rad(-80 + q * 20) for q in range(9)])]
+        f.prism(fan, .012, "gold", lower, M=Matrix.Translation((s * .468, el.y + .004, el.z + .060)) @ Matrix.Rotation(rad(90), 4, "X"), bevel=.003)
+        # Vambrace, swelling to the forearm, and a bell cuff.
+        f.loft([(s * .500, el.y - .002, el.z, .060, .060), (s * .555, el.y - .008, el.z, .070, .070), (s * .625, el.y - .016, el.z, .064, .064), (s * .685, el.y - .024, el.z, .053, .053), (s * .712, el.y - .027, el.z, .060, .059), (s * .755, el.y - .032, el.z, .088, .085)], "steel", lower, axis="x", seg=24, thick=.007, caps=False, bevel=.003)
+        for x, r in ((.755, .092), (.507, .064)):
+            f.loft([(s * (x - .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97), (s * (x + .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97)], "gold", lower, axis="x", seg=24, thick=.004, caps=False)
+        for i in range(3):
+            f.box((s * (.768 + i * .026), ha.y - .012, ha.z + .026 - i * .003), (.030, .098 - i * .006, .020), "steel" if i % 2 else "darksteel", "hand_" + sd, bevel=.007)
+        # Tasset: a pointed plate that hangs on the front of the thigh.
+        def tasset(u, v, s=s):
+            k = u * 2 - 1; a = k * 1.15 * (1 - .55 * v ** 3)
+            z = .985 - v * (.315 - .055 * abs(k))
+            return (s * .108 + .134 * math.sin(a) + s * .012 * v, .010 - (.146 + .010 * v) * math.cos(a) - .018 * max(0, 1 - abs(k) * 3), z)
+        f.plate(tasset, "steel", "thigh_" + sd, nu=18, nv=9, rim="gold", edges="lrb", rim_r=.006, inner=(s * .108, .05, .85))
+        # Leg harness over dark cloth: cuisse, winged knee, shaped greave.
+        f.loft([(.545, s * .097, .020, .080, .092, .012), (.62, s * .098, .014, .094, .106, .018), (.70, s * .100, .010, .104, .114, .016), (.76, s * .102, .008, .106, .116, .010)], "darksteel", "thigh_" + sd, seg=26, thick=.006, caps=False, bevel=.003)
+        f.ball((s * .092, -.042, .498), .076, "steel", "calf_" + sd, scale=(1, .92, 1.10), sub=3)
+        f.prism([(-.014, .070), (.014, .070), (.028, .01), (0, -.075), (-.028, .01)], .022, "gold", "calf_" + sd, M=Matrix.Translation((s * .092, -.114, .505)), bevel=.006)
+        wing = [(-.02, -.035)] + [(.058 * math.sin(t) * (1 + .12 * (j % 2)), .058 * math.cos(t) * (1 + .12 * (j % 2))) for j, t in enumerate([rad(-20 + q * 22) for q in range(8)])]
+        f.prism(wing, .014, "gold", "calf_" + sd, M=Matrix.Translation((s * .168, -.015, .50)) @ Matrix.Rotation(rad(90), 4, "Z"), bevel=.003)
+        f.loft([(.105, s * .089, .056, .052, .062, .012), (.16, s * .089, .060, .058, .070, .018), (.25, s * .090, .066, .076, .092, .026), (.335, s * .093, .068, .088, .106, .028), (.405, s * .094, .060, .086, .104, .022), (.450, s * .094, .054, .092, .110, .018)], "steel", "calf_" + sd, seg=28, thick=.006, caps=False, bevel=.003)
+        for z, r in ((.450, 1.0), (.112, .60)):
+            f.loft([(z - .008, s * .092, .055, .099 * r, .117 * r, .016), (z + .008, s * .092, .055, .099 * r, .117 * r, .016)], "gold", "calf_" + sd, seg=28, thick=.004, caps=False)
+        # Sabaton: overlapping lames down to a point.
+        x = s * .088
+        f.loft([(.105, x, .052, .046, .046), (.06, x, .050, .050, .050), (-.03, x, .054, .054, .052)], "darksteel", "foot_" + sd, axis="y", seg=18, bevel=.005)
+        for i, (y0, y1, r0, r1, h0, h1, bone) in enumerate(((.02, -.055, .058, .062, .064, .058, "foot_"), (-.04, -.105, .062, .060, .056, .047, "ball_"), (-.09, -.150, .059, .047, .046, .036, "ball_"), (-.135, -.225, .046, .010, .035, .016, "ball_"))):
+            f.loft([(y0, x, h0 * .86, r0, h0), (y1, x, h1 * .86, r1, h1)], "steel" if i % 2 == 0 else "darksteel", bone + sd, axis="y", seg=18, bevel=.004)
+    # Cloth in team colours: a tabard before and behind, and a great cape.
+    f.sheet([((-.075, -.205, 1.10), (-.085, -.250, .86), (-.098, -.225, .40)), ((.075, -.205, 1.10), (.085, -.250, .86), (.098, -.225, .40))], "team", "tabf", "pelvis", links=3, rows=10, folds=.010, trim="gold", across=7, border=True)
+    seal(f, "tabf0_0", Matrix.Translation((0, -.258, .87)), .052)
+    f.sheet([((-.10, .192, 1.06), (-.12, .215, .80), (-.13, .215, .5)), ((.10, .192, 1.06), (.12, .215, .80), (.13, .215, .5))], "team", "tabb", "pelvis", links=3, rows=8, folds=.012, trim="gold", across=6)
+    cape = cloak(f, .39, 1.475, .15, .205, .20, n=5, border=True)
+    n = len(f.gear); r = .150
+    f.tube([(r * math.cos(t), 0, r * math.sin(t)) for t in [rad(70 + i * 320 / 28) for i in range(29)]], .021, "gold", seg=5)
+    f.prism([(0, .105), (.050, 0), (0, -.105), (-.050, 0)], .020, "gold", bevel=.004)
+    for o in f.gear[n:]:  # the mark on his back, sewn to the cape so it folds with it
+        for v in o.data.vertices:
+            v.co.z += 1.02
+            hit, at, _, _ = cape.ray_cast(Vector((v.co.x, 2, v.co.z)), Vector((0, -1, 0)))
+            v.co.y = v.co.y * .7 + (at.y if hit else .25) + .012
+        f.stitch(o, cape)
+    # A wolf's pelt over the shoulders: soft against all that steel.
+    f.loft([(1.40, 0, .075, .205, .160), (1.455, 0, .06, .195, .155), (1.505, 0, .045, .150, .135)], "fur", "spine_03", seg=26, thick=.012, caps=False, arc=(-25, 205))
+    for ring, (rx, ry, z, l) in enumerate(((.208, .168, 1.400, .125), (.204, .165, 1.425, .115), (.194, .157, 1.452, .105), (.176, .146, 1.480, .090), (.150, .132, 1.506, .075))):
+        for i in range(34):
+            a = rad(-34 + (i + ring % 2 * .5) * 248 / 33 + rnd.uniform(-3, 3)); d = Vector((math.cos(a), math.sin(a), 0)); q = Vector((rx * d.x, .055 + ry * d.y, z))
+            lean = Vector((-d.y, d.x, 0)) * rnd.uniform(-.025, .025); drop = l * rnd.uniform(.8, 1.1)
+            f.tube([q - d * .02 + Vector((0, 0, .010)), q + d * .026 + Vector((0, 0, -drop * .25)), q + d * .040 + lean * .5 + Vector((0, 0, -drop * .65)), q + d * .034 + lean + Vector((0, 0, -drop))], [.014, .019, .013, .001], "fur", "spine_03", seg=6, smooth=80, color=((.30, .26, .21), (.20, .17, .14), (.42, .37, .30))[rnd.randrange(3)])
     for s, sd in sides():
-        f.ball((s * .145, -.095, 1.475), .03, "gold", "spine_03", scale=(1, .6, 1), sub=2)
+        f.ball((s * .135, -.112, 1.468), .032, "gold", "spine_03", scale=(1, .6, 1), sub=2)
+        f.tube([(s * .135, -.118, 1.468), (s * .07, -.168, 1.447), (0, -.186, 1.438)], .0075, "gold", "spine_03", seg=6)
 
     def mace():
         f.tube([(0, 0, -.22), (0, 0, .52)], .0165, "wood", seg=10)

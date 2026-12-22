@@ -134,6 +134,16 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 		"cloth", "ivory":
 			_weave(m)
 			_surface(m, "cloth", 1.7)
+		"plume":
+			m.albedo_color = TEAM[team]
+			m.roughness = 0.9
+			_surface(m, "fur", 2.4)
+		"fur":
+			m.roughness = 1.0
+			_surface(m, "fur", 3.0)
+		"mail":
+			m.metallic_specular = 0.6
+			_surface(m, "mail", 4.0)
 		"leather", "darkleather":
 			_surface(m, "leather", 2.4)
 		"glow":

@@ -66,4 +66,16 @@ save("leather", 0.74 + cloud(10, 6, 6) * 0.10 - crease * 0.12 + grain * 0.05 + s
 hammer = cloud(11, 20, 20)
 pits = step(0.45, 0.95, cloud(12, 40, 40))
 scratch = step(0.62, 1.0, cloud(13, 160, 5)) + step(0.66, 1.0, cloud(14, 6, 170))
-save("metal", 0.80 + cloud(15, 5, 5) * 0.12 + hammer * 0.04 - pits * 0.05 + scratch * 0.14, hammer * 0.35 - pits * 0.5 + scratch * 0.4, 1.0)
+save("metal", 0.80 + cloud(15, 5, 5) * 0.12 + hammer * 0.03 - pits * 0.03 + scratch * 0.12, hammer * 0.22 - pits * 0.10 + scratch * 0.10, 1.0)
+
+# Mail: rows of linked rings, every other row shifted by half a ring.
+ROWS = 16
+row = np.floor(y * ROWS * 1.5)
+u = (x * ROWS + 0.5 * (row % 2)) % 1.0 - 0.5
+v = (y * ROWS * 1.5) % 1.0 - 0.5
+ring = step(0.17, 0.05, np.abs(np.hypot(u, v * 0.72) - 0.34))
+save("mail", 0.30 + ring * 0.55 + cloud(16, 8, 8) * 0.10, ring * 2.4, 1.0)
+
+# Fur: short strokes that all hang the same way.
+hair = cloud(17, 110, 9) * 0.6 + cloud(18, 50, 6) * 0.4
+save("fur", 0.66 + hair * 0.30, hair * 3.0, 1.0)

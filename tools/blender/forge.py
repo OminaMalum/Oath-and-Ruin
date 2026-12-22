@@ -13,9 +13,10 @@ BODY = PACKS + "/B/Base Characters/Godot - UE/"
 HAIR = PACKS + "/B/Hairstyles/Origin at 0/glTF (Godot)/"
 
 COLORS = {  # base colour, metallic, roughness, emission strength
-    "steel": ((.62, .65, .70), .85, .38, 0), "darksteel": ((.36, .38, .44), .7, .45, 0),
-    "gold": ((.80, .55, .20), .85, .34, 0), "leather": ((.38, .23, .14), 0, .7, 0),
+    "steel": ((.62, .65, .70), .85, .38, 0), "darksteel": ((.27, .29, .34), .7, .45, 0),
+    "gold": ((.80, .62, .32), .85, .34, 0), "leather": ((.38, .23, .14), 0, .7, 0),
     "darkleather": ((.20, .14, .11), 0, .7, 0), "wood": ((.40, .27, .17), 0, .75, 0),
+    "mail": ((.34, .35, .38), .75, .5, 0), "plume": ((1, 1, 1), 0, .9, 0), "fur": ((.28, .24, .19), 0, 1, 0),
     "team": ((1, 1, 1), 0, .85, 0), "cloth": ((.9, .9, .9), 0, .9, 0),
     "ivory": ((.80, .74, .62), 0, .85, 0), "page": ((.85, .77, .60), 0, .9, 0),
     "glow": ((1, 1, 1), 0, .5, 3), "stone": ((.55, .54, .52), 0, .9, 0),
@@ -195,7 +196,7 @@ class Figure:
         bpy.ops.object.mode_set(mode="OBJECT")
         return names
 
-    def sheet(self, columns, mat, name, parent, thick=.012, rows=10, links=4, folds=.012, hem=0.0, trim=None, across=5, color=None, trim_color=None):
+    def sheet(self, columns, mat, name, parent, thick=.012, rows=10, links=4, folds=.012, hem=0.0, trim=None, across=5, color=None, trim_color=None, border=False):
         """Cloth hung between columns. Each column is a polyline (top to hem) and
         gets its own chain of `links` bones."""
         def along(line, t):
@@ -246,6 +247,52 @@ class Figure:
                 edge = [c + f for c, f, _ in ts]
                 if min(t for _, _, t in ts) >= .92 and all(v % src >= rows * nx - nx for v in p.vertices):
                     p.material_index = 1
+                if border and (max(edge) <= 1 / across + .01 or min(edge) >= len(columns) - 1 - 1 / across - .01):
+                    p.material_index = 1
+        return o
+
+    def stitch(self, o, cloth, lift=.006):
+        """Sews something onto cloth: it lies on the surface and moves with it."""
+        from mathutils.kdtree import KDTree
+        src = cloth.data.vertices
+        tree = KDTree(len(src))
+        for v in src: tree.insert(v.co, v.index)
+        tree.balance(); o.vertex_groups.clear()
+        names = {g.index: g.name for g in cloth.vertex_groups}
+        for v in o.data.vertices:
+            near = tree.find_n(v.co, 1); total = sum(1 / (d + 1e-4) for _, _, d in near)
+            for _, i, d in near:
+                k = 1 / (d + 1e-4) / total
+                for g in src[i].groups:
+                    n = names[g.group]
+                    (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([v.index], g.weight * k, "ADD")
+
+    def plate(self, fn, mat, bone=None, nu=16, nv=8, rim=None, edges="b", rim_r=.006, thick=.007, closed=False, **kw):
+        """A shaped sheet of metal. fn(u, v) gives the surface for u and v from 0
+        to 1; v runs from the top edge down. `rim` rolls a tube along the edges
+        named in `edges`: t(op), b(ottom), l(eft), r(ight)."""
+        me = bpy.data.meshes.new("plate"); bm = bmesh.new()
+        n = nu if closed else nu + 1
+        at = lambda i, j: Vector(fn(i / nu, j / nv))
+        rows = [[bm.verts.new(at(i, j)) for i in range(n)] for j in range(nv + 1)]
+        mid = sum((v.co for r in rows for v in r), Vector()) / (n * (nv + 1))
+        for a, b in zip(rows, rows[1:]):
+            for i in range(nu if closed else n - 1):
+                k = (i + 1) % n
+                bm.faces.new((a[i], a[k], b[k], b[i]))
+        bm.normal_update()
+        # Turn the sheet so its outside looks away from what it covers.
+        inner = kw.pop("inner", None)
+        inner = Vector(inner) if inner else mid
+        if sum((f.calc_center_median() - inner).dot(f.normal) for f in bm.faces) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        weights = kw.get("weights")
+        o = self.add(me, mat, bone, thick=thick, **kw)
+        if rim:
+            lines = {"t": [(i / nu, 0) for i in range(nu + 1)], "b": [(i / nu, 1) for i in range(nu + 1)], "l": [(0, j / nv) for j in range(nv + 1)], "r": [(1, j / nv) for j in range(nv + 1)]}
+            for e in edges:
+                self.tube([Vector(fn(*q)) + (Vector(fn(*q)) - inner).normalized() * thick * .5 for q in lines[e]], rim_r, rim, bone, seg=6, weights=weights)
         return o
 
     # --- finish ------------------------------------------------------------
@@ -260,7 +307,7 @@ class Figure:
             d /= l
             curve[a] -= no[a].dot(d); curve[b] += no[b].dot(d); cnt[a] += 1; cnt[b] += 1
         zs = [c.z for c in co]; lo, hi = min(zs), max(zs)
-        soft = o.get("part", "Gear") == "Gear" and me.materials[0].name.split(".")[0] in ("cloth", "team", "ivory", "leather", "darkleather")
+        soft = o.get("part", "Gear") == "Gear" and me.materials[0].name.split(".")[0] in ("cloth", "team", "ivory", "leather", "darkleather", "fur")
         col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
         me.color_attributes.active_color = col
         for i in range(n):
