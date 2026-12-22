@@ -75,7 +75,9 @@ func _decide() -> void:
 			plan = Plan.FONT
 		return
 	if w.colossus and _want_colossus():
-		plan = Plan.COLOSSUS
+		# Someone contesting it is a bigger worry than the stone itself.
+		var rival := _foe and _foe.pos.distance_to(u.pos) < 9.0 and foes <= friends + 1
+		plan = Plan.FIGHT if rival else Plan.COLOSSUS
 		return
 	if _foe and foes <= friends + 1 and not _under_tower(_foe.pos, _foe.hp > u.max_hp * 0.2):
 		plan = Plan.FIGHT
@@ -322,6 +324,8 @@ func _fight() -> void:
 			if use >= 0:
 				_aim = _lead(t, u.kit[use]) if not held else _aim.lerp(_lead(t, u.kit[use]), 0.12)
 				_cmd.press |= 1 << use
+			elif _prey and _prey.alive and _prey.pos.distance_to(u.pos) - _prey.radius < u.kit[0].reach:
+				t = null  # out of reach, so hit what is here
 			else:
 				_aim = _aim.lerp(t.pos, 0.2)
 	if t == null and _prey and _prey.alive:
