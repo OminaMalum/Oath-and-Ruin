@@ -477,7 +477,7 @@ def thornwright():
     f.loft([(-.02, 0, 1.70, .05, .062), (.05, 0, 1.70, .04, .05), (.11, 0, 1.675, .022, .028), (.155, 0, 1.64, .004, .005)], "cloth", "Head", axis="y", seg=12, color=(.20, .30, .11)) if 0 else None
     # Half cloak in team colour over the left shoulder, leaving quiver and back clear.
     cape = f.sheet([((-.04, .165, 1.44), (-.05, .215, 1.0), (-.03, .25, .50)), ((.10, .17, 1.455), (.13, .23, 1.0), (.15, .28, .44)), ((.215, .10, 1.455), (.27, .16, 1.0), (.31, .20, .46)), ((.225, -.01, 1.44), (.30, .03, 1.02), (.34, .06, .56))], "team", "cape", "spine_03", links=5, rows=14, folds=.024, across=5, trim="gold", hem=.05, border=True)
-    mark(f, cape, .86, .085, x=.12)
+    mark(f, cape, .84, .115, x=.135)
     f.loft([(1.40, .02, .07, .20, .135), (1.45, .015, .075, .165, .125), (1.49, .01, .08, .115, .11)], "team", "spine_03", seg=26, thick=.014, caps=False, bevel=.005)
     f.ball((-.075, -.045, 1.445), .028, "gold", "spine_03", scale=(1, .6, 1)); f.gem((-.075, -.066, 1.445), .013, .019, "glow", "spine_03")
     # Quiver across the back with bright fletching.
@@ -490,9 +490,32 @@ def thornwright():
         f.tube([(x, y, .1), (x * 1.3, y * 1.3, h)], .005, "wood", "spine_03", seg=5)
         for k in range(3):
             f.prism([(.003, h - .115), (.026, h - .09), (.026, h - .025), (.003, h - .008)], .004, "team", "spine_03", M=Matrix.Translation((x * 1.3, y * 1.3, 0)) @ Matrix.Rotation(k * math.tau / 3 + a, 4, "Z"))
-    for o in f.gear[n:]: o.data.transform(Matrix.Translation((-.075, .215, 1.30)) @ Matrix.Rotation(rad(-24), 4, "Y") @ Matrix.Rotation(rad(6), 4, "X"))
+    for o in f.gear[n:]: o.data.transform(Matrix.Translation((-.105, .225, 1.325)) @ Matrix.Rotation(rad(-30), 4, "Y") @ Matrix.Rotation(rad(6), 4, "X"))
     f.tube([(-.17, .10, 1.45), (-.09, -.055, 1.40), (.06, -.118, 1.24), (.135, -.02, 1.10), (.09, .12, 1.06)], .013, "leather", "spine_02", seg=6)
+    # A crown of briar grows through the hood: her outline against any sky.
+    for s, _ in sides():
+        stem = [Vector((s * x, H.y + y, z)) for x, y, z in ((.050, -.030, 1.735), (.095, -.010, 1.815), (.150, .030, 1.875), (.165, .070, 1.950), (.140, .095, 2.010))]
+        f.tube(stem, [.017, .015, .012, .008, .001], "wood", "Head", seg=7)
+        for i, d in ((1, (.055, -.040, .035)), (2, (.065, .010, .010)), (2, (-.035, -.030, .070)), (3, (.050, .020, .035))):
+            q = stem[i]; d = Vector((s * d[0], d[1], d[2])); f.tube([q, q + d * .6 + Vector((0, 0, -.006)), q + d], [.009, .007, .001], "wood", "Head", seg=5)
+    # Leaves of dyed leather lie over the shoulders like shingles.
+    leaf = [(0, .035), (.030, .012), (.036, -.030), (.022, -.075), (0, -.115), (-.022, -.075), (-.036, -.030), (-.030, .012)]
+    for row, (rx, ry, z, k) in enumerate(((.222, .152, 1.402, 13), (.196, .140, 1.438, 12), (.160, .124, 1.470, 11))):
+        for i in range(k):
+            a = math.tau * (i + .5 * (row % 2)) / k; c, d = math.cos(a), math.sin(a)
+            if d < -.80: continue
+            M = Matrix.Translation((.012 + rx * c, .072 + ry * d, z)) @ Matrix.Rotation(a + rad(90), 4, "Z") @ Matrix.Rotation(rad(-34), 4, "X")
+            f.prism(leaf, .010, "leather", "spine_03", M=M, bevel=.003, color=((.22, .33, .13), (.29, .40, .16), (.17, .26, .11))[(i + row) % 3])
     for s, sd in sides():
+        # Thigh straps, a pouch, and a knee guard cut like a thorn leaf.
+        th, calf = "thigh_" + sd, "calf_" + sd
+        for z in (.70, .76) if s < 0 else (.73,):
+            f.loft([(z - .013, s * .100, .008, .094, .104), (z + .013, s * .101, .007, .096, .106)], "darkleather", th, seg=22, thick=.007, caps=False, bevel=.003)
+            f.box((s * .100, -.100, z), (.034, .012, .032), "gold", th, bevel=.003)
+        if s < 0:
+            f.box((-.205, .0, .735), (.045, .095, .115), "leather", th, bevel=.012); f.box((-.212, .0, .775), (.046, .102, .050), "darkleather", th, bevel=.010); f.ball((-.238, 0, .755), .010, "gold", th, sub=1)
+        f.prism([(0, .105), (.030, .055), (.052, .02), (.036, -.035), (0, -.085), (-.036, -.035), (-.052, .02), (-.030, .055)], .020, "leather", calf, M=Matrix.Translation((s * .093, -.060, .500)) @ Matrix.Rotation(rad(-6), 4, "X"), bevel=.006, color=(.22, .33, .13))
+        f.tube([(s * .093, -.074, .59), (s * .093, -.076, .50), (s * .093, -.062, .425)], [.004, .008, .003], "gold", calf, seg=5)
         # Bramble grows on her: thorns on shoulder and boots.
         sh = f.at("upperarm_" + sd)
         for i in range(3):

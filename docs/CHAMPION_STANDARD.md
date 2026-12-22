@@ -33,7 +33,7 @@ others do not matter yet.
 |---|---|---|
 | Oathwarden | Yes, sets it | Shield straps on the inside |
 | Ruinscribe | 1 to 5, 7 to 11 | Shaped sleeves (6) |
-| Thornwright | 1 to 5, 7 to 11 | The quiver hides half the back (2); trousers are plain (6) |
+| Thornwright | Yes | Bow could use carved detail |
 | Lanternkeeper | 1, 2, 4, 5, 7 to 11 | Robe is plain and pale (3); hands need shape (6) |
 | Ashrunner | 1, 2, 4, 5, 7 to 11 | Sleeves and trousers are plain (6) |
 | Chainbound | 1 to 5, 7 to 11 | Bare arm and hair need shape (6) |
