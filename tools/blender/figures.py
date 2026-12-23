@@ -98,15 +98,6 @@ def seal(f, bone, M, r=.05, mat="gold"):
     for o in f.gear[n:]: o.data.transform(M)
 
 
-def robed(body, lo=.27, hi=.96):
-    """Under a closed robe there is nothing between belt and boots to poke out."""
-    import bmesh
-    for o in body:
-        bm = bmesh.new(); bm.from_mesh(o.data); mw = o.matrix_world
-        bmesh.ops.delete(bm, geom=[q for q in bm.faces if lo < (mw @ q.calc_center_median()).z < hi], context="FACES")
-        bm.to_mesh(o.data); bm.free()
-
-
 def slim_legs(f, body, k=.8, top=1.02):
     """Thin the legs under plate or skirts, so they never show through."""
     for o in body:
@@ -440,7 +431,7 @@ def lanternkeeper():
         return (.26 + g * .7).clip(0, .6) * np.array([[1.0, .89, .70]])
     recolor("Peasant_BaseColor", wool)
     f = Figure(arm, body, "lanternkeeper")
-    robed(body); slim_legs(f, body, .66)
+    slim_legs(f, body, .66)
     f.boots = (.5, .42, .30, .24)
     robe, dark, grey = (.44, .38, .285), (.23, .185, .145), (.58, .55, .50)
     H = f.at("Head")
@@ -930,7 +921,7 @@ def acolyte():
     arm, body = bring(OUTFIT + "Outfits/Male_Peasant.gltf")
     recolor("Peasant_BaseColor", lambda c: np.repeat((c.mean(1, keepdims=True) * .75), 3, 1) * np.array([[.66, .62, .66]]))
     f = Figure(arm, body, "acolyte")
-    robed(body)
+    slim_legs(f, body, .66)
     slim_legs(f, body, .82)
     slim_arms(f, body)
     f.ball((0, .0, 1.665), .105, "void", "Head", scale=(.9, 1, 1.2))

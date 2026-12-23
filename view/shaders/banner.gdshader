@@ -13,7 +13,7 @@ void vertex() {
 	NORMAL = normalize(NORMAL + vec3(0.0, cos(TIME * 1.7 + UV.y * 5.0 + at.x + at.z) * 0.35 * UV.y, 0.0));
 }
 void fragment() {
-	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 	vec2 p = (UV - vec2(0.5, 0.36)) * vec2(1.0, 3.0);
 	float ring = abs(length(p) - 0.30) - 0.028;
 	float gap = atan(p.x, -p.y);

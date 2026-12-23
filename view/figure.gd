@@ -23,7 +23,7 @@ const SPRINT_SPEED := 7.4
 const WALK_SPEED := 1.5
 const CLOTH := {
 	# stiffness, drag, gravity, joint radius
-	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [2.0, 0.42, 1.2, 0.045], "stole": [1.6, 0.42, 1.4, 0.02],
+	"cape": [1.1, 0.34, 1.5, 0.05], "skirt": [3.4, 0.62, 2.2, 0.045], "stole": [1.6, 0.42, 1.4, 0.02],
 	"tail": [2.6, 0.45, 0.7, 0.02], "lash": [0.25, 0.22, 3.2, 0.02],
 	"tabf": [1.6, 0.42, 1.4, 0.02], "tabb": [1.6, 0.42, 1.4, 0.02],
 }
@@ -34,6 +34,7 @@ var team := 0
 var skeleton: Skeleton3D
 var posture: Posture
 var meshes: Array[MeshInstance3D] = []
+var _ghost := false
 var arrow: MeshInstance3D
 
 var _tree: AnimationTree
@@ -266,19 +267,25 @@ func wear(part: float) -> void:
 			m.set_shader_parameter("wound", part)
 
 
-## Skin, hair and eyes thin out close to the eye, as the gear shader does, so
-## a hood never fades and leaves a bare head behind.
-## The player's own body is always whole: `own` is its key.
-static func thin(on: bool, own := "") -> void:
-	for id: String in _mats:
-		var m: Material = _mats[id]
-		var solid := own != "" and id.begins_with(own + ":")
-		if m is ShaderMaterial and m.shader.resource_path.ends_with("gear.gdshader"):
-			m.set_shader_parameter("solid", 1.0 if solid else 0.0)
-		if m is BaseMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER if on and not solid else BaseMaterial3D.DISTANCE_FADE_DISABLED
-			m.distance_fade_min_distance = 3.2
-			m.distance_fade_max_distance = 5.4
+## Turns the figure into a bare outline of light, for a body that stands
+## between the player's eye and the player.
+func ghost(on: bool) -> void:
+	if on == _ghost:
+		return
+	_ghost = on
+	for m in meshes:
+		m.material_override = _outline(team) if on else null
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+static func _outline(side: int) -> ShaderMaterial:
+	var id := "outline:%d" % side
+	if not _mats.has(id):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://view/shaders/outline.gdshader")
+		m.set_shader_parameter("hue", GLOW[side])
+		_mats[id] = m
+	return _mats[id]
 
 
 ## A brief white flash over the whole figure.

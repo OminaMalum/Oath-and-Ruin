@@ -33,7 +33,7 @@ vec3 shards(vec3 p) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float cut = 0.5 + 0.5 * sin(dot(facet, vec3(7.0, 3.0, 5.0)));
 	float vein = sin(world.y * 2.6 - TIME * 1.1 + sin(world.x * 3.1 + TIME * 0.6) * 1.3 + sin(world.z * 2.7) * 1.3);

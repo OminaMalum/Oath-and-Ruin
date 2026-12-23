@@ -28,7 +28,7 @@ others do not matter yet.
 | 11 | Its own baked textures: soft shadow where things meet, edges worn bright, dirt in the corners | `finish()` in forge.py calls bake.py and writes `<name>_mask.png` and `<name>_nrm.png` |
 | 12 | Ornament on every border: embroidery on cloth, engraving on metal, and the emblem on the back | `etch=` and `band=` on sheet, plate and shell; `f.emblem()` |
 | 13 | Hair, fur and feathers are strands, never a slab | 330 plume strands, 620 fur strands |
-| 14 | Nothing pokes through in the fighting stance, seen from behind | `robed()` removes legs under a closed robe; the turntable shows the rest |
+| 14 | Nothing pokes through in the fighting stance, seen from behind | `slim_legs()` thins legs under a robe. Never delete them: the robe lifts at a run |
 | 15 | Under 130,000 triangles before level of detail | 116,000. The other five are 32,000 to 65,000 |
 
 ## How a champion moves

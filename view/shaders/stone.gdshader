@@ -16,7 +16,7 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
-	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 	vec3 c = texture(albedo, UV).rgb;
 	c = mix(c, vec3(dot(c, vec3(0.4, 0.45, 0.15))), grey) * tint;
 	float big = texture(brush, world.xz * 0.043 + world.y * 0.06).r;

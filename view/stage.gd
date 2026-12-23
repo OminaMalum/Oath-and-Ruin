@@ -100,16 +100,8 @@ static func _plain(file: String, tint := Color.WHITE, metal := 0.0, rough := 0.9
 		m.albedo_color = tint
 		m.metallic = metal
 		m.roughness = rough
-		_yield(m)
 		_mats[id] = m
 	return _mats[id]
-
-
-## Plain pieces thin out right in front of the camera, like the stone does.
-static func _yield(m: StandardMaterial3D) -> void:
-	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	m.distance_fade_min_distance = 1.6
-	m.distance_fade_max_distance = 3.4
 
 
 ## Bare broken stone, for pieces too small and too new to carry moss.
@@ -129,7 +121,6 @@ static func _gilt() -> StandardMaterial3D:
 		m.uv1_scale = Vector3.ONE * 0.35
 		m.rim_enabled = true
 		m.rim = 0.4
-		_yield(m)
 		_mats["gilt"] = m
 	return _mats["gilt"]
 
@@ -615,7 +606,6 @@ func _statue(who: String, at: Vector3, turn: float) -> void:
 	rock.uv1_triplanar = true
 	rock.uv1_scale = Vector3.ONE * 0.6
 	rock.roughness = 0.95
-	_yield(rock)
 	for m in f.meshes:
 		for i in m.mesh.get_surface_count():
 			m.set_surface_override_material(i, rock)

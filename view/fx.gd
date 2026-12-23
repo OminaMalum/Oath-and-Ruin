@@ -174,7 +174,7 @@ func warm() -> void:
 	door(at, 0.0, 0.1, GOLD)
 	_for(bubble(1.0, GOLD), at, 0.5)
 	_for(streak(1.0, 0.1, GOLD), at, 0.5)
-	for m: Mesh in [arrow(), glyph(), leaf()]:
+	for m: Mesh in [arrow(), glyph()]:
 		var n := MeshInstance3D.new()
 		n.mesh = m
 		_for(n, at, 0.5)
@@ -250,11 +250,11 @@ func sparks(at: Vector3, way: Vector3, c: Color) -> void:
 	burst(at, c.lightened(0.5), 8, 3.0, 0.22, 0.16)
 
 
-## One iron door, planted: hinge straps, a keyhole with light behind it.
+## One iron door sunk to chest height, so it never blocks the view: hinge straps, a keyhole with light behind it.
 func door(at: Vector3, yaw: float, stay: float, c: Color) -> void:
 	var n := Node3D.new()
-	for part: Array in [[Vector3(2.1, 2.7, 0.18), Vector3(0, 1.35, 0), false], [Vector3(2.2, 0.2, 0.27), Vector3(0, 2.05, 0), false], [Vector3(2.2, 0.2, 0.27), Vector3(0, 0.65, 0), false], [Vector3(0.2, 2.75, 0.24), Vector3(-1.0, 1.36, 0), false], [Vector3(0.2, 2.75, 0.24), Vector3(1.0, 1.36, 0), false],
-			[Vector3(0.12, 0.42, 0.21), Vector3(0, 1.28, 0), true], [Vector3(0.22, 0.2, 0.21), Vector3(0, 1.5, 0), true]]:
+	for part: Array in [[Vector3(2.1, 1.35, 0.18), Vector3(0, 0.67, 0), false], [Vector3(2.2, 0.16, 0.27), Vector3(0, 1.12, 0), false], [Vector3(2.2, 0.16, 0.27), Vector3(0, 0.34, 0), false], [Vector3(0.2, 1.4, 0.24), Vector3(-1.0, 0.7, 0), false], [Vector3(0.2, 1.4, 0.24), Vector3(1.0, 0.7, 0), false],
+			[Vector3(0.10, 0.30, 0.21), Vector3(0, 0.62, 0), true], [Vector3(0.18, 0.16, 0.21), Vector3(0, 0.80, 0), true]]:
 		var m := MeshInstance3D.new()
 		var b := BoxMesh.new()
 		b.size = part[0]
@@ -263,7 +263,7 @@ func door(at: Vector3, yaw: float, stay: float, c: Color) -> void:
 		m.position = part[1]
 		n.add_child(m)
 	n.rotation.y = yaw
-	_sprout(n, at, stay, 2.9, 0.1)
+	_sprout(n, at, stay, 1.6, 0.1)
 
 
 ## Slabs of old iron that stand up out of the floor in a ring, then sink.
@@ -447,36 +447,6 @@ static func glyph() -> ArrayMesh:
 		st.append_from(p, 0, Transform3D(b, part[1]))
 	_cache["glyph"] = st.commit()
 	return _cache["glyph"]
-
-
-## A door leaf, bowed round the body it guards. UVs run edge to edge.
-static func leaf() -> ArrayMesh:
-	if _cache.has("leaf"):
-		return _cache["leaf"]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 2
-	var at := func(i: int, j: int) -> void:
-		var y := i / float(rows)
-		var half := 0.30
-		var x := (j / 4.0 - 0.5) * 2.0
-		st.set_uv(Vector2(j / 4.0, y))
-		st.add_vertex(Vector3(x * half, 0.55 - y * 1.25, -x * x * half * 0.4))
-	for i in rows:
-		for j in 4:
-			for c: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)]:
-				at.call(i + c.x, j + c.y)
-	st.generate_normals()
-	_cache["leaf"] = st.commit()
-	return _cache["leaf"]
-
-
-static func pane(c: Color) -> ShaderMaterial:
-	if not _cache.has("pane"):
-		var m := shader("pane")
-		m.set_shader_parameter("tint", c)
-		_cache["pane"] = m
-	return _cache["pane"]
 
 
 ## Rising motes around someone: heals, levels, vows.

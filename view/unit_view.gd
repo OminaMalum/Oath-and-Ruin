@@ -232,7 +232,7 @@ func _status(delta: float) -> void:
 			figure.stop_act()
 		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
-		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.22 if mine else 0.42))
+		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.12 if mine else 0.24))
 		b.position.y = height * 0.5
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:
@@ -255,34 +255,14 @@ func _status(delta: float) -> void:
 		var r := Fx.mark(0.8, Color(0.85, 0.7, 1.0, 0.6), 4)
 		r.position.y = 0.08
 		return r)
-	_ward = _keep(_ward, u.guard_t > 0.0, _ash if u.key == "ashrunner" and u.haste_t > 0.0 else _doors)
+	_ward = _keep(_ward, u.guard_t > 0.0 and u.key == "ashrunner" and u.haste_t > 0.0, _ash)
 	_embers = _keep(_embers, u.ember_t > 0.0, _burning)
-	if _ward and _ward.get_child_count() > 1:
-		_ward.rotation.y += delta * 1.7
 	if _stars and u.stun_t > 0.0:
 		_stars.rotation.y += 0.12
 	if _bubble:
 		Fx.mat(_bubble).set_shader_parameter("fade", clampf(u.shield_t * 2.0, 0.0, 1.0))
 	if _aura:
 		Fx.mat(_aura).set_shader_parameter("fade", 2.2 if u.guard_t > 0.0 else (0.3 if mine else 1.0))
-
-
-## Four doors of light that walk round a guarded body.
-func _doors() -> Node3D:
-	var n := Node3D.new()
-	var c := Fx.leaf()
-	for i in 4:
-		var s := MeshInstance3D.new()
-		s.mesh = c
-		s.material_override = Fx.pane(Color(1.0, 0.78, 0.36, 0.25 if mine else 0.5))
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := i * TAU / 4.0
-		s.position = Vector3(sin(a), 0, cos(a)) * 1.05
-		s.rotation.y = a
-		n.add_child(s)
-	n.position.y = height * 0.5
-	n.create_tween().tween_property(n, "scale", Vector3.ONE, 0.3).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	return n
 
 
 ## Sparks that rise off a champion whose team holds an ember.

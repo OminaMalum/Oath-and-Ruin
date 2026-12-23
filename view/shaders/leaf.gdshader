@@ -22,7 +22,7 @@ void vertex() {
 	NORMAL = normalize(mix(NORMAL, normalize(vec3(VERTEX.x, VERTEX.y - tall * 0.45, VERTEX.z)), 0.75));
 }
 void fragment() {
-	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
+	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }
 	vec4 t = texture(cut, UV);
 	vec3 c = mix(low, high, clamp(h * 0.9 + (r - 0.5) * 0.7 + (NORMAL.y) * 0.1, 0.0, 1.0));
 	ALBEDO = moonlit(mix(c, t.rgb, use_texture));

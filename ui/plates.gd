@@ -8,6 +8,7 @@ var _hit_t := 0.0
 var _kill_t := 0.0
 var _raise := {}  ## How far each champion's plate has moved up to clear another.
 var _step := 0.0
+var _fan := 0
 
 
 func _ready() -> void:
@@ -35,13 +36,20 @@ func hit(d: Dictionary) -> void:
 		_hit_t = 0.14
 	# Rapid ticks on one target add up instead of stacking into a smear.
 	for n in _numbers:
-		if n.id == u.id and n.mine == (by == battle.me) and n.t < 0.12:
+		if n.id == u.id and n.mine == (by == battle.me) and n.t < (0.12 if u.is_champion() else 0.5):
 			n.amount += d.amount
 			return
 	var v: UnitView = battle.views.get(u.id)
 	if v:
 		_numbers.append({"id": u.id, "at": v.chest() + Vector3(0, 0.5, 0), "amount": d.amount, "t": 0.0, "mine": by == battle.me,
-			"big": d.big or (d.ability and not d.ability.basic), "x": randf_range(-26, 26)})
+			"big": u.is_champion() and (d.big or (d.ability and not d.ability.basic)), "small": not u.is_champion(), "x": _side(by == battle.me)})
+
+
+## Numbers rise beside a body, never over it: yours to the right, theirs to the
+## left. Close ones fan out so they do not cover each other.
+func _side(right: bool) -> float:
+	_fan = (_fan + 1) % 3
+	return (58.0 + _fan * 26.0) * (1.0 if right else -1.0)
 
 
 ## Green, with a plus: health given by the player or to the player.
@@ -51,7 +59,7 @@ func heal(d: Dictionary) -> void:
 	var v: UnitView = battle.views.get(d.unit.id)
 	if v:
 		_numbers.append({"id": -d.unit.id, "at": v.chest() + Vector3(0, 0.9, 0), "amount": d.amount, "t": 0.0, "mine": true,
-			"big": d.amount > 100.0, "x": randf_range(-26, 26), "heal": true})
+			"big": d.amount > 100.0, "x": _side(false), "heal": true})
 
 
 func killed() -> void:
@@ -79,6 +87,9 @@ func _draw() -> void:
 		if u.kind == Unit.Kind.COLOSSUS and battle.boss_near():
 			continue
 		var k := clampf(1.25 - far / 55.0, 0.65, 1.1) * Settings.hud
+		var soldier := u.kind == Unit.Kind.MINION
+		if soldier and (far > 22.0 or u.hp >= u.max_hp):
+			continue  # an unhurt soldier needs no bar
 		if u.is_champion() and u != battle.me:
 			champions.append({"u": u, "at": spot, "k": k, "far": far})
 		else:
@@ -88,8 +99,8 @@ func _draw() -> void:
 		if cam.is_position_behind(n.at):
 			continue
 		var k: float = n.t
-		var p := cam.unproject_position(n.at) + Vector2(n.x, -70.0 * (1.0 - pow(1.0 - k, 3.0)))
-		var size := int((42 if n.big else 31) * Settings.hud * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
+		var p := cam.unproject_position(n.at) + Vector2(n.x * Settings.hud, -70.0 * (1.0 - pow(1.0 - k, 3.0)))
+		var size := int((44 if n.big else (22 if n.get("small", false) else 31)) * Settings.hud * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
 		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.38, 0.26)
 		if n.big and n.mine:
 			c = Color(1.0, 0.78, 0.32)
@@ -109,7 +120,7 @@ func _champions(list: Array[Dictionary]) -> void:
 	var kept := {}
 	for e in list:
 		var k: float = e.k
-		var box := Rect2(e.at + Vector2(-92, -42) * k, Vector2(160, 46) * k)
+		var box := Rect2(e.at + Vector2(-100, -46) * k, Vector2(176, 52) * k)
 		var free := box
 		for i in taken.size():
 			for t in taken:

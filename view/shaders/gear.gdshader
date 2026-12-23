@@ -1,5 +1,4 @@
 shader_type spatial;
-#include "step_aside.gdshaderinc"
 // Everything a figure wears. UV is the figure's own baked atlas, UV2 is in
 // metres and carries the woven, tanned or brushed surface.
 
@@ -18,12 +17,10 @@ uniform float inlay_metal = 0.9;
 uniform vec3 worn : source_color = vec3(0.9);
 uniform float wear = 0.6;
 uniform float rim_power = 0.35;
-uniform float solid = 0.0;  // 1 on the player's own champion, which never thins out
 global uniform float night;
 uniform vec3 side : source_color = vec3(1.0);  // the team's light, for the edge at night
 
 void fragment() {
-	if (!IN_SHADOW_PASS && solid < 0.5) { body_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, FRAGCOORD.xy); }
 	vec3 m = texture(mask, UV).rgb;
 	// The figure is baked standing still; in motion no corner is ever this black.
 	m.r = 0.30 + 0.70 * m.r;

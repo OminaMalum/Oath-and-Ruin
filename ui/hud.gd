@@ -242,16 +242,22 @@ func _blow(by: Unit, part: float) -> void:
 	_blows.append({"by": by.id, "at": by.pos, "t": 0.0, "big": minf(part, 0.4)})
 
 
-## An arc round the crosshair on the side each blow came from.
+## A soft wedge at the edge of the view, on the side each blow came from, so
+## nothing hangs over the fight in the middle.
 func _blow_marks(s: Vector2) -> void:
 	var ahead := Vector2(-sin(battle._yaw), -cos(battle._yaw))
+	var mid := s / 2
 	for b in _blows:
 		var to: Vector2 = b.at - battle.me.pos
-		var angle := Vector2(to.dot(Vector2(-ahead.y, ahead.x)), -to.dot(ahead)).angle()
-		var k := 1.0 - float(b.t) / 1.1
-		var half := 0.16 + float(b.big) * 0.9
-		_face.draw_arc(s / 2, 150.0, angle - half - 0.03, angle + half + 0.03, 20, Color(0, 0, 0, 0.6 * k), 24.0, true)
-		_face.draw_arc(s / 2, 150.0, angle - half, angle + half, 20, Color(1.0, 0.45, 0.24, k), 15.0, true)
+		var way := Vector2(to.dot(Vector2(-ahead.y, ahead.x)), -to.dot(ahead)).normalized()
+		if way.y < -0.85:
+			continue  # you are looking straight at them
+		var k := pow(1.0 - float(b.t) / 1.1, 1.5)
+		var rim := mid + way * minf(mid.x / maxf(absf(way.x), 0.001), mid.y / maxf(absf(way.y), 0.001))
+		var along := way.orthogonal() * (150.0 + float(b.big) * 700.0)
+		var hue := Color(1.0, 0.40, 0.20, 0.75 * k)
+		var none := Color(hue, 0.0)
+		_face.draw_polygon(PackedVector2Array([rim - along, rim - way * (60.0 + float(b.big) * 200.0), rim + along, rim + way * 60.0]), PackedColorArray([none, none, none, hue]))
 
 
 func _paint() -> void:

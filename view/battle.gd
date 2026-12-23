@@ -6,8 +6,9 @@ extends Node3D
 signal finished(won: bool)
 
 const START_PITCH := -0.227
-const ARM := 4.7
-const PIVOT := Vector3(0.78, 1.82, 0)
+const ARM := 5.2
+const PIVOT := Vector3(0.80, 1.92, 0)
+const BESIDE := 1.65  ## How far the eye swings out when a foe stands within reach.
 const HUE := {
 	"oathwarden": Color(1.0, 0.76, 0.36), "ruinscribe": Color(0.72, 0.46, 1.0), "thornwright": Color(0.62, 0.92, 0.36), "lanternkeeper": Color(1.0, 0.86, 0.52), "ashrunner": Color(0.74, 0.86, 1.0), "chainbound": Color(1.0, 0.42, 0.72),
 	"soldier": Color(0.95, 0.9, 0.8), "acolyte": Color(0.9, 0.8, 0.6), "colossus": Color(0.75, 0.6, 1.0), "tower": Color(1, 0.8, 0.5),
@@ -21,7 +22,7 @@ var autoplay := false
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
-var _thin := ""
+var _close := 0.0  ## 1 with a foe right in front of you.
 var camera: Camera3D
 var views := {}
 ## Slot whose reach is being shown, or -1.
@@ -162,7 +163,6 @@ func _leaves() -> void:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("hero", Vector4.ZERO)
-	Figure.thin(false)
 	world.close()
 	Engine.time_scale = 1.0
 
@@ -392,11 +392,12 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var turn := Basis(Vector3.UP, _yaw)
 	var tilt := turn * Basis(Vector3.RIGHT, _pitch)
 	# The eye looks over the right shoulder, less so with a wall at that side.
-	var out := PIVOT.x
+	# With a foe within reach it swings wider, so your own back never hides them.
+	var out := lerpf(PIVOT.x, BESIDE, _close)
 	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out) < 0.25:
 		out -= 0.1
-	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-8.0 * delta))
-	var pivot := focus + Vector3(0, PIVOT.y, 0) + turn * Vector3(_side, 0, 0)
+	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-5.0 * delta))
+	var pivot := focus + Vector3(0, PIVOT.y + 0.4 * _close, 0) + turn * Vector3(_side, 0, 0)
 	# The arm shortens for a wall. What still gets between while it moves
 	# opens up instead (step_aside.gdshaderinc).
 	if _over < 0.0 and not opening:
@@ -407,10 +408,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
 	var deep := clampf(0.4 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
-	var solid := me.key if _over < 0.0 and not opening else ""
-	if _thin != solid:
-		_thin = solid
-		Figure.thin(solid != "", solid)
+	_see_through(pos, focus)
 	_shake = maxf(0.0, _shake - delta * 2.6)
 	_punch = lerpf(_punch, 0.0, 1.0 - exp(-12.0 * delta))
 	_kick_v += (-_kick * 190.0 - _kick_v * 19.0) * minf(delta, 0.03)
@@ -424,6 +422,33 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 
 
 ## The longest arm, up to `want`, that does not reach through a wall.
+## A body between the eye and the champion becomes an outline, and so does the
+## champion's own when a wall has pushed the eye against it.
+func _see_through(eye: Vector3, focus: Vector3) -> void:
+	var live := _over < 0.0 and not opening
+	var near := 0.0
+	var to := focus + Vector3(0, 1.0, 0) - eye
+	var ahead := Vector2(-sin(_yaw), -cos(_yaw))
+	for u in world.units:
+		var v: UnitView = views[u.id]
+		if v.figure == null:
+			continue
+		var gap := v.position - focus
+		if u.alive and u.team != me.team:
+			var flat := Vector2(gap.x, gap.z)
+			if flat.length() < 5.0 and flat.normalized().dot(ahead) > 0.55:
+				near = 1.0
+		if u == me:
+			v.figure.ghost(live and me.alive and _arm < 1.7)
+			continue
+		var body := v.position + Vector3(0, minf(v.height, 2.2) * 0.5, 0) - eye
+		var share := clampf(body.dot(to) / to.length_squared(), 0.0, 1.0)
+		var off := (body - to * share)
+		var wide := v.u.radius + (0.55 if share < 0.55 else 0.3)
+		v.figure.ghost(live and body.length() < to.length() - 0.5 and share < 0.86 and Vector2(off.x, off.z).length() < wide and absf(off.y) < v.height * 0.5 + 0.35)
+	_close = move_toward(_close, near, get_process_delta_time() * 2.5)
+
+
 func _clear_arm(pivot: Vector3, back: Vector3, want: float) -> float:
 	var far := 0.4
 	while far < want:
@@ -431,7 +456,7 @@ func _clear_arm(pivot: Vector3, back: Vector3, want: float) -> float:
 		if p.y > 5.5:
 			return want
 		if Field.clearance(Vector2(p.x, p.z)) < 0.22:
-			return maxf(far - 0.15, 2.4)
+			return maxf(far - 0.15, 2.0)
 		far += 0.15
 	return want
 
