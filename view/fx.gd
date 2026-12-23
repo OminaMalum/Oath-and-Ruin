@@ -585,7 +585,7 @@ static func arrow(great := false) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.append_from(c, 0, Transform3D(lay, Vector3(0, 0, part[3])))
 		var m := StandardMaterial3D.new()
-		m.albedo_color = part[4] * (0.55 if great else 1.0)
+		m.albedo_color = part[4] * (0.75 if great else 1.0)
 		if great:
 			_thin_by_lens(m)
 		m.metallic = part[5]
@@ -602,7 +602,7 @@ static func arrow(great := false) -> ArrayMesh:
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.45, 0.62, 0.22)
 	if great:
-		fm.albedo_color = Color(0.12, 0.17, 0.08)
+		fm.albedo_color = Color(0.17, 0.24, 0.11)
 		_thin_by_lens(fm)
 	fm.emission_enabled = not great
 	fm.emission = Color(0.45, 0.70, 0.22)

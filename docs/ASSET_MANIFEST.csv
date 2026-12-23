@@ -7,7 +7,7 @@ assets/figures/brushed.png,Brushed metal roughness,own,own,script
 assets/stage/kit.glb,"Cathedral ruin kit: walls, arches, columns, spires, towers, core",own,own,tools/blender/stage_kit.py
 assets/stage/nature.glb,"Trees, plants, rocks, vines and props","https://quaternius.itch.io (Stylized Nature MegaKit, Fantasy Props MegaKit)",CC0,tools/blender/nature.py
 assets/stage/tex/*,"Stone, bark, leaf, wood and metal textures",https://quaternius.itch.io,CC0,"copied, resized"
-assets/sounds/*.wav,"All sounds, synthesized by our own scripts (chain sounds: tools/art/chain_sounds.py)",own,own,"script, no samples and no AI"
+assets/sounds/*.wav,"All sounds, synthesized by our own scripts (tools/art/champion_sounds.py for the champions, tools/art/chain_sounds.py for chains)",own,own,"script, no samples and no AI"
 assets/ui/logo_*.png,"PactFall logo, lettered in Forum",own,own,script
 "assets/ui/icons/*.svg, icon.svg","53 ability and vow icons, app icon",own,own,tools/art/icons.py
 assets/fonts/forum.woff2,Forum (titles),https://www.npmjs.com/package/@fontsource/forum,SIL OFL 1.1,licenses/FORUM_OFL.txt
