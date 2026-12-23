@@ -144,6 +144,8 @@ func _bar(u: Unit, at: Vector2, k: float) -> void:
 		draw_rect(Rect2(r.position + Vector2(w * minf(part, 1.0 - s), 0), Vector2(w * s, h)), Color(1, 1, 1, 0.85))
 	if u.kind == Unit.Kind.COLOSSUS:
 		Look.text(self, Look.bold, at + Vector2(0, -h - 8 * k), u.label, int(22 * k), Look.IVORY, 1)
+	if u.kind == Unit.Kind.TOWER and battle.world.time < World.BRACED and not battle.world.practice:
+		Look.text(self, Look.bold, at + Vector2(0, -h - 9 * k), "Braced until 3:00", int(20 * k), Look.DIM, 1)
 	if champion:
 		var x := 200.0 / u.max_hp * w
 		var at_x := x

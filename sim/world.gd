@@ -74,6 +74,9 @@ var cores: Array[Unit] = []
 var score := PackedInt32Array([0, 0])
 var winner := -1
 var colossus: Unit  ## The wild one, while it sleeps in the court.
+## Until then a tower's old wards hold and it takes less than half the damage, so nobody
+## loses one before the first real fight.
+const BRACED := 180.0
 ## What happened, for the results screen: big moments, and who was ahead every LEAD_EVERY seconds.
 const LEAD_EVERY := 10.0
 var story: Array[Dictionary] = []
@@ -1140,6 +1143,8 @@ func _hurt(src: Unit, t: Unit, amount: float, a: Ability, big := false) -> void:
 	if t.kind == Unit.Kind.TOWER and not tower_open(t) or t.kind == Unit.Kind.CORE and not core_open(t.team):
 		return
 	amount *= t.mod("taken")
+	if t.kind == Unit.Kind.TOWER and time < BRACED and not practice:
+		amount *= 0.45
 	if t.guard_t > 0.0:
 		amount *= 1.0 - t.guard
 	t.hurt_t = 0.0
