@@ -379,18 +379,15 @@ func _settle() -> void:
 
 
 func _frame_camera(delta: float, _alpha: float) -> void:
+	if _over >= 0.0:
+		_frame_end(delta)
+		return
 	var v: UnitView = views[me.id]
 	if autoplay:
 		_yaw = lerp_angle(_yaw, me.yaw, 1.0 - exp(-5.0 * delta))
 	var focus := v.position
 	var arm := ARM
-	if _over >= 0.0:
-		var core := world.cores[1 - world.winner]
-		focus = Vector3(core.pos.x, 2.0, core.pos.y)
-		_yaw += delta * 0.12
-		_pitch = lerpf(_pitch, deg_to_rad(-14.0), delta)
-		arm = 12.0
-	elif not me.alive:
+	if not me.alive:
 		arm = 7.5
 	else:
 		arm += 2.6 * _tower
@@ -444,6 +441,23 @@ func _shoulder_room(focus: Vector3, out: float) -> float:
 	for far: float in [-3.5, -1.8, 0.0, 1.8, 3.5]:
 		room = minf(room, Field.clearance(at + ahead * far))
 	return room
+
+
+## The last shot: low before the broken Oathstone, drifting past it. It is set
+## in the open court, so no wall can stand in front of it.
+func _frame_end(delta: float) -> void:
+	var core := world.cores[1 - world.winner]
+	var out := -signf(core.pos.y)
+	RenderingServer.global_shader_parameter_set("hero", Vector4.ZERO)
+	_shake = maxf(0.0, _shake - delta * 2.0)
+	var k := _shake * _shake
+	var t := Time.get_ticks_msec() * 0.001
+	var far := 1.0 - exp(-_over * 0.5)
+	camera.position = Vector3(core.pos.x + lerpf(5.6, 2.2, far), lerpf(1.3, 2.3, far), core.pos.y + out * lerpf(9.0, 11.5, far))
+	camera.fov = 60.0
+	camera.look_at(Vector3(core.pos.x, lerpf(4.0, 2.9, far), core.pos.y))
+	camera.basis *= Basis.from_euler(Vector3(sin(t * 47.0) * 0.02, sin(t * 53.0) * 0.02, 0) * k)
+	_see_through(camera.position, Vector3(me.pos.x, 0, me.pos.y))
 
 
 ## The longest arm, up to `want`, that does not reach through a wall.
@@ -1416,6 +1430,10 @@ func _on_death(u: Unit, by: Unit) -> void:
 			shake(1.0, at)
 			sounds.at("blow_heavy_", at, 4.0, 0.7)
 			sounds.at("colossus_slam", at, 2.0, 0.75), CONNECT_ONE_SHOT)
+	elif u.kind == Unit.Kind.CORE:
+		v.came_down.connect(func(at: Vector3) -> void:
+			shake(0.7, at)
+			sounds.at("colossus_slam", at, 3.0, 0.8))
 	v.fall(blow)
 	if u.is_champion():
 		sounds.at("death_champion", v.position, 0.0, 0.9 if u.key == "oathwarden" else 1.1)

@@ -696,6 +696,7 @@ func _curtain(winners: Array, me: Unit) -> void:
 			f.rest("Idle_Loop")
 		_hall.add_child(f)
 		_hall_cast.append(f)
+		f.settle()
 		var fl: Array = FLOURISH[u.key]
 		f.create_tween().tween_callback(f.act.bind(fl[0], fl[1], fl[1])).set_delay(0.5 + [0.5, 0.0, 1.0][i])
 	var cam := Camera3D.new()

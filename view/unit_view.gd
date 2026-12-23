@@ -485,12 +485,12 @@ func fall(blow := Vector3.ZERO) -> void:
 		if c is OmniLight3D or (c is MeshInstance3D and c != _stone):
 			c.visible = false
 	if last:
-		# The ring drops, leans, and stays there as a ruin.
-		var t := create_tween().set_parallel()
-		t.tween_property(_stone, "position:y", -0.8, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BOUNCE).set_delay(0.35)
-		t.tween_property(_stone, "rotation:z", 0.24, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.35)
-		t.tween_property(_stone, "rotation:x", -0.12, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.35)
-		t.chain().tween_callback(func() -> void: fx.dust(position + Vector3(0, 0.4, 0), 46, 4.2, 5.0))
+		_stone.visible = false
+		var r := RingFall.new()
+		r.fx = fx
+		r.hue = Figure.GLOW[u.team]
+		r.struck = func(at: Vector3) -> void: came_down.emit(at)
+		add_child(r)
 	if u.kind == Unit.Kind.TOWER:
 		_stone.visible = false
 		var c := Collapse.new()

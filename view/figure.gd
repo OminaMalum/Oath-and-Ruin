@@ -412,6 +412,12 @@ func rest(clip: String) -> void:
 		(space.get_blend_point_node(0) as AnimationNodeAnimation).animation = clip
 
 
+## Strikes the resting pose at once, so a new figure is never seen with its arms out.
+func settle() -> void:
+	stride(Vector2.ZERO, 0.1)
+	_tree.advance(0.1)
+
+
 ## Plays a clip so that the moment `at` in it lands `lead` seconds from now.
 func act(clip: String, at: float, lead: float, hold := false, rest := 1.0, whole := false) -> void:
 	if _dead or not _clips.has_animation(clip):
