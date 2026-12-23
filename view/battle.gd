@@ -455,7 +455,7 @@ func _best_shoulder(focus: Vector3, turn: Basis, back: Vector3, want: float, arm
 			far += 0.3
 		# What stands just ahead at that side fills half the view too.
 		room = minf(room, Field.clearance(here + right * out - way * 1.6))
-		var score := minf(far, arm) * 1.4 + minf(room, 1.2) * 1.5 - absf(out - want) * 0.45 - (0.5 if out < 0.0 else 0.0) + (0.7 if absf(out - _out) < 0.35 else 0.0)
+		var score := minf(far, arm) * 1.4 + minf(room, 1.7) * 1.7 - absf(out - want) * 0.40 - (0.35 if out < 0.0 else 0.0) + (0.45 if absf(out - _out) < 0.35 else 0.0)
 		if score > top:
 			top = score
 			best = out
