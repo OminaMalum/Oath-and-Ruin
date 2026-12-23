@@ -59,6 +59,9 @@ func _decide() -> void:
 			if at >= 0 and at < best:
 				best = at
 				pick = i
+		# Often enough it swears something else, so no two matches face the same foes.
+		if w.rng.randf() < 0.45:
+			pick = w.rng.randi() % u.offers.size()
 		_cmd.vow = pick + 1
 	_error = Vector2.from_angle(w.rng.randf() * TAU) * w.rng.randf() * 1.1 / w.skill
 	var health := u.hp / u.max_hp
