@@ -20,6 +20,7 @@ static func make(points: Callable, hue: Color, windup: float) -> Sweep:
 	s.left = windup + 0.10
 	s.mesh = s._sheet
 	s.top_level = true
+	s.process_priority = 10  # After the bodies have moved, so the light ends at the blade.
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.custom_aabb = AABB(Vector3(-60, -2, -100), Vector3(120, 14, 200))
 	var m := Fx.shader("sweep")

@@ -418,8 +418,8 @@ func volley(at: Vector3, radius: float, count: int, wait: float, stay: float, tu
 		var a := i * 2.399 + turn
 		var r := radius * sqrt((i + randf()) / count) * 0.96
 		var way := Vector3(0.22 + randf_range(-0.12, 0.12), -1.0, randf_range(-0.12, 0.12)).normalized()
-		var b := Basis.looking_at(way, Vector3.RIGHT).scaled(Vector3.ONE * randf_range(1.5, 2.1))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r) - way * randf_range(0.55, 0.95)))
+		var b := Basis.looking_at(way, Vector3.RIGHT).scaled(Vector3.ONE * randf_range(1.2, 1.7))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r) - way * randf_range(0.45, 0.75)))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -585,7 +585,9 @@ static func arrow(great := false) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.append_from(c, 0, Transform3D(lay, Vector3(0, 0, part[3])))
 		var m := StandardMaterial3D.new()
-		m.albedo_color = part[4]
+		m.albedo_color = part[4] * (0.55 if great else 1.0)
+		if great:
+			_thin_by_lens(m)
 		m.metallic = part[5]
 		m.roughness = 0.5
 		st.set_material(m)
@@ -600,7 +602,8 @@ static func arrow(great := false) -> ArrayMesh:
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.45, 0.62, 0.22)
 	if great:
-		fm.albedo_color = Color(0.20, 0.27, 0.13)
+		fm.albedo_color = Color(0.12, 0.17, 0.08)
+		_thin_by_lens(fm)
 	fm.emission_enabled = not great
 	fm.emission = Color(0.45, 0.70, 0.22)
 	fm.emission_energy_multiplier = 0.6
@@ -609,6 +612,13 @@ static func arrow(great := false) -> ArrayMesh:
 	f.commit(mesh)
 	_cache[id] = mesh
 	return mesh
+
+
+## What stands about in dozens thins out by the lens, so it never hides the fight.
+static func _thin_by_lens(m: StandardMaterial3D) -> void:
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 3.0
+	m.distance_fade_max_distance = 7.5
 
 
 ## A flat, broken piece of a letter with a sharp front.

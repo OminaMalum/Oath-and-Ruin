@@ -11,8 +11,8 @@ uniform sampler2D earth : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D brush : repeat_enable, filter_linear_mipmap;
 uniform sampler2D mask : filter_linear, repeat_disable;
 uniform vec2 extent = vec2(46.0, 84.0);
-uniform vec3 grass_dark : source_color = vec3(0.17, 0.20, 0.08);
-uniform vec3 grass_light : source_color = vec3(0.36, 0.34, 0.14);
+uniform vec3 grass_dark : source_color = vec3(0.23, 0.27, 0.11);
+uniform vec3 grass_light : source_color = vec3(0.40, 0.38, 0.16);
 varying vec3 world;
 varying vec3 wn;
 void vertex() {
@@ -47,7 +47,7 @@ void fragment() {
 	float seam = dot(mix(st, sl, court), vec3(0.33));
 	vec3 pave = mix(mix(vec3(dot(st, vec3(0.33))), st, 0.35) * vec3(1.02, 1.0, 1.02), mix(vec3(dot(sl, vec3(0.33))), sl, 0.3) * vec3(1.12, 1.09, 1.08), court);
 	pave *= mix(0.72, 1.18, big) * mix(0.88, 1.08, fine);
-	vec3 dirt = texture(earth, p / 5.0).rgb * vec3(0.50, 0.38, 0.27) * mix(0.75, 1.15, mid);
+	vec3 dirt = texture(earth, p / 5.0).rgb * vec3(0.66, 0.51, 0.37) * mix(0.75, 1.15, mid);
 	vec3 turf = mix(grass_dark, grass_light, clamp(mid * 0.75 + big * 0.4 - 0.1, 0.0, 1.0)) * mix(0.8, 1.15, fine);
 	vec3 wild = mix(dirt, turf, smoothstep(0.30, 0.52, mid * 0.6 + big * 0.55));
 	// Stones sink into the earth where the paving is worn, joints first.
@@ -57,7 +57,7 @@ void fragment() {
 	// Moss creeps out of the joints.
 	float creep = smoothstep(0.50, 0.70, mid * 0.5 + big * 0.5 + m.g * 0.25) * (1.0 - smoothstep(0.30, 0.52, seam)) * k;
 	c = mix(c, turf * 0.9, creep * 0.85);
-	c *= 1.0 - m.g * 0.42;
+	c *= 1.0 - m.g * 0.26;
 	// Fallen leaves gather by the walls and in drifts across the turf.
 	float gust = texture(brush, p.yx * 0.05 + 0.6).r;
 	float many = smoothstep(0.38, 0.72, gust * 0.6 + mid * 0.3 + m.g * 0.25) * mix(0.75, 0.30, k) + m.g * m.g * 0.35;

@@ -46,10 +46,12 @@ float whole_piece(mat4 model, vec3 eye, vec4 box) {
 		vec2 h = (gate > 0.1 ? vec2((box.x - gate) * 0.5, box.y) : box.xy) + vec2(1.1);
 		if (all(lessThan(abs(vec2(abs(a.x), a.y) - mid), h))) { return 1.0; }
 	}
+	// Only stone that is truly in between goes. A champion with a shoulder against
+	// a wall, seen from along it, must not make the wall vanish.
 	if (gate < 0.1) {
-		return _through(a, d, 0.0, box.xy + vec2(0.8, 0.15), off.y, to.y, box.z) ? 1.0 : 0.0;
+		return _through(a, d, 0.0, box.xy + vec2(0.4, -min(0.12, box.y * 0.3)), off.y, to.y, box.z) ? 1.0 : 0.0;
 	}
-	vec2 post = vec2((box.x - gate) * 0.5 + 0.5, box.y + 0.15);
+	vec2 post = vec2((box.x - gate) * 0.5 + 0.3, box.y - min(0.12, box.y * 0.3));
 	float middle = (box.x + gate) * 0.5;
 	return _through(a, d, middle, post, off.y, to.y, box.z) || _through(a, d, -middle, post, off.y, to.y, box.z) ? 1.0 : 0.0;
 }

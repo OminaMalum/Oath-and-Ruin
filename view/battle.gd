@@ -44,7 +44,7 @@ var _yaw := 0.0
 var _pitch := START_PITCH
 var _arm := ARM
 var _side := PIVOT.x
-var _left_eye := false  ## The eye has moved to the left shoulder, away from a wall.
+var _out := PIVOT.x  ## The place beside the champion the eye is heading for.
 var _snap := false
 var _heat := 0.0  ## Rises with blows between champions near the player.
 var _fighting := false
@@ -396,15 +396,8 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	# The eye looks over the right shoulder, less so with a wall at that side.
 	# With a foe within reach it swings wider, so your own back never hides them.
 	var out := lerpf(PIVOT.x, BESIDE, _close)
-	var open_right := _shoulder_room(focus, out)
-	if _left_eye:
-		_left_eye = open_right < 1.3
-	else:
-		_left_eye = open_right < 0.7 and _shoulder_room(focus, -out) > open_right + 0.6
-	var hand := -1.0 if _left_eye else 1.0
-	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out * hand) < 0.25:
-		out -= 0.1
-	out *= hand
+	_out = _best_shoulder(focus, turn, tilt.z, out, arm)
+	out = _out
 	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-4.0 * delta))
 	# The eye rises with the length of the arm, so your feet stay above the bar
 	# of abilities whether a wall has pushed the eye close or a giant sent it back.
@@ -433,14 +426,40 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
 
 
-## How much air there is along the line of sight over one shoulder.
-func _shoulder_room(focus: Vector3, out: float) -> float:
-	var at := Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out
-	var ahead := Vector2(-sin(_yaw), -cos(_yaw))
-	var room := 9.0
-	for far: float in [-3.5, -1.8, 0.0, 1.8, 3.5]:
-		room = minf(room, Field.clearance(at + ahead * far))
-	return room
+## The place beside the champion from which the eye can stand furthest back with
+## the least stone at its elbow. The right shoulder wins a tie, and so does the
+## place it already has.
+func _best_shoulder(focus: Vector3, turn: Basis, back: Vector3, want: float, arm: float) -> float:
+	if _over >= 0.0 or opening or not me.alive:
+		return want
+	var here := Vector2(focus.x, focus.z)
+	var right := Vector2(turn.x.x, turn.x.z)
+	var way := Vector2(back.x, back.z)
+	var best := want
+	var top := -INF
+	# Never so wide that the champion slides off the edge of the screen.
+	for side: float in [want, want + 0.6, want + 1.3, 0.3, -want, -want - 0.6, -want - 1.3]:
+		var out := clampf(side, -1.9, 1.9)
+		var open := INF
+		for k: float in [0.35, 0.7, 1.0]:
+			open = minf(open, Field.clearance(here + right * out * k))
+		if open < 0.25:
+			continue
+		var far := 0.4
+		var room := open
+		while far < arm:
+			var c := Field.clearance(here + right * out + way * far)
+			if c < 0.22:
+				break
+			room = minf(room, c)
+			far += 0.3
+		# What stands just ahead at that side fills half the view too.
+		room = minf(room, Field.clearance(here + right * out - way * 1.6))
+		var score := minf(far, arm) * 1.4 + minf(room, 1.2) * 1.5 - absf(out - want) * 0.45 - (0.5 if out < 0.0 else 0.0) + (0.7 if absf(out - _out) < 0.35 else 0.0)
+		if score > top:
+			top = score
+			best = out
+	return best
 
 
 ## The last shot: low before the broken Oathstone, drifting past it. It is set
@@ -509,7 +528,7 @@ func _clear_arm(pivot: Vector3, back: Vector3, want: float) -> float:
 		if p.y > 5.5:
 			return want
 		if Field.clearance(Vector2(p.x, p.z)) < 0.22:
-			return maxf(far - 0.2, 3.4)
+			return maxf(far - 0.2, 2.6)
 		far += 0.15
 	return want
 
@@ -610,7 +629,7 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 	match b.ability.id:
 		"unmaking_lance":
 			length = 6.0
-			width = 0.42
+			width = 0.34
 		"heartseeker":
 			length = 7.0
 			width = 0.28
@@ -646,13 +665,25 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		body.material_override = Stage.glow(hue, 1.5)
 		body.scale = Vector3.ONE * (1.5 if big else 1.0)
 		body.create_tween().set_loops().tween_property(body, "rotation:z", TAU, 0.5).from(0.0)
+	elif b.ability.id == "unmaking_lance":
+		# A sentence torn off the page: a long letter in front and the rest of
+		# the line turning after it, never a plain ball of light.
+		for i in 4:
+			var letter := MeshInstance3D.new()
+			letter.mesh = Fx.glyph()
+			letter.material_override = Stage.glow(hue, 1.7 - i * 0.25)
+			letter.scale = Vector3(1.0, 1.0, 1.9 if i == 0 else 1.0) * (2.1 - i * 0.38) * (1.3 if big else 1.0)
+			letter.position.z = i * 0.85
+			letter.rotation.z = i * 1.3
+			n.add_child(letter)
+			letter.create_tween().set_loops().tween_property(letter, "rotation:z", TAU * (1.0 if i % 2 else -1.0), 0.45 + i * 0.1).as_relative()
 	elif b.ability.id == "wick_spark":
 		# A lick of flame off the lantern.
 		n.add_child(Fx.flame(0.75 if not big else 1.1))
 	else:
 		var s := SphereMesh.new()
 		s.radius = width * 0.75
-		s.height = width * (1.5 if b.ability.id != "unmaking_lance" else 5.0)
+		s.height = width * 1.5
 		s.radial_segments = 12
 		s.rings = 6
 		body.mesh = s
@@ -755,7 +786,7 @@ func _on_event(what: String, d: Dictionary) -> void:
 			if z.ability.id == "thornstorm":
 				# Every wave is in the air before it lands, and stays where it fell.
 				for i in z.ability.strikes:
-					fx.volley(Vector3(z.pos.x, 0.0, z.pos.y), z.ability.radius, 15, z.ability.delay + i * World.PULSE, 0.9 + (z.ability.strikes - i) * World.PULSE, i * 1.3)
+					fx.volley(Vector3(z.pos.x, 0.0, z.pos.y), z.ability.radius, 11, z.ability.delay + i * World.PULSE, 0.5 + (z.ability.strikes - i) * World.PULSE, i * 1.3)
 			elif z.ability.id == "unmaking_word":
 				fx.stamp(Vector3(z.pos.x, 0.0, z.pos.y), z.ability.radius * 0.94, HUE["ruinscribe"], z.ability.delay)
 			var by := world.unit(z.owner)
