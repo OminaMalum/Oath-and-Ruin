@@ -169,6 +169,18 @@ func warm() -> void:
 	beam(at, at + Vector3(0, 0, 3), 0.2, GOLD)
 	spikes(at, 2.0, Color.BLACK, 3, 0.1)
 	briars(at, 2.0, Color.BLACK, 3, 0.1)
+	sparks(at, Vector3.UP, GOLD)
+	shatter(at, 0.5, GOLD)
+	door(at, 0.0, 0.1, GOLD)
+	_for(bubble(1.0, GOLD), at, 0.5)
+	_for(streak(1.0, 0.1, GOLD), at, 0.5)
+	for m: Mesh in [arrow(), glyph(), leaf()]:
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		_for(n, at, 0.5)
+	var c := Chain.make(func() -> Vector3: return at, func() -> Vector3: return at + Vector3(0, 0, 2), GOLD, true)
+	c.left = 0.2
+	add_child(c)
 
 
 func burst(at: Vector3, c: Color, count := 18, speed := 5.0, size := 0.12, life := 0.5, dir := Vector3.UP, spread := 180.0, fall := 8.0, kind := "spark") -> void:

@@ -80,6 +80,7 @@ var recall_t := 0.0
 
 var level := 1
 var xp := 0.0
+var earned := 0.0  ## Everything ever learned, past the last level too.
 var vows: Array[String] = []
 var offers: Array[String] = []
 var owed := 0
@@ -91,6 +92,12 @@ var kills := 0
 var deaths := 0
 var assists := 0
 var dealt := 0.0
+## Damage to champions by ability id, and in all: the results screen tells the story from these.
+var dealt_by := {}
+var dealt_champions := 0.0
+var endured := 0.0
+var embers := 0
+var best_streak := 0
 var healed := 0.0
 var streak := 0
 var hurt_t := 99.0

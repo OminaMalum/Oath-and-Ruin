@@ -20,6 +20,8 @@ static var hud := 1.0
 ## 0 changes with every match, then day, dusk, night.
 static var hour := 0
 static var fullscreen := true
+## Frames a second, in the corner of a match.
+static var frames := false
 static var skill := 1
 static var champion := "oathwarden"
 ## Matches played and won with each champion.
@@ -40,6 +42,7 @@ static func load_file() -> void:
 	fov = clampf(float(c.get_value("s", "fov", fov)), 54.0, 80.0)
 	hud = clampf(float(c.get_value("s", "hud", hud)), 0.85, 1.2)
 	hour = clampi(int(c.get_value("s", "hour", hour)), 0, 3)
+	frames = bool(c.get_value("s", "frames", frames))
 	fullscreen = bool(c.get_value("s", "fullscreen", fullscreen))
 	skill = clampi(int(c.get_value("s", "skill", skill)), 0, 2)
 	champion = str(c.get_value("s", "champion", champion))
@@ -53,8 +56,8 @@ static func load_file() -> void:
 
 static func save_file() -> void:
 	var c := ConfigFile.new()
-	for k: String in ["graphics", "auto", "taught", "volume", "music", "sensitivity", "shake", "fov", "hud", "hour", "fullscreen", "skill", "champion"]:
-		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "music": music, "sensitivity": sensitivity, "shake": shake, "fov": fov, "hud": hud, "hour": hour, "fullscreen": fullscreen, "skill": skill, "champion": champion}[k])
+	for k: String in ["graphics", "auto", "taught", "volume", "music", "sensitivity", "shake", "fov", "hud", "hour", "fullscreen", "frames", "skill", "champion"]:
+		c.set_value("s", k, {"graphics": graphics, "auto": auto, "taught": taught, "volume": volume, "music": music, "sensitivity": sensitivity, "shake": shake, "fov": fov, "hud": hud, "hour": hour, "fullscreen": fullscreen, "frames": frames, "skill": skill, "champion": champion}[k])
 	for action: String in Keys.codes:
 		c.set_value("keys", action, Keys.codes[action])
 	for k: String in record:

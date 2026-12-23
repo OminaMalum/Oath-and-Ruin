@@ -17,8 +17,10 @@ const PANS: Array[float] = [-0.75, -0.4, 0.0, 0.4, 0.75]
 var _world: Array[AudioStreamPlayer] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _last := {}
+var _takes := {}
 var _loops := {}
 static var _bank := {}
+static var _count := {}
 
 
 func _ready() -> void:
@@ -52,6 +54,45 @@ static func bank(name: String) -> AudioStream:
 	return _bank[name]
 
 
+## Reads every sound these champions can make, so the first blow of a match does not wait on the disk.
+static func warm(keys: Array) -> void:
+	var names := ["swing", "hit_bolt", "hit_melee", "stun", "shield", "dash", "heal", "stone_hit_", "colossus_step_", "death_champion", "death_minion", "chain_pull", "clause", "seam", "tower_fall"]
+	for key: String in keys:
+		names.append(key + "_hit_")
+		for a in Kits.abilities(key):
+			for table: Dictionary in [Cues.BEGIN, Cues.SWING, Cues.RELEASE, Cues.LAND, Cues.HIT]:
+				for id: String in [a.id, a.id + "_big"]:
+					if table.has(id):
+						names.append(table[id][0])
+	for name: String in names:
+		if not name.ends_with("_"):
+			bank(name)
+			continue
+		var n := 0
+		while ResourceLoader.exists("res://assets/sounds/%s%d.wav" % [name, n]):
+			bank("%s%d" % [name, n])
+			n += 1
+		_count[name] = n
+
+
+## One of a sound's takes, never the one heard last.
+func _take(name: String) -> AudioStream:
+	if not name.ends_with("_"):
+		return bank(name)
+	if not _count.has(name):
+		_count[name] = 0
+		while ResourceLoader.exists("res://assets/sounds/%s%d.wav" % [name, _count[name]]):
+			_count[name] += 1
+	_takes[name] = (int(_takes.get(name, 0)) + randi_range(1, _count[name] - 1)) % int(_count[name])
+	return bank("%s%d" % [name, _takes[name]])
+
+
+## A line from Cues: name, loudness, and perhaps a pitch.
+func cue(line: Array, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
+	if line:
+		at(line[0], pos, float(line[1]) + db, pitch * (float(line[2]) if line.size() > 2 else 1.0), 0.03)
+
+
 func at(name: String, pos: Vector3, db := 0.0, pitch := 1.0, wobble := 0.06) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(name, -1000)) < 45:
@@ -69,7 +110,7 @@ func at(name: String, pos: Vector3, db := 0.0, pitch := 1.0, wobble := 0.06) -> 
 			break
 		if p.get_playback_position() > best.get_playback_position():
 			best = p
-	best.stream = bank(name)
+	best.stream = _take(name)
 	best.volume_db = db + linear_to_db(minf(NEAR / maxf(far, 0.1), 1.2) * (1.0 - far / FAR))
 	best.bus = "Side%d" % clampi(roundi(to.x / maxf(far, 4.0) * 2.0) + 2, 0, 4)
 	best.pitch_scale = pitch * randf_range(1.0 - wobble, 1.0 + wobble)
@@ -79,7 +120,7 @@ func at(name: String, pos: Vector3, db := 0.0, pitch := 1.0, wobble := 0.06) -> 
 func ear(name: String, db := 0.0, pitch := 1.0) -> void:
 	for p in _flat:
 		if not p.playing:
-			p.stream = bank(name)
+			p.stream = _take(name)
 			p.volume_db = db
 			p.pitch_scale = pitch
 			p.play()

@@ -202,9 +202,9 @@ func _steps(delta: float) -> void:
 	if _step_t <= 0.0:
 		_step_t += 0.32 if u.is_champion() else 0.5
 		if u.is_champion():
-			sounds.at("step_%d" % (randi() % 4), position, -14.0 if mine else -10.0, 0.85 if u.key == "oathwarden" else 1.05, 0.1)
+			sounds.at("oathwarden_step_" if u.key == "oathwarden" else "step_", position, -14.0 if mine else -10.0, 1.05, 0.1)
 		else:
-			sounds.at("hit_heavy", position, -3.0, 0.38)
+			sounds.at("colossus_step_", position, 0.0)
 			fx.dust(position, 9, 1.6, 2.4)
 			stepped.emit(position)
 

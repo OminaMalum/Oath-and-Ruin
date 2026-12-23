@@ -74,6 +74,10 @@ var cores: Array[Unit] = []
 var score := PackedInt32Array([0, 0])
 var winner := -1
 var colossus: Unit  ## The wild one, while it sleeps in the court.
+## What happened, for the results screen: big moments, and who was ahead every LEAD_EVERY seconds.
+const LEAD_EVERY := 10.0
+var story: Array[Dictionary] = []
+var leads := PackedFloat32Array()
 var marching: Unit  ## The one that walks for a team.
 ## A takedown or a fallen tower fires up a team's soldiers until this time.
 var rally := PackedFloat32Array([0.0, 0.0])
@@ -197,6 +201,8 @@ func step(orders := {}) -> void:
 	if winner >= 0:
 		return
 	time += DT
+	if time >= leads.size() * LEAD_EVERY:
+		leads.append(lead())
 	if not practice:
 		_waves()
 		_wild()
@@ -584,6 +590,7 @@ func _offer(u: Unit) -> void:
 
 
 func _gain_xp(u: Unit, amount: float) -> void:
+	u.earned += amount
 	if u.level >= Kits.MAX_LEVEL:
 		return
 	u.xp += amount
@@ -792,8 +799,11 @@ func _step_ember() -> void:
 		return
 	for c in champions:
 		if c.team == by:
+			if c.alive and c.pos.distance_to(ember_spot) < EMBER_REACH + c.radius:
+				c.embers += 1
 			c.ember_t = EMBER_TIME
 			_gain_xp(c, 45.0)
+	story.append({"t": time, "what": "ember", "team": by})
 	event.emit("ember_taken", {"team": by, "at": ember_spot})
 	ember = 0
 	ember_at = time + EMBER_EVERY
@@ -1133,9 +1143,13 @@ func _hurt(src: Unit, t: Unit, amount: float, a: Ability, big := false) -> void:
 	if t.guard_t > 0.0:
 		amount *= 1.0 - t.guard
 	t.hurt_t = 0.0
+	t.endured += amount
 	if src and src.is_champion():
 		src.dealt += amount
 		if t.is_champion():
+			src.dealt_champions += amount
+			var how := a.id if a else "vows"
+			src.dealt_by[how] = src.dealt_by.get(how, 0.0) + amount
 			t.hurt_by[src.id] = time
 			src.struck_champion_t = 2.0
 			if t.mods.has("thorns") and a != null:
@@ -1179,11 +1193,13 @@ func _kill(src: Unit, t: Unit) -> void:
 			c.hp = c.base_hp
 			c.expires = time + 100.0
 			marching = c
+			story.append({"t": time, "what": "colossus", "team": src.team})
 			event.emit("bound", {"unit": c, "team": src.team, "by": src})
 		return
 	if t.team < 2 and Kits.UNITS.has(t.key):
 		_share_xp(1 - t.team, t.pos, Kits.UNITS[t.key].xp)
 	if t.kind == Unit.Kind.TOWER:
+		story.append({"t": time, "what": "tower", "team": 1 - t.team})
 		event.emit("tower_down", {"unit": t, "by": src})
 		_rally(1 - t.team, 14.0)
 		for c in champions:
@@ -1192,6 +1208,14 @@ func _kill(src: Unit, t: Unit) -> void:
 	elif t.kind == Unit.Kind.CORE:
 		winner = 1 - t.team
 		event.emit("victory", {"team": winner})
+
+
+## How far Oath is ahead (or behind, below zero), in experience earned by the whole team.
+func lead() -> float:
+	var sum := 0.0
+	for c in champions:
+		sum += c.earned if c.team == 0 else -c.earned
+	return sum
 
 
 ## A won fight is worth ground: the soldiers push hard while the foe is short.
@@ -1235,6 +1259,7 @@ func _champion_down(src: Unit, t: Unit) -> void:
 	if killer:
 		killer.kills += 1
 		killer.streak += 1
+		killer.best_streak = maxi(killer.best_streak, killer.streak)
 		_gain_xp(killer, 90.0 + 12.0 * t.level + bounty)
 		for h in helpers:
 			h.assists += 1

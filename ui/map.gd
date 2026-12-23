@@ -1,8 +1,9 @@
 class_name MiniMap
 extends Control
-## The arena seen from above, turned so your base is on the left.
+## The arena seen from above, turned so home is at the bottom and forward is up:
+## left and right on the map are left and right on the screen.
 
-const PX := 2.45
+const PX := 2.6
 
 var battle: Battle
 var _floor: ImageTexture
@@ -10,7 +11,7 @@ var _floor: ImageTexture
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(Field.EXTENT.y * 2, Field.EXTENT.x * 2) * PX
+	custom_minimum_size = Field.EXTENT * 2 * PX
 	size = custom_minimum_size
 	var w := int(size.x)
 	var h := int(size.y)
@@ -18,7 +19,8 @@ func _ready() -> void:
 	for y in h:
 		for x in w:
 			var d := Field.clearance(_world(Vector2(x, y)))
-			var c := Color(0.05, 0.065, 0.075, 0.62)
+			# Dark round the walls, clear beyond them, so the map hides little of the world.
+			var c := Color(0.05, 0.065, 0.075, 0.72 * smoothstep(-4.5, -0.5, d))
 			if d > 0.0:
 				c = Color(0.40, 0.39, 0.36, 0.92)
 			c = c.lerp(Color(0.80, 0.68, 0.45, 0.95), smoothstep(1.0, 0.2, absf(d)) * 0.75)
@@ -32,11 +34,11 @@ func _flip() -> float:
 
 func _world(p: Vector2) -> Vector2:
 	var q := (p - size * 0.5) / PX * _flip()
-	return Vector2(q.y, -q.x)
+	return q
 
 
 func _px(p: Vector2) -> Vector2:
-	return size * 0.5 + Vector2(-p.y, p.x) * PX * _flip()
+	return size * 0.5 + p * PX * _flip()
 
 
 func _process(_d: float) -> void:

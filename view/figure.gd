@@ -78,6 +78,9 @@ func _build(full: bool) -> void:
 		for move in moves.get_animation_list():
 			if not _clips.has_animation(move):
 				_clips.add_animation(move, moves.get_animation(move))
+	if _clips.get_animation("Death01").length < 60.0:
+		# The dead stay down: the last pose holds however slow the frames come.
+		_clips.get_animation("Death01").length = 60.0
 	var player := AnimationPlayer.new()
 	skeleton.get_parent().add_child(player)
 	player.add_animation_library("", _clips)
@@ -439,10 +442,6 @@ func die() -> void:
 	posture.bow = 0.0
 	act("Death01", 1.0, 0.8, true)
 	_dead = true
-	var slot := _slot
-	get_tree().create_timer(1.86, false).timeout.connect(func() -> void:
-		if _dead and is_instance_valid(_tree):
-			_tree["parameters/rate%d/scale" % slot] = 0.0)
 
 
 func rise() -> void:

@@ -252,7 +252,7 @@ func choose(key: String, loud := true) -> void:
 	if loud:
 		var fl: Array = FLOURISH[key]
 		(_cast[key] as Figure).act(fl[0], fl[1], fl[1])
-		_sounds.ear({"oathwarden": "swing_heavy", "ruinscribe": "buff", "thornwright": "cast_arrow", "lanternkeeper": "heal", "ashrunner": "swing", "chainbound": "swing_heavy"}[key], -10.0)
+		_sounds.ear({"oathwarden": "threshold", "ruinscribe": "clause", "thornwright": "thornwright_loose_", "lanternkeeper": "lantern_light", "ashrunner": "ashrunner_cross", "chainbound": "break_the_seal"}[key], -10.0)
 	_card(key)
 
 
@@ -482,7 +482,7 @@ func open_settings(back: Callable) -> void:
 	_clear()
 	_shade(0.55)
 	var box := _panel()
-	var v := _column(20)
+	var v := _column(16)
 	v.custom_minimum_size.x = 780
 	box.add_child(v)
 	v.add_child(_label("Settings", 60, Look.IVORY, Look.title))
@@ -520,8 +520,17 @@ func open_settings(back: Callable) -> void:
 		Settings.fullscreen = i == 0
 		apply_settings())
 	v.add_child(_row("Screen", f))
-	v.add_child(_button("Change keys", func() -> void: open_keys(back)))
-	v.add_child(_button("Show the controls again next match", func() -> void: Settings.taught = false))
+	var n := OptionButton.new()
+	n.add_item("Hidden")
+	n.add_item("Shown in the corner")
+	n.select(1 if Settings.frames else 0)
+	n.item_selected.connect(func(i: int) -> void: Settings.frames = i == 1)
+	v.add_child(_row("Frame rate", n))
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 14)
+	pair.add_child(_button("Change keys", func() -> void: open_keys(back)))
+	pair.add_child(_button("Teach me the controls again", func() -> void: Settings.taught = false))
+	v.add_child(pair)
 	v.add_child(_button("Done", func() -> void:
 		Settings.save_file()
 		back.call()))
@@ -603,8 +612,8 @@ func open_results(won: bool) -> void:
 		var x := art.size.x / 2
 		var mid := art.size.y / 2
 		if stats[0]:
-			art.draw_rect(Rect2(Vector2.ZERO, art.size), Color(0.02, 0.03, 0.04, 0.5))
-			Hud.board(art, Vector2(x, mid - 10), w, me)
+			art.draw_rect(Rect2(Vector2.ZERO, art.size), Color(0.02, 0.03, 0.04, 0.62))
+			Report.draw(art, Vector2(x, mid + 14), w, me, watched)
 		else:
 			var dark := Color(0.02, 0.03, 0.04, 0.78)
 			var low := art.size.y
@@ -617,14 +626,15 @@ func open_results(won: bool) -> void:
 				var at := Vector2(x + (i - 1) * 400, art.size.y - 258)
 				Look.text(art, Look.title, at, u.label, 50, Look.GOLD if u == me else Look.IVORY, 1)
 				Look.text(art, Look.bold, at + Vector2(0, 48), deeds[u.id], 31, Look.side(u.team), 1)
-		Look.text(art, Look.title, Vector2(x, 150), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 120, Look.GOLD if won or watched else Look.RUIN, 1)
-		Look.text(art, Look.body, Vector2(x, art.size.y - 156), ("Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60]) + ("" if tally == "" else "     %s: %s" % [me.label, tally]), 28, Look.IVORY, 1))
+		Look.text(art, Look.title, Vector2(x, 118 if stats[0] else 150), ("Oath wins" if w.winner == 0 else "Ruin wins") if watched else ("Victory" if won else "Defeat"), 88 if stats[0] else 120, Look.GOLD if won or watched else Look.RUIN, 1)
+		Look.text(art, Look.body, Vector2(x, 160 if stats[0] else art.size.y - 156), ("Match length %d:%02d" % [int(w.time) / 60, int(w.time) % 60]) + ("" if tally == "" else "     %s: %s" % [me.label, tally]), 28, Look.IVORY, 1))
 	_page.add_child(art)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	row.add_child(_button("Watch another", watch_match, 320) if watched else _button("Play again", start_match, 320))
-	row.add_child(_button("Scoreboard", func() -> void:
+	row.add_child(_button("Match story", func() -> void:
 		stats[0] = not stats[0]
+		(row.get_child(1) as Button).text = "The winners" if stats[0] else "Match story"
 		art.queue_redraw(), 320))
 	row.add_child(_button("Main menu", open_menu, 320))
 	_page.add_child(row)

@@ -97,6 +97,7 @@ func _draw() -> void:
 			c = Color(0.5, 1.0, 0.55)
 		Look.text(self, Look.bold, p, ("+" if n.has("heal") else "") + str(roundi(n.amount)), size, Color(c, clampf((0.95 - k) * 4.0, 0.0, 1.0)), 1)
 	if battle.me.alive:
+		_way()
 		_crosshair()
 
 
@@ -159,6 +160,35 @@ func _bar(u: Unit, at: Vector2, k: float) -> void:
 				draw_circle(at + Vector2((i - 1) * 16, 14 * k), 5 * k, Battle.HUE.thornwright)
 		elif u.inscribed_t > 0.0:
 			draw_circle(at + Vector2(0, 14 * k), 6 * k, Battle.HUE.ruinscribe)
+
+
+## A small mark over whatever the goal line speaks of. When that is out of sight it
+## waits at the edge of the screen, on the side to turn to.
+func _way() -> void:
+	var goal := battle.hud.goal_at if battle.hud else Vector2.INF
+	if goal == Vector2.INF:
+		return
+	var far := battle.me.pos.distance_to(goal)
+	if far < 12.0:
+		return
+	var cam := battle.camera
+	var at := Vector3(goal.x, 6.5, goal.y)
+	var k := Settings.hud
+	var room := Rect2(Vector2(110, 190) * k, size - Vector2(220, 520) * k)
+	var spot := cam.unproject_position(at)
+	var behind := cam.is_position_behind(at)
+	if behind or not room.has_point(spot):
+		var to := cam.global_transform.affine_inverse() * at
+		var way := Vector2(to.x, 0.0 if absf(to.x) > 0.5 else 1.0).normalized() if behind else (spot - room.get_center()).normalized()
+		var mid := room.get_center()
+		var reach := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.001), room.size.y * 0.5 / maxf(absf(way.y), 0.001))
+		spot = mid + way * reach
+		var side := way.orthogonal()
+		draw_colored_polygon(PackedVector2Array([spot + way * 34 * k, spot + way * 20 * k + side * 10 * k, spot + way * 20 * k - side * 10 * k]), Look.GOLD)
+	var d := 13.0 * k
+	draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -d - 4), spot + Vector2(d + 2, 0), spot + Vector2(0, d + 4), spot + Vector2(-d - 2, 0)]), Look.INK)
+	draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -d), spot + Vector2(d - 2, 0), spot + Vector2(0, d), spot + Vector2(-d + 2, 0)]), Look.GOLD)
+	Look.text(self, Look.bold, spot + Vector2(0, 40 * k), "%d m" % roundi(far), int(21 * k), Look.IVORY, 1)
 
 
 func _crosshair() -> void:

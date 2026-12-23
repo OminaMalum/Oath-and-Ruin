@@ -64,6 +64,11 @@ func _run() -> void:
 		o.page = ""
 	elif o.page == "results":
 		main.open_results(true)
+	elif o.page == "story":
+		main.open_results(true)
+		for b2: Button in main.find_children("*", "Button", true, false):
+			if b2.text == "Match story":
+				b2.pressed.emit()
 	elif o.page == "struck":
 		# Somebody lands the ability named by `until` right on the player.
 		for c in b.world.champions:

@@ -102,6 +102,7 @@ func _ready() -> void:
 	sounds.loop("amb_wind", -20.0)
 	_leaves()
 	fx.warm()
+	Sounds.warm(world.champions.map(func(u: Unit) -> String: return u.key))
 	var fallen := EmberView.new()
 	fallen.battle = self
 	add_child(fallen)
@@ -706,7 +707,6 @@ func _on_event(what: String, d: Dictionary) -> void:
 			fx.burst(b, HUE.ruinscribe, 26, 4.0, 0.14, 0.6, Vector3.UP, 180.0, -1.0)
 			fx.beam(a, b, 0.5, HUE.ruinscribe, 0.35)
 			fx.ring(b, 2.2, HUE.ruinscribe)
-			sounds.at("dash", v.position, -4.0, 1.25)
 		"swing":
 			_swing(d.unit, d.to)
 		"drag":
@@ -730,9 +730,11 @@ func _on_event(what: String, d: Dictionary) -> void:
 			var v: UnitView = views[d.unit.id]
 			fx.burst(v.chest(), HUE.ruinscribe, 30, 7.0, 0.16, 0.6)
 			fx.ring(v.position, 2.4, HUE.ruinscribe)
+			sounds.at("clause", v.position, -4.0)
 		"seam":
 			var v: UnitView = views[d.unit.id]
 			fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 16, 7.0, 0.1, 0.4)
+			sounds.at("seam", v.position, -6.0)
 		"slip":
 			var v: UnitView = views[d.unit.id]
 			var way := Vector3(d.way.x, 0, d.way.y)
@@ -867,6 +869,14 @@ func _slow_finish() -> void:
 func _on_begin(u: Unit, a: Ability) -> void:
 	var v: UnitView = views[u.id]
 	v.begin(a)
+	sounds.cue(Cues.BEGIN.get(a.id, []), v.position)
+	var third := a.tag == "third_swing" and u.swing == 3
+	var air := Cues.swing(a.id, third or (a.id == "pactlash" and u.keen_t > 0.0))
+	if air:
+		# The blade is heard coming, so the loudest of it is the moment it lands.
+		get_tree().create_timer(maxf(a.windup - float(air[2]), 0.0), false).timeout.connect(func() -> void:
+			if u.alive and u.acting == a:
+				sounds.at(air[0], v.position, air[1], air[3] if air.size() > 3 else 1.0, 0.04))
 	var hue: Color = HUE.get(u.key, Color.WHITE)
 	if a.windup >= 0.35 and u.is_champion():
 		# A long windup gathers light in the hand: the warning an enemy reads.
@@ -893,45 +903,32 @@ func _on_begin(u: Unit, a: Ability) -> void:
 		t.tween_interval(a.windup * 0.3)
 		t.tween_property(Fx.mat(seal), "shader_parameter/fade", 0.0, 0.18)
 		t.tween_callback(seal.queue_free)
-	match a.id:
-		"heartseeker":
-			sounds.at("cast_arrow", v.position, -4.0, 0.6)
-		"thornstorm", "unmaking_word", "last_door":
-			sounds.at("ward_rise", v.position, -4.0)
-		"colossus_slam":
-			sounds.at("cast_heavy", v.position, -2.0, 0.6)
 
 
 func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 	var v: UnitView = views[u.id]
 	v.release(a)
+	sounds.cue(Cues.RELEASE.get(a.id, []), v.position)
 	var hue: Color = HUE.get(u.key, Color.WHITE)
 	var yaw := atan2(-dir.x, -dir.y)
 	var chest := v.chest()
 	var own := u == me
 	match a.id:
 		"doorsteel":
-			sounds.at("swing_heavy", v.position, -4.0, 0.72 if big else 0.85)
 			if big:
 				var p := v.position + Vector3(dir.x, 0, dir.y) * 2.3
 				fx.shatter(p, 0.9, Color(1.0, 0.55, 0.22), yaw, true)
-				sounds.at("area_land", p, -5.0, 0.9)
 				if own:
 					shake(0.45)
 			if own:
 				kick([Vector2(0.9, 0.0), Vector2(-0.9, 0.1), Vector2(0.0, -1.3)][u.swing - 1])
-		"twin_knives":
-			sounds.at("swing", v.position, -7.0, 1.35)
 		"ember_knife":
-			sounds.at("cast_arrow", v.position, -4.0, 1.3)
 			fx.flash(v.muzzle(), Color(1.0, 0.55, 0.25), 1.6, 4.0, 0.14)
 		"cinder_dash", "last_debt":
 			fx.dust(v.position + Vector3(0, 0.2, 0), 16, 1.4, 3.5)
 			_trail(v, Color(1.0, 0.45, 0.18))
-			sounds.at("dash", v.position, -2.0, 1.2 if a.id == "cinder_dash" else 0.75)
 			if a.id == "last_debt":
 				fx.flash(chest, hue, 1.8, 5.0, 0.2)
-				sounds.at("cast_heavy", v.position, -2.0, 1.3)
 				if own:
 					shake(0.4)
 		"clear_the_hall":
@@ -945,24 +942,18 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 				fx.dust(v.position + way * a.reach * 0.75, 7, 1.7, 4.5)
 				fx.burst(v.position + way * a.reach * 0.7 + Vector3(0, 0.4, 0), hue, 8, 10.0, 0.10, 0.4, way + Vector3(0, 0.25, 0), 25.0)
 			fx.flash(v.position + Vector3(dir.x * 2.5, 1.0, dir.y * 2.5), hue, 4.0, 8.0)
-			sounds.at("swing_heavy", v.position, 0.0, 0.6)
-			sounds.at("cast_heavy", v.position, -3.0, 0.8)
 			if own:
 				shake(0.55)
 				kick(Vector2(2.2, 0.2))
 		"soldier_hit":
 			fx.slash(v.position + Vector3(0, 1.05, 0), yaw, a.reach, 100.0, Color(0.9, 0.88, 0.8, 0.5), 0.2)
-			sounds.at("swing", v.position, -16.0, 1.2)
 		"breach":
 			fx.scar(v.position + Vector3(dir.x, 0, dir.y) * 0.6, 1.5, Color(1.0, 0.55, 0.22), yaw)
 			fx.dust(v.position + Vector3(0, 0.2, 0), 20, 1.7, 4.5)
 			_trail(v, hue)
-			sounds.at("dash", v.position, -3.0, 0.8)
 		"hunters_roll":
 			fx.dust(v.position + Vector3(0, 0.2, 0), 10, 1.0, 2.5)
-			sounds.at("dash", v.position, -6.0, 1.1)
 		"longbow", "heartseeker", "thornstorm":
-			sounds.at("cast_arrow", v.position, -3.0, 0.85 if a.id != "longbow" else 1.0)
 			fx.burst(v.muzzle(), hue, 6 if a.basic else 18, 3.0, 0.07, 0.25, Vector3(dir.x, 0.1, dir.y), 30.0)
 			if a.id == "heartseeker":
 				fx.flash(chest, hue, 3.0, 5.0)
@@ -973,24 +964,17 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 					var h := v.muzzle()
 					fx.beam(h, h + Vector3(dir.x * 3.0 + i * 0.3 - 0.6, 11.0, dir.y * 3.0), 0.1, hue, 0.4)
 		"tower_shot":
-			sounds.at("tower_shot", v.position, 0.0)
 			fx.flash(v.muzzle(), Figure.GLOW[u.team], 3.0, 7.0)
-		"acolyte_bolt":
-			sounds.at("cast_bolt", v.position, -16.0, 0.8)
 		"arcane_bolt":
-			sounds.at("cast_bolt", v.position, -5.0)
 			fx.flash(v.muzzle(), hue, 1.4, 3.5, 0.14)
 		"unmaking_lance":
-			sounds.at("cast_heavy", v.position, -2.0, 1.4)
 			fx.flash(v.muzzle(), hue, 5.0, 8.0, 0.3)
 			fx.burst(v.muzzle(), hue, 24, 6.0, 0.12, 0.4, Vector3(dir.x, 0, dir.y), 40.0)
 			if own:
 				shake(0.35)
 		"wick_spark":
-			sounds.at("cast_bolt", v.position, -6.0, 0.85)
 			fx.flash(v.muzzle(), hue, 1.4, 3.5, 0.14)
 		"searing_light":
-			sounds.at("cast_heavy", v.position, -4.0, 1.2)
 			fx.flash(v.muzzle(), hue, 4.0, 7.0, 0.3)
 			fx.burst(v.muzzle(), hue, 20, 5.0, 0.12, 0.4, Vector3(dir.x, 0.2, dir.y), 50.0)
 		"pactlash":
@@ -1011,17 +995,10 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			c.left = 0.27
 			add_child(c)
 			fx.slash(v.position + Vector3(0, 1.1, 0), yaw, a.reach, a.arc * (1.3 if big else 1.0), Color(hue, 0.30 if big else 0.16), 0.26 if big else 0.18, back)
-			sounds.at("chain_lash", v.position, -3.0 if big else -6.0, 0.85 if big else 1.0)
 			if big:
 				fx.flash(v.position + Vector3(dir.x * 3.0, 1.1, dir.y * 3.0), hue, 3.0, 6.0)
 		"debt_collector":
-			sounds.at("chain_throw", v.position, -2.0)
 			fx.flash(v.muzzle(), hue, 2.0, 4.0, 0.14)
-		"covenant_severed":
-			sounds.at("cast_heavy", v.position, -3.0, 0.8)
-			sounds.at("chain_pull", v.position, -3.0, 0.7)
-		"binding_glyph", "bramble", "lantern_light":
-			sounds.at("cast_bolt", v.position, -6.0, 0.7)
 	if own and a.basic:
 		_punch = maxf(_punch, 0.5)
 	if own and KICK.has(a.id):
@@ -1056,8 +1033,6 @@ func _swing(u: Unit, to: Vector2) -> void:
 	v.leap(maxf(u.pos.distance_to(to) / u.dash_speed, 0.05), 2.4)
 	fx.dust(v.position + Vector3(0, 0.2, 0), 14, 1.2, 3.0)
 	_trail(v, HUE[u.key])
-	sounds.at("chain_throw", v.position, -3.0, 1.2)
-	sounds.at("dash", v.position, -5.0, 0.9)
 
 
 ## The chain stays on a body for as long as it is being pulled.
@@ -1097,6 +1072,8 @@ func _on_burst(z: World.Zone) -> void:
 	var at := Vector3(z.pos.x, 0.05, z.pos.y)
 	var hue: Color = HUE.get(world.unit(z.owner).key if world.unit(z.owner) else "", Color.WHITE)
 	var near := me.pos.distance_to(z.pos)
+	if a.id != "lantern_light" or z.strikes == a.strikes - 1:
+		sounds.cue(Cues.LAND.get(a.id, []), at)
 	if z.strikes > 0 and a.heal <= 0.0 and _zones.has(z.id):
 		# The warning refills for the next burst.
 		var m: MeshInstance3D = _zones[z.id]
@@ -1107,7 +1084,6 @@ func _on_burst(z: World.Zone) -> void:
 			fx.spikes(at, a.radius, Color(0.42, 0.22, 0.78), 9, 0.35, 1.7, true)
 			fx.burst(at, hue, 34, 7.0, 0.14, 0.6, Vector3.UP, 40.0, 5.0)
 			fx.flash(at + Vector3(0, 1, 0), hue, 5.0, 8.0, 0.3)
-			sounds.at("area_land", at, -3.0)
 		"unmaking_word":
 			fx.ring(at, a.radius * 1.2, hue, 0.7)
 			fx.ring(at, a.radius * 0.7, hue.lightened(0.4), 0.45)
@@ -1115,8 +1091,6 @@ func _on_burst(z: World.Zone) -> void:
 			fx.beam(at + Vector3(0.2, 15, 0), at, 2.2, hue, 0.7)
 			fx.burst(at, hue, 70, 13.0, 0.22, 0.9, Vector3.UP, 60.0, 7.0)
 			fx.flash(at + Vector3(0, 2, 0), hue, 6.0, 13.0, 0.4)
-			sounds.at("area_land", at, 4.0, 0.6)
-			sounds.at("cast_heavy", at, 2.0, 0.6)
 			shake(0.85, at)
 		"lantern_light":
 			# The first pulse lights the lantern; the rest keep it burning.
@@ -1124,7 +1098,6 @@ func _on_burst(z: World.Zone) -> void:
 				var lit := _light_circle(at, a.radius, hue, 0.42 * a.strikes)
 				if a.tag == "follow":
 					_carry(lit, z)
-				sounds.at("heal", at, -5.0)
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.burst(at + Vector3(0, 0.2, 0), hue, 14, 3.0, 0.1, 0.8, Vector3.UP, 60.0, -2.0)
 		"covenant_severed":
@@ -1142,14 +1115,11 @@ func _on_burst(z: World.Zone) -> void:
 			fx.spikes(at, a.radius, Color(0.20, 0.19, 0.22), 16, 0.7, 0.9)
 			fx.burst(at, hue, 60, 10.0, 0.18, 0.8, Vector3.UP, 60.0, 7.0)
 			fx.flash(at + Vector3(0, 1.5, 0), hue, 8.0, 13.0, 0.5)
-			sounds.at("area_land", at, 2.0, 0.75)
-			sounds.at("chain_pull", at, 3.0, 0.8)
 			shake(0.7, at)
 		"bramble":
 			fx.briars(at, a.radius, Color(0.40, 0.33, 0.15), 24, a.linger)
 			fx.dust(at, 16, 1.4, 3.0)
 			fx.burst(at, hue, 16, 5.0, 0.08, 0.5, Vector3.UP, 50.0)
-			sounds.at("area_land", at, -4.0, 1.25)
 		"thornstorm":
 			for i in 13:
 				var k := i * 2.399 + z.strikes
@@ -1158,14 +1128,11 @@ func _on_burst(z: World.Zone) -> void:
 				fx.beam(p + Vector3(-1.5, 9.0, 1.0), p, 0.09, hue, 0.28)
 			fx.spikes(at, a.radius, Color(0.30, 0.22, 0.10), 13, 0.5, 0.7)
 			fx.dust(at, 10, 1.4, 3.0)
-			sounds.at("hit_bolt", at, 0.0, 0.8)
-			sounds.at("cast_arrow", at, -4.0, 1.3)
 			shake(0.2, at)
 		_:
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.dust(at, 26, 2.2, 6.0)
 			fx.spikes(at, a.radius * 0.8, Color(0.30, 0.28, 0.27), 12, 0.3, 0.7)
-			sounds.at("hit_heavy", at, 2.0, 0.55)
 			shake(0.6 if near < 8.0 else 0.0, at)
 
 
@@ -1222,17 +1189,12 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		fx.beam(v.position + Vector3(0.1, 16, 0), v.position, 0.5, hue, 0.6)
 		fx.burst(v.position, hue, 70, 9.0, 0.13, 1.2, Vector3.UP, 80.0, -3.0)
 		fx.flash(v.chest(), hue, 4.0, 14.0, 0.7)
-		sounds.at("heal", v.position, 3.0, 0.8)
-		sounds.at("ward_rise", v.position, 0.0, 1.2)
-		sounds.at("cast_heavy", v.position, 0.0, 1.2)
 		shake(0.4, v.position)
 	elif a.id == "threshold":
 		var ahead := Vector3(u.facing().x, 0, u.facing().y)
 		var front := v.position + ahead * 1.5
 		fx.door(front, atan2(ahead.x, ahead.z), 1.3, hue)
 		fx.shatter(front, 0.5, hue)
-		sounds.at("area_land", front, -3.0, 1.15)
-		sounds.at("ward_rise", v.position, -4.0)
 		for f in world.champions:
 			if f.team == u.team and f.alive and f.pos.distance_to(u.pos) < a.radius:
 				fx.lift(views[f.id], hue)
@@ -1248,8 +1210,6 @@ func _on_nova(u: Unit, a: Ability) -> void:
 			var way := Vector3(sin(i * TAU / 8.0), 0, cos(i * TAU / 8.0))
 			fx.dust(v.position + way * a.radius * 0.8, 4, 1.4, 1.5)
 		fx.flash(v.position + Vector3(0, 0.4, 0), hue, 3.0, 10.0, 0.3)
-		sounds.at("cast_heavy", v.position, 3.0, 0.7)
-		sounds.at("area_land", v.position, 3.0, 0.7)
 		shake(0.9, v.position)
 	elif a.id == "break_the_seal":
 		# Two chains whip a full turn and draw in.
@@ -1265,18 +1225,14 @@ func _on_nova(u: Unit, a: Ability) -> void:
 			fx.slash(v.position + Vector3(0, 0.9 + side * 0.15, 0), v.figure.rotation.y + side * PI, a.radius, 200.0, hue, 0.36)
 		fx.dust(v.position, 24, 2.0, 5.0)
 		fx.flash(v.chest(), hue, 3.5, 8.0, 0.3)
-		sounds.at("chain_lash", v.position, -1.0, 0.75)
-		sounds.at("chain_pull", v.position, -2.0, 1.1)
 		if u == me:
 			shake(0.4)
 	elif a.id == "ash_veil":
 		fx.burst(v.position + Vector3(0, 0.6, 0), Color(0.20, 0.17, 0.18, 0.5), 34, 6.0, 1.7, 0.9, Vector3.UP, 95.0, -0.6, "dust")
 		fx.flash(v.chest(), Color(1.0, 0.45, 0.15), 4.0, 7.0, 0.3)
 		fx.burst(v.chest(), Color(1.0, 0.55, 0.25), 34, 6.0, 0.08, 0.8, Vector3.UP, 120.0, 1.0)
-		sounds.at("dash", v.position, -2.0, 0.7)
 	else:
 		fx.lift(v, hue, 40, 0.9)
-		sounds.at("buff", v.position, -3.0)
 		for f in world.champions:
 			if f != u and f.team == u.team and f.alive and f.pos.distance_to(u.pos) < a.radius:
 				fx.lift(views[f.id], hue)
@@ -1320,11 +1276,7 @@ func _on_hit(d: Dictionary) -> void:
 		fx.ring(v.position, 3.0, Color(1.0, 0.5, 0.25), 0.4)
 		fx.flash(at, Color(1.0, 0.5, 0.25), 2.6, 7.0, 0.22)
 	var loud := 0.0 if by == me or v.u == me else -9.0
-	match a.shape:
-		Ability.Shape.ARC, Ability.Shape.DASH:
-			sounds.at("hit_heavy" if heavy else "hit_melee", at, (-2.0 if by.is_champion() else -14.0) + loud)
-		Ability.Shape.BOLT:
-			sounds.at("hit_heavy" if heavy else "hit_bolt", at, (-3.0 if by.is_champion() else -13.0) + loud)
+	sounds.cue(Cues.hit(by, a, v.u), at, loud)
 	if v.u == me:
 		shake(clampf(float(d.amount) / me.max_hp * 4.0, 0.08, 0.7))
 

@@ -27,6 +27,8 @@ var _wound: ColorRect
 var _killer := ""
 var _tip := ""
 var _lesson := 0
+## Where the goal line points, or INF when it points nowhere.
+var goal_at := Vector2.INF
 var _lesson_t := 0.0
 
 
@@ -262,6 +264,8 @@ func _paint() -> void:
 		Look.text(_face, Look.title, Vector2(s.x / 2, s.y * 0.24), ("OATH WINS" if w.winner == 0 else "RUIN WINS") if battle.watcher else ("VICTORY" if won else "DEFEAT"), 170, Color(Look.GOLD if won else Look.RUIN, k), 1, false)
 		Look.text(_face, Look.body, Vector2(s.x / 2, s.y * 0.24 + 64), "%s Oathstone is broken" % _side(1 - w.winner) if battle.watcher else ("The enemy Oathstone is broken" if won else "Our Oathstone is broken"), 34, Color(Look.IVORY, k), 1)
 		return
+	if Settings.frames:
+		Look.text(_face, Look.bold, Vector2(26, 44), "%d frames a second" % roundi(Engine.get_frames_per_second()), 24, Look.IVORY)
 	_score(s)
 	if not w.practice:
 		_teams(s)
@@ -420,26 +424,35 @@ func _goal(_s: Vector2) -> void:
 	var w := battle.world
 	var foe := 1 - battle.me.team
 	var line := "Break the enemy Oathstone"
+	goal_at = w.cores[foe].pos
 	if w.towers[foe][0].alive:
 		line = "Walk with your soldiers and break the outer tower"
+		goal_at = w.towers[foe][0].pos
 	elif w.towers[foe][1].alive:
 		line = "Break the inner tower to open the Oathstone"
+		goal_at = w.towers[foe][1].pos
 	if w.time > World.CRACK_AT:
 		line = "The stones are cracking.  Ours %d%%  Theirs %d%%" % [ceili(w.cores[1 - foe].hp / w.cores[1 - foe].max_hp * 100.0), ceili(w.cores[foe].hp / w.cores[foe].max_hp * 100.0)]
 	elif w.marching:
 		line = "The Colossus marches for %s" % ("us. Walk with it" if w.marching.team == battle.me.team else "them. Stop it")
+		goal_at = w.marching.pos
 	elif w.rallied(battle.me.team):
 		line = "They are short a champion. Push with your soldiers now"
 	elif w.colossus:
 		line = "Break the Colossus and it marches for you" if battle.boss_near() else "The Bound Colossus is awake in the court"
+		goal_at = w.colossus.pos
 	elif w.ember == 2:
 		line = "An ember burns on the %s flank. Hold the ground to take it" % _flank()
+		goal_at = w.ember_spot
 	if battle.me.hp < battle.me.max_hp * 0.3 and battle.me.alive:
 		line = "You are badly hurt. Fall back, or press %s to return home" % Keys.label("recall")
+		goal_at = battle.me.home
 	if w.practice:
 		line = "Practice yard. Cooldowns run four times as fast"
+		goal_at = Vector2.INF
 	if battle.watcher:
 		line = "%s, %s" % [battle.me.label, "Oath" if battle.me.team == 0 else "Ruin"]
+		goal_at = Vector2.INF
 	var width := Look.width(Look.body, line, 25) + 66
 	Look.plate(_face, Rect2(26, 108, width, 48), Color(0.055, 0.07, 0.08, 0.72), Color(Look.GOLD, 0.35), 8)
 	var p := Vector2(50, 132)
