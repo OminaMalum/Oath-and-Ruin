@@ -460,7 +460,7 @@ func _see_through(eye: Vector3, focus: Vector3) -> void:
 			var axis := Vector2(v.position.x, v.position.z)
 			var lens := Vector2(eye.x, eye.z)
 			var on_line := Geometry2D.get_closest_point_to_segment(axis, lens, Vector2(focus.x, focus.z))
-			v.step_aside(live and (axis.distance_to(lens) < 3.6 or (on_line.distance_to(axis) < 1.5 and on_line.distance_to(Vector2(focus.x, focus.z)) > 0.9)))
+			v.step_aside(live and (axis.distance_to(lens) < (3.6 if u.alive else 2.6) or (on_line.distance_to(axis) < 1.5 and on_line.distance_to(Vector2(focus.x, focus.z)) > 0.9)))
 		if v.figure == null:
 			continue
 		var gap := v.position - focus
@@ -1409,6 +1409,13 @@ func _on_death(u: Unit, by: Unit) -> void:
 		var way := Vector3(u.pos.x - by.pos.x, 0, u.pos.y - by.pos.y).normalized()
 		var hard := {"oathwarden": 1.0, "chainbound": 0.7, "ashrunner": 0.45}.get(by.key, 0.35) as float
 		blow = way * lerpf(1.5, 6.5, hard) + Vector3(0, 5.0 * hard, 0) if not u.is_champion() else way * lerpf(2.0, 5.0, hard) + Vector3(0, 2.0 * hard, 0)
+	if by and u.kind == Unit.Kind.TOWER:
+		# Away from the player and a little to the side, so they see it go.
+		blow = Vector3(u.pos.x - me.pos.x, 0, u.pos.y - me.pos.y).normalized().rotated(Vector3.UP, 0.7 if u.pos.x < me.pos.x else -0.7)
+		v.came_down.connect(func(at: Vector3) -> void:
+			shake(1.0, at)
+			sounds.at("blow_heavy_", at, 4.0, 0.7)
+			sounds.at("colossus_slam", at, 2.0, 0.75), CONNECT_ONE_SHOT)
 	v.fall(blow)
 	if u.is_champion():
 		sounds.at("death_champion", v.position, 0.0, 0.9 if u.key == "oathwarden" else 1.1)

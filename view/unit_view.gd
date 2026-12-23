@@ -11,6 +11,8 @@ var figure: Figure
 var mine := false
 var fx: Fx
 var sounds: Sounds
+signal came_down(at: Vector3)  ## A falling tower has hit the ground.
+
 var turn := 0.0  ## The opening turns the champions to its camera.
 var _aside := false
 var height := 2.0
@@ -462,12 +464,14 @@ func fall(blow := Vector3.ZERO) -> void:
 	var top := position + Vector3(0, height * 0.6, 0)
 	fx.flash(top, Figure.GLOW[u.team], 8.0, 16.0, 0.8)
 	fx.burst(top, Figure.GLOW[u.team], 60, 14.0, 0.3, 1.4)
-	fx.dust(position + Vector3(0, 0.5, 0), 40, 3.4, 5.0)
 	var last := u.kind == Unit.Kind.CORE
+	step_aside(false)
+	if last:
+		fx.dust(position + Vector3(0, 0.5, 0), 40, 3.4, 5.0)
 	fx.add_child(Shards.make(position + _heart.position, Stage.gem(Figure.GLOW[u.team], 1.8), 34 if last else 16, 11.0 if last else 8.0, 1.0 if last else 0.6, 6.0 if last else 3.5))
 	fx.add_child(Shards.make(position + Vector3(0, height * 0.45, 0), Stage.rock(), 22, 6.0, 0.7, 6.0 if last else 3.5))
-	fx.ring(position, 9.0, Figure.GLOW[u.team], 0.8)
 	if u.kind == Unit.Kind.CORE:
+		fx.ring(position, 9.0, Figure.GLOW[u.team], 0.8)
 		# The match ends here, so the stone takes its time.
 		fx.beam(top + Vector3(0.2, 30, 0), top, 2.0, Figure.GLOW[u.team], 1.6)
 		for i in 5:
@@ -488,17 +492,13 @@ func fall(blow := Vector3.ZERO) -> void:
 		t.tween_property(_stone, "rotation:x", -0.12, 1.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(0.35)
 		t.chain().tween_callback(func() -> void: fx.dust(position + Vector3(0, 0.4, 0), 46, 4.2, 5.0))
 	if u.kind == Unit.Kind.TOWER:
-		var t := create_tween().set_parallel()
-		t.tween_property(_stone, "position:y", -6.4, 1.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		t.tween_property(_stone, "rotation:z", 0.16, 1.6).set_ease(Tween.EASE_IN)
-		for i in 4:
-			var r := MeshInstance3D.new()
-			r.mesh = Stage.piece("rubble_a" if i % 2 else "rubble_b")
-			r.position = Vector3(cos(i * 1.7) * 1.3, -1.0, sin(i * 1.7) * 1.3)
-			r.rotation.y = i * 1.1
-			r.scale = Vector3.ONE * 1.3
-			add_child(r)
-			r.create_tween().tween_property(r, "position:y", 0.0, 0.5).set_delay(0.9)
+		_stone.visible = false
+		var c := Collapse.new()
+		c.fx = fx
+		c.hue = Figure.GLOW[u.team]
+		c.way = Vector3(blow.x, 0, blow.z).normalized() if blow.length() > 0.1 else Vector3.RIGHT
+		c.landed = func() -> void: came_down.emit(position + c.way * 4.0)
+		add_child(c)
 
 
 func revive() -> void:

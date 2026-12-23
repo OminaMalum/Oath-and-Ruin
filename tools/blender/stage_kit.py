@@ -245,6 +245,21 @@ def tower():
     return p.finish(.4)
 
 
+def broken(src, name, lo=None, hi=None):
+    """A piece of a finished piece, cut on a slant: what stands or falls when it breaks."""
+    o = src.copy(); o.data = src.data.copy(); o.name = o.data.name = name; bpy.context.collection.objects.link(o)
+    bm = bmesh.new(); bm.from_mesh(o.data); uv = bm.loops.layers.uv.active
+    for cut, over in ((lo, False), (hi, True)):
+        if cut is None: continue
+        z, n = cut; g = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        r = bmesh.ops.bisect_plane(bm, geom=g, plane_co=(0, 0, z), plane_no=Vector(n).normalized(), clear_outer=over, clear_inner=not over)
+        edges = [e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+        for f in bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"]:
+            f.material_index = MATS.index("rubble"); f.smooth = False
+            for l in f.loops: l[uv].uv = (l.vert.co.x, l.vert.co.y)
+    bm.to_mesh(o.data); bm.free(); return o
+
+
 def crystal(name, r, h):
     p = Piece(name); bm = bmesh.new(); rows = []
     for k, z in ((.0, -h * .5), (.62, -h * .2), (1, h * .08), (.55, h * .32), (0, h * .5)):
@@ -323,7 +338,8 @@ wall("wall_high_a", 5.4, 0); wall("wall_high_b", 6.2, 2.0); wall("wall_high_c", 
 arch("arch_side", 3.0, 2.6, 1.6, 7.4, 1.2, 1.1); arch("arch_grand", 7.4, 4.6, 2.2, 15.5, 3.2, 1.7)
 column("column", .8, 5.4, False); column("column_broken", .8, 5.4, True)
 lancet_wall("nave", 18, 17, 3, 6); lancet_wall("facade", 15, 21, 3, 3, True); spire("spire", 26); bridge(); ridge("ridge_a", 1.3); ridge("ridge_b", 8.8)
-tower(); crystal("crystal", .55, 2.0); core(); crystal("heart", .8, 2.7); ruin("ruin", 4.8); font(); rubble_pile("rubble_a"); rubble_pile("rubble_b"); stairs(); plinth()
+t = tower(); broken(t, "tower_stump", hi=(1.9, (.4, .2, 1))); broken(t, "tower_mid", (1.9, (.4, .2, 1)), (4.6, (-.2, .3, 1))); broken(t, "tower_crown", lo=(4.6, (-.2, .3, 1)))
+crystal("crystal", .55, 2.0); core(); crystal("heart", .8, 2.7); ruin("ruin", 4.8); font(); rubble_pile("rubble_a"); rubble_pile("rubble_b"); stairs(); plinth()
 objs = [o for o in bpy.data.objects]
 for o in objs: o.select_set(True)
 out = os.path.abspath(f"{ROOT}/assets/stage/kit.glb"); os.makedirs(os.path.dirname(out), exist_ok=True)
