@@ -311,7 +311,15 @@ def oathwarden():
                 q = bm.faces.new((a[i], a[(i + 1) % 6], b[(i + 1) % 6], b[i])); q.material_index = 0 if i in (1, 4) else 1
         bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
-        q = f.add(me, "darksteel", smooth=20); q.data.materials.append(material("steel", (.66, .68, .72)))
+        q = f.add(me, "darksteel", smooth=20, color=(.215, .22, .245)); q.data.materials.append(material("steel", (.66, .68, .72)))
+        # The door's boards still show, and every debt it closed is cut into it.
+        for s in (1, -1):
+            for x in (-.052, .052): f.box((x, s * .031, .90), (.007, .006, 1.42), "darksteel", bevel=.002)
+            for i in range(13):
+                if i % 5 == 4:
+                    f.prism([(-.036, .70 + i * .026 - .10), (-.030, .70 + i * .026 - .106), (.036, .70 + i * .026 - .010), (.030, .70 + i * .026 - .002)], .004, "steel", M=Matrix.Translation((0, s * .031, 0)), color=(.62, .64, .68), bevel=0)
+                else:
+                    f.box((rnd.uniform(-.003, .003), s * .031, .70 + i * .026), (.060, .004, .0075), "steel", color=(.62, .64, .68), bevel=0)
         # Two hinge straps with their bolts, still on it.
         for z, h in ((.50, .050), (1.18, .046)):
             for s in (1, -1):
