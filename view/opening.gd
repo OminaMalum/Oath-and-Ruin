@@ -7,7 +7,7 @@ signal done
 
 ## From, to, look from, look to, seconds, title, line.
 const SHOTS := [
-	[Vector3(-7.5, 1.6, -52.0), Vector3(-5.0, 3.2, -55.5), Vector3(0, 4.6, -66), Vector3(0, 4.4, -66), 3.0, "Break their Oathstone", "Whoever breaks the other side's stone wins the match"],
+	[Vector3(6.6, 1.0, -51.5), Vector3(4.4, 2.0, -55.0), Vector3(0, 3.6, -66), Vector3(0, 3.9, -66), 3.0, "Break their Oathstone", "Whoever breaks the other side's stone wins the match"],
 	[Vector3(6.6, 5.4, 6.0), Vector3(3.6, 2.6, -4.0), Vector3(3.6, 6.4, -24), Vector3(5.2, 5.6, -24), 3.0, "Two towers stand in the way", "Walk behind your soldiers and the towers aim at them"],
 ]
 const FADE := 0.22
@@ -40,20 +40,21 @@ func _ready() -> void:
 func _shot_now() -> Array:
 	if _shot < SHOTS.size():
 		return SHOTS[_shot]
-	# The champion, from low in front, rising as the camera closes in.
+	# The champion turned to the camera, with the Oathstone and the road behind.
+	# The sun stands on this side, so nobody is filmed against the light.
 	var me := battle.me
 	var at := Vector3(me.pos.x, 0, me.pos.y)
-	var f := Vector3(me.facing().x, 0, me.facing().y)
+	var f := -Vector3(me.facing().x, 0, me.facing().y)
 	var r := Vector3(-f.z, 0, f.x)
 	var info: Dictionary = Kits.CHAMPIONS[me.key]
-	return [at + f * 4.4 - r * 1.2 + Vector3(0, 0.55, 0), at + f * 3.2 - r * 0.5 + Vector3(0, 1.1, 0), at + Vector3(0, 0.95, 0), at + Vector3(0, 1.05, 0), 3.2, info.title, info.line]
+	return [at + f * 5.2 + r * 1.5 + Vector3(0, 0.6, 0), at + f * 3.7 + r * 0.9 + Vector3(0, 1.15, 0), at + r * 0.7 + Vector3(0, 1.35, 0), at + r * 0.55 + Vector3(0, 1.3, 0), 3.2, info.title, info.line]
 
 
 ## A warm key from the front and the team's colour round the edge, as on a film set.
 func _light_hero() -> void:
 	var me := battle.me
 	var at := Vector3(me.pos.x, 0, me.pos.y)
-	var f := Vector3(me.facing().x, 0, me.facing().y)
+	var f := -Vector3(me.facing().x, 0, me.facing().y)
 	var r := Vector3(-f.z, 0, f.x)
 	for lamp: Array in [[f * 2.4 + r * 2.0 + Vector3(0, 2.9, 0), Color(1.0, 0.84, 0.64), 2.6, 4.6], [f * -0.9 - r * 0.9 + Vector3(0, 2.3, 0), Figure.GLOW[me.team], 5.0, 1.9], [f * -0.8 + r * 1.1 + Vector3(0, 1.6, 0), Color(1.0, 0.7, 0.4), 3.5, 1.9]]:
 		var l := OmniLight3D.new()
@@ -74,6 +75,7 @@ func _process(delta: float) -> void:
 			return
 		if _shot == SHOTS.size():
 			_light_hero()
+			_turn(PI)
 			battle.sounds.ear("flourish", -10.0)
 			battle.views[battle.me.id].figure.act(Main.FLOURISH[battle.me.key][0], Main.FLOURISH[battle.me.key][1], 0.5)
 	_place()
@@ -98,6 +100,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		finish()
 
 
+func _turn(by: float) -> void:
+	for c in battle.world.champions:
+		(battle.views[c.id] as UnitView).turn = by
+
+
 func _rings(on: bool) -> void:
 	for c in battle.world.champions:
 		(battle.views[c.id] as UnitView).show_ring(on)
@@ -106,6 +113,7 @@ func _rings(on: bool) -> void:
 func finish() -> void:
 	battle.hud.visible = true
 	_rings(true)
+	_turn(0.0)
 	battle.camera.make_current()
 	done.emit()
 	queue_free()

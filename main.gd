@@ -558,7 +558,7 @@ func open_keys(back: Callable) -> void:
 		b.changed.connect(func() -> void: open_keys(back))
 		var r := _row(Keys.NAMES[action], b)
 		grid.add_child(r)
-	v.add_child(_button("Put the first keys back", func() -> void:
+	v.add_child(_button("Reset all keys", func() -> void:
 		Keys.codes = Keys.DEFAULTS.duplicate()
 		Keys.apply()
 		open_keys(back)))

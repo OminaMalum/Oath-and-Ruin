@@ -11,6 +11,7 @@ var figure: Figure
 var mine := false
 var fx: Fx
 var sounds: Sounds
+var turn := 0.0  ## The opening turns the champions to its camera.
 var _aside := false
 var height := 2.0
 
@@ -150,7 +151,7 @@ func tick(alpha: float, delta: float) -> void:
 	if moved.length() < 40.0:
 		_vel = _vel.lerp(moved, 1.0 - exp(-14.0 * delta))
 	_yaw = lerp_angle(_yaw, u.yaw, 1.0 - exp((-30.0 if mine else -13.0) * delta))
-	figure.rotation.y = _yaw
+	figure.rotation.y = _yaw + turn
 	# World velocity into the figure's right and forward.
 	var fwd := Vector2(-sin(_yaw), -cos(_yaw))
 	var right := Vector2(-fwd.y, fwd.x)

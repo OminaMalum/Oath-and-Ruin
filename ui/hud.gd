@@ -276,7 +276,7 @@ func _paint() -> void:
 	if not w.practice:
 		_teams(s)
 	_feed_lines(s)
-	if battle.me.alive and (s.x > 1800.0 or not battle.boss_near()):
+	if battle.me.alive and (s.x > 1800.0 or not battle.boss_near()) and not Input.is_action_pressed("board"):
 		_goal(s)
 	_boss(s)
 	_bar(s)
@@ -583,7 +583,7 @@ func _band(r: Rect2, a: float) -> void:
 
 
 func _banner(s: Vector2) -> void:
-	if _call.t > _call["for"] or not battle.me.alive:
+	if _call.t > _call["for"] or not battle.me.alive or Input.is_action_pressed("board"):
 		return
 	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
 	var top := 186.0 if battle.boss_near() else 196.0
