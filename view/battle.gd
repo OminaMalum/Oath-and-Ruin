@@ -398,15 +398,15 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 		out -= 0.1
 	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-5.0 * delta))
 	var pivot := focus + Vector3(0, PIVOT.y + 0.4 * _close, 0) + turn * Vector3(_side, 0, 0)
-	# The arm shortens for a wall. What still gets between while it moves
-	# opens up instead (step_aside.gdshaderinc).
+	# The arm shortens for a wall, but never so far that you lose sight of
+	# yourself. A wall still in the way then goes (step_aside.gdshaderinc).
 	if _over < 0.0 and not opening:
 		arm = _clear_arm(pivot, tilt.z, arm)
 	_arm = arm if _snap else lerpf(_arm, arm, 1.0 - exp((-14.0 if arm < _arm else -2.5) * delta))
 	_snap = false
 	var pos := pivot + tilt.z * _arm
 	pos.y = maxf(pos.y, 0.35 + Stage.rise(pos.x, pos.z))
-	var deep := clampf(0.4 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
+	var deep := clampf(0.1 - Field.clearance(Vector2(pos.x, pos.z)), 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("hero", Vector4(focus.x, focus.y + 1.2, focus.z, 1.0 + deep if _over < 0.0 and not opening else 0.0))
 	_see_through(pos, focus)
 	_shake = maxf(0.0, _shake - delta * 2.6)
@@ -439,7 +439,7 @@ func _see_through(eye: Vector3, focus: Vector3) -> void:
 			if flat.length() < 5.0 and flat.normalized().dot(ahead) > 0.55:
 				near = 1.0
 		if u == me:
-			v.figure.ghost(live and me.alive and _arm < 1.7)
+			v.figure.ghost(live and me.alive and _arm < 1.1)
 			continue
 		var body := v.position + Vector3(0, minf(v.height, 2.2) * 0.5, 0) - eye
 		var share := clampf(body.dot(to) / to.length_squared(), 0.0, 1.0)
@@ -456,7 +456,7 @@ func _clear_arm(pivot: Vector3, back: Vector3, want: float) -> float:
 		if p.y > 5.5:
 			return want
 		if Field.clearance(Vector2(p.x, p.z)) < 0.22:
-			return maxf(far - 0.15, 2.0)
+			return maxf(far - 0.2, 3.4)
 		far += 0.15
 	return want
 

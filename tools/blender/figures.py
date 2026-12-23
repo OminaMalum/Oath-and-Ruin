@@ -617,15 +617,23 @@ def thornwright():
     # Held in the left hand, limbs up and down when the arm points at a target.
     h = fist(f, 1, "l")
     weapon(f, "Weapon", "hand_l", h, bow, aim=(0, -1, 0), roll=rad(90))
+    # Each limb bends on a bone of its own, more toward the tip.
+    limbs = [f.chain("limb" + n, "hand_l", [h + Vector((0, k * .08, 0)), h + Vector((0, k * .40, 0))])[0] for n, k in (("u", -1), ("d", 1))]
+    for o in f.gear:
+        if o.get("part") != "Weapon": continue
+        both = [o.vertex_groups.new(name=n) for n in limbs]; hold = o.vertex_groups["hand_l"]
+        for v in o.data.vertices:
+            d = v.co.y - h.y; w = max(0, min(1, (abs(d) - .08) / .50))
+            both[0 if d < 0 else 1].add([v.index], w, "REPLACE"); hold.add([v.index], 1 - w, "REPLACE")
     # The string lives on its own bone so a draw can bend it.
     top, bot = Vector((h.x - .06, h.y - .72, h.z)), Vector((h.x - .06, h.y + .72, h.z))
     mid = (top + bot) / 2
     nm = f.chain("string", "hand_l", [mid, mid + Vector((-.08, 0, 0))])[0]
     o = f.tube([top, top.lerp(mid, .5), mid, bot.lerp(mid, .5), bot], .0035, "string", seg=5)
     o["part"] = "Weapon"
-    gs, gh = o.vertex_groups.new(name=nm), o.vertex_groups.new(name="hand_l")
+    gs, ends = o.vertex_groups.new(name=nm), [o.vertex_groups.new(name=n) for n in limbs]
     for v in o.data.vertices:
-        w = max(0, 1 - abs(v.co.y - mid.y) / .72); gs.add([v.index], w, "REPLACE"); gh.add([v.index], 1 - w, "REPLACE")
+        d = v.co.y - mid.y; w = max(0, 1 - abs(d) / .72); gs.add([v.index], w, "REPLACE"); ends[0 if d < 0 else 1].add([v.index], 1 - w, "REPLACE")
     n = len(f.gear)
     f.tube([(0, 0, 0), (0, 0, .74)], .0055, "wood", nm, seg=6)
     f.loft([(.72, 0, 0, .014, .006), (.735, 0, 0, .016, .006), (.80, 0, 0, .001, .001)], "steel", nm, seg=4)

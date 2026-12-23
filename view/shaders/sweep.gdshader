@@ -6,7 +6,7 @@ uniform sampler2D brush : repeat_enable;
 void fragment() {
 	float age = UV.x;
 	// Full width at the blade, then it closes on the line the tip drew.
-	float low = mix(0.30, 0.97, pow(clamp(age, 0.0, 1.0), 0.6));
+	float low = mix(0.10, 0.96, pow(clamp(age, 0.0, 1.0), 0.45));
 	float across = smoothstep(low, low + 0.30, UV.y);
 	float streaks = texture(brush, vec2(age * 0.25, UV.y * 2.3)).r;
 	float fine = texture(brush, vec2(age * 0.5 + 0.3, UV.y * 6.1)).r;

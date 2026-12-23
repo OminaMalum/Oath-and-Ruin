@@ -25,7 +25,7 @@ static func make(points: Callable, hue: Color, windup: float) -> Sweep:
 	var m := Fx.shader("sweep")
 	m.set_shader_parameter("tint", hue)
 	if windup < 0.2:
-		s.life = 0.24
+		s.life = 0.15
 		s.left = windup + 0.2
 	s.material_override = m
 	return s
@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 		return
 	if left > 0.0 and ends.is_valid():
 		var e: Array = ends.call()
-		if _path.is_empty() or (_path[-1][1] as Vector3).distance_squared_to(e[1]) > 0.0004:
+		if _path.is_empty() or (_path[-1][1] as Vector3).distance_squared_to(e[1]) > 0.0001:
 			_path.append([e[0], e[1], 0.0, e[2], delta])
 	elif _path.is_empty():
 		queue_free()
@@ -50,16 +50,20 @@ func _process(delta: float) -> void:
 	_sheet.clear_surfaces()
 	if _path.size() < 3:
 		return
+	# Only a moving edge leaves light, and what it leaves stays joined to the
+	# blade while the arm slows down.
+	var quick: Array[float] = [0.0]
+	for i in range(1, _path.size()):
+		var fast := smoothstep(5.0, 13.0, (_path[i][1] as Vector3).distance_to(_path[i - 1][1]) / maxf(_path[i][4], 0.001))
+		quick.append(maxf(fast, quick[-1] * 0.88))
 	_sheet.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in range(_path.size() - 1, 0, -1):
 		var b: Array = _path[i]
 		var c: Array = _path[i - 1]
-		# Only a moving edge leaves light.
-		var quick := smoothstep(5.0, 13.0, (b[1] as Vector3).distance_to(c[1]) / maxf(b[4], 0.001))
 		for n in FINE:
 			var k := float(n) / FINE
 			for side in 2:
-				_sheet.surface_set_color(Color(1, 1, 1, quick))
+				_sheet.surface_set_color(Color(1, 1, 1, lerpf(quick[i], quick[i - 1], k)))
 				_sheet.surface_set_uv(Vector2(lerpf(b[2], c[2], k) / life, side))
 				_sheet.surface_add_vertex(_curve(i, side, k))
 	_sheet.surface_end()

@@ -92,20 +92,21 @@ static func leaf(cut: String, low: Color, high: Color, tall: float, sway := 0.12
 	return _mats[id]
 
 
-static func _plain(file: String, tint := Color.WHITE, metal := 0.0, rough := 0.9) -> StandardMaterial3D:
+static func _plain(file: String, tint := Color.WHITE, metal := 0.0, rough := 0.9) -> ShaderMaterial:
 	var id := file + tint.to_html()
 	if not _mats.has(id):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = tex(file)
-		m.albedo_color = tint
-		m.metallic = metal
-		m.roughness = rough
+		var m := ShaderMaterial.new()
+		m.shader = load("res://view/shaders/plain.gdshader")
+		m.set_shader_parameter("albedo", tex(file))
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("metal", metal)
+		m.set_shader_parameter("rough", rough)
 		_mats[id] = m
 	return _mats[id]
 
 
 ## Bare broken stone, for pieces too small and too new to carry moss.
-static func rock() -> StandardMaterial3D:
+static func rock() -> ShaderMaterial:
 	return _plain("rubble.jpg", Color(0.78, 0.76, 0.72))
 
 
@@ -220,9 +221,18 @@ func _flush() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = piece(name)
+		# Walls and columns know their size, so one in the way can go as a whole.
+		var whole := name.begins_with("wall") or name.begins_with("column") or name.begins_with("arch") or name == "plinth"
+		var gate: float = {"arch_side": 3.0, "arch_grand": 7.4}.get(name, 0.0)
+		mm.use_custom_data = whole
+		mm.use_colors = whole
 		mm.instance_count = list.size()
+		var box := mm.mesh.get_aabb()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+			if whole:
+				mm.set_instance_custom_data(i, Color(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z), box.end.y, 1.0 + gate))
+				mm.set_instance_color(i, Color.WHITE)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		var small := name.begins_with("Grass") or name.begins_with("Pebble") or name.begins_with("Flower") or name.begins_with("Plant") or name.begins_with("Mush") or name.begins_with("Fern")

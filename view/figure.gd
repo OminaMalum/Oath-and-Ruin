@@ -105,7 +105,7 @@ func _dress(m: MeshInstance3D) -> void:
 
 
 ## Where each weapon starts and ends, measured along the grip of a hand.
-const BLADE := {"oathwarden": [["hand_r", 0.45, 1.74]], "ashrunner": [["hand_r", 0.20, 1.02], ["hand_l", 0.20, 1.02]],
+const BLADE := {"oathwarden": [["hand_r", 0.45, 1.74]], "ashrunner": [["hand_r", 0.10, 0.66], ["hand_l", 0.10, 0.66]],
 	"ruinscribe": [["hand_r", 0.55, 1.05]], "lanternkeeper": [["hand_r", 0.55, 1.10]]}
 
 

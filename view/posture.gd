@@ -108,11 +108,12 @@ func _archer() -> void:
 	var sk := get_skeleton()
 	var string := _bone("string_0")
 	if _rest.is_empty():
-		for n: String in ["hand_l", "hand_r", "string_0"]:
+		for n: String in ["hand_l", "hand_r", "string_0", "limbu_0", "limbd_0"]:
 			_rest[n] = sk.get_bone_global_rest(_bone(n))
 		_rest["string_local"] = sk.get_bone_rest(string)
 	if bow < 0.01:
 		sk.set_bone_pose_position(string, (_rest["string_local"] as Transform3D).origin)
+		_bend(sk.get_bone_global_pose(_bone("hand_l")), 0.0)
 		return
 	# Side on to the target: left shoulder forward, eyes still down range.
 	for s: String in ["spine_01", "spine_02", "spine_03"]:
@@ -121,11 +122,12 @@ func _archer() -> void:
 	_turn("Head", Quaternion(Vector3.UP, deg_to_rad(32.0) * bow))
 	var aim := Quaternion(Vector3.RIGHT, -pitch) * Vector3.BACK
 	var head := sk.get_bone_global_pose(_bone("Head")).origin
-	var grip := head + Vector3(0.05, -0.10, 0) + aim * 0.66
+	var grip := head + Vector3(0.20, -0.12, 0) + aim * 0.62
 	var chin := head + Vector3(-0.03, -0.02, 0.13)
 	_reach("upperarm_l", "lowerarm_l", "hand_l", grip, Vector3(0.6, -1.0, 0.0), bow)
-	# In the rest pose the arm lies along +X and the bow's limbs along Z.
-	var up := (Vector3.UP + Vector3(-0.18, 0, 0)).slide(aim).normalized()
+	# In the rest pose the arm lies along +X and the bow's limbs along Z. The bow is
+	# held at a slant, so both its ends show past the body from behind.
+	var up := (Vector3.UP + Vector3(-0.62, 0, 0)).slide(aim).normalized()
 	var frame := Basis(aim, up.cross(aim).normalized() * -1.0, up).orthonormalized()
 	if frame.determinant() < 0.0:
 		frame = Basis(aim, up.cross(aim).normalized(), up)
@@ -133,6 +135,7 @@ func _archer() -> void:
 	var held := frame * (_rest["hand_l"] as Transform3D).basis
 	hand.basis = Basis(hand.basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), bow))
 	sk.set_bone_global_pose(_bone("hand_l"), hand)
+	_bend(hand, draw)
 	# The string follows the drawing hand, the hand follows the string.
 	var s_rest := (_rest["hand_l"] as Transform3D).affine_inverse() * (_rest["string_0"] as Transform3D)
 	var idle := hand * s_rest
@@ -140,6 +143,15 @@ func _archer() -> void:
 	idle.origin = nock
 	sk.set_bone_global_pose(string, idle)
 	_reach("upperarm_r", "lowerarm_r", "hand_r", nock - aim * 0.09 + Vector3(-0.02, 0, 0), Vector3(-1.0, 0.35, -0.6), bow)
+
+
+## The limbs come back with the string.
+func _bend(hand: Transform3D, k: float) -> void:
+	var from := hand * (_rest["hand_l"] as Transform3D).affine_inverse()
+	for n: String in ["limbu_0", "limbd_0"]:
+		var r: Transform3D = _rest[n]
+		r.basis = Basis(Vector3.UP, (-0.42 if n == "limbu_0" else 0.42) * k) * r.basis
+		get_skeleton().set_bone_global_pose(_bone(n), from * r)
 
 
 ## Two bone reach: puts `hand` at `goal`, elbow toward `pole`.

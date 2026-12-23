@@ -416,7 +416,10 @@ func hit(from: Vector3, heavy: bool, part := 0.1) -> void:
 		_overlay(_white)
 	if figure and u.kind != Unit.Kind.COLOSSUS:
 		var d := (position - from).normalized().rotated(Vector3.UP, -_yaw)
-		figure.posture.kick(Vector2(d.x, -d.z) * (6.5 if heavy else 3.0))
+		figure.posture.kick(Vector2(d.x, -d.z) * (7.0 if heavy else 4.6))
+		if not heavy and u.dash_left <= 0.0:
+			# A light blow is a sharp twitch: the body jumps a hand's width and is back.
+			_knock_v += (position - from).normalized() * Vector3(1, 0, 1) * (1.2 if mine else 2.4)
 		if not heavy or not u.is_champion() or not u.alive or u.dash_left > 0.0:
 			return
 		# Every heavy blow moves the body it lands on. In the middle of a swing the
