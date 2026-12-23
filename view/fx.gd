@@ -171,6 +171,10 @@ func warm() -> void:
 	briars(at, 2.0, Color.BLACK, 3, 0.1)
 	sparks(at, Vector3.UP, GOLD)
 	shatter(at, 0.5, GOLD)
+	wall(at, 2.0, 1.0, GOLD, GOLD, 0.1)
+	scorch(at, 2.0, GOLD, 0.1)
+	volley(at, 2.0, 3, 0.1, 0.1, 0.0)
+	stamp(at, 1.0, GOLD, 0.2)
 	door(at, 0.0, 0.1, GOLD)
 	_for(bubble(1.0, GOLD), at, 0.5)
 	_for(streak(1.0, 0.1, GOLD), at, 0.5)
@@ -207,7 +211,9 @@ func flash(at: Vector3, c: Color, power := 3.0, reach := 6.0, seconds := 0.22) -
 	var l := OmniLight3D.new()
 	l.light_color = c
 	l.light_energy = power
-	l.omni_range = reach
+	# Light stays with the spell that made it. It must not paint the walls behind.
+	l.omni_range = reach * 0.62
+	l.omni_attenuation = 1.4
 	_for(l, at, seconds)
 	l.create_tween().tween_property(l, "light_energy", 0.0, seconds)
 	var s := particles("spark", 1, seconds, minf(reach * 0.22, 2.0), Color(c, 0.4), 1.3)
@@ -292,8 +298,8 @@ static func _iron() -> StandardMaterial3D:
 	if not _cache.has("iron"):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load("res://assets/figures/surface_metal.png")
-		m.albedo_color = Color(0.30, 0.29, 0.30)
-		m.metallic = 0.7
+		m.albedo_color = Color(0.52, 0.49, 0.47)
+		m.metallic = 0.35
 		m.roughness = 0.55
 		m.uv1_triplanar = true
 		_cache["iron"] = m
@@ -319,6 +325,150 @@ func scar(at: Vector3, radius: float, c: Color, yaw := 0.0, furrow := false, sta
 	t.tween_property(m, "shader_parameter/heat", 0.0, stay * 0.5).from(1.0)
 	t.tween_interval(stay * 0.5)
 	t.tween_property(m, "shader_parameter/fade", 0.0, 0.7)
+
+
+## A ring mesh one unit wide whose UV.y climbs. The wall shader gives it its size.
+static func _hoop() -> ArrayMesh:
+	if not _cache.has("hoop"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		const ROUND := 72
+		const HIGH := 4
+		for i in ROUND + 1:
+			for j in HIGH + 1:
+				var a := i * TAU / ROUND
+				st.set_uv(Vector2(float(i) / ROUND, float(j) / HIGH))
+				st.add_vertex(Vector3(cos(a), 0, sin(a)))
+		for i in ROUND:
+			for j in HIGH:
+				var k := i * (HIGH + 1) + j
+				for v: int in [k, k + 1, k + HIGH + 1, k + 1, k + HIGH + 2, k + HIGH + 1]:
+					st.add_index(v)
+		_cache["hoop"] = st.commit()
+	return _cache["hoop"]
+
+
+## Fire that stands up and rolls out from `from` to `radius`, then tears apart.
+func wall(at: Vector3, radius: float, tall: float, c: Color, core: Color, seconds := 0.7, from := 0.1) -> void:
+	var m := shader("wall")
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("core", core)
+	m.set_shader_parameter("radius", radius)
+	m.set_shader_parameter("tall", tall)
+	m.set_shader_parameter("seed", randf())
+	var n := MeshInstance3D.new()
+	n.mesh = _hoop()
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-radius, 0, -radius), Vector3(radius * 2.0, tall, radius * 2.0))
+	_for(n, Vector3(at.x, 0.02, at.z), seconds + 0.1)
+	var t := n.create_tween().set_parallel()
+	t.tween_property(m, "shader_parameter/open", 1.0, seconds * 0.8).from(from).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(m, "shader_parameter/tall", tall, seconds * 0.3).from(tall * 0.3)
+	t.tween_property(m, "shader_parameter/fade", 0.0, seconds * 0.45).from(1.0).set_delay(seconds * 0.55)
+
+
+## A straight curtain of fire that runs ahead along yaw and burns out.
+func curtain(at: Vector3, yaw: float, length: float, tall: float, c: Color, core: Color, run: float, seconds: float) -> void:
+	var m := shader("wall")
+	for pair: Array in [["tint", c], ["core", core], ["line", length], ["tall", tall], ["seed", randf()], ["fade", 1.0]]:
+		m.set_shader_parameter(pair[0], pair[1])
+	var n := MeshInstance3D.new()
+	n.mesh = _hoop()
+	n.material_override = m
+	n.rotation.y = yaw
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-1, 0, -length), Vector3(2, tall, length))
+	_for(n, Vector3(at.x, 0.02, at.z), seconds + 0.1)
+	var t := n.create_tween().set_parallel()
+	t.tween_property(m, "shader_parameter/open", 1.0, run).from(0.05)
+	t.tween_property(m, "shader_parameter/tall", tall * 0.5, seconds).from(tall).set_ease(Tween.EASE_IN)
+	t.tween_property(m, "shader_parameter/fade", 0.0, seconds - run).from(1.0).set_delay(run)
+
+
+## The burned floor a great spell leaves behind. It cools, then goes.
+func scorch(at: Vector3, radius: float, c: Color, stay := 5.0, grow := 0.4, hollow := 0.0) -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE * radius * 2.0
+	var m := shader("scorch")
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("radius", radius)
+	m.set_shader_parameter("hollow", hollow)
+	m.set_shader_parameter("seed", randf())
+	q.material = m
+	var n := MeshInstance3D.new()
+	n.mesh = q
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_for(n, Vector3(at.x, 0.05 + randf() * 0.008, at.z), stay + 0.9)
+	var t := n.create_tween()
+	t.tween_property(m, "shader_parameter/open", 1.0, grow).from(0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(m, "shader_parameter/heat", 0.0, stay * 0.45).from(0.85)
+	t.tween_interval(maxf(stay * 0.55 - grow, 0.0))
+	t.tween_property(m, "shader_parameter/fade", 0.0, 0.8)
+
+
+## A flight of great arrows that comes down together after `wait` and stays in the ground.
+func volley(at: Vector3, radius: float, count: int, wait: float, stay: float, turn: float) -> void:
+	const FALL := 0.24
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = arrow(true)
+	mm.instance_count = count
+	for i in count:
+		var a := i * 2.399 + turn
+		var r := radius * sqrt((i + randf()) / count) * 0.96
+		var way := Vector3(0.22 + randf_range(-0.12, 0.12), -1.0, randf_range(-0.12, 0.12)).normalized()
+		var b := Basis.looking_at(way, Vector3.RIGHT).scaled(Vector3.ONE * randf_range(1.5, 2.1))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(a) * r, 0, sin(a) * r) - way * randf_range(0.55, 0.95)))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visible = false
+	var sky := Vector3(-4.6, 21.0, 0)
+	_for(n, at + sky, wait + stay + 0.5)
+	var t := n.create_tween()
+	t.tween_interval(maxf(wait - FALL, 0.0))
+	t.tween_property(n, "visible", true, 0.0)
+	t.tween_property(n, "global_position", at, FALL)
+	t.tween_interval(stay)
+	t.tween_property(n, "global_position:y", at.y - 2.2, 0.45).set_ease(Tween.EASE_IN)
+
+
+## Light drawn in from all sides before something great is let go.
+func gather(on: Node3D, c: Color, seconds: float, wide := 3.2) -> void:
+	var p := particles("spark", 54, 0.42, 0.16, c, 3.0)
+	var m := p.process_material as ParticleProcessMaterial
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE
+	m.emission_sphere_radius = wide
+	m.radial_accel_min = -wide * 13.0
+	m.radial_accel_max = -wide * 9.0
+	m.gravity = Vector3.ZERO
+	p.position.y = 1.2
+	on.add_child(p)
+	var t := p.create_tween()
+	t.tween_interval(maxf(seconds - 0.2, 0.05))
+	t.tween_property(p, "emitting", false, 0.0)
+	t.tween_interval(0.5)
+	t.tween_callback(p.queue_free)
+	# The floor answers: a ring that closes in on the caster.
+	var r := mark(wide, c, 2)
+	_for(r, Vector3(on.global_position.x, 0.07, on.global_position.z), seconds)
+	var u := r.create_tween().set_parallel()
+	u.tween_property(mat(r), "shader_parameter/fill", 0.12, seconds).from(1.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	u.tween_property(mat(r), "shader_parameter/fade", 1.0, seconds).from(0.15)
+
+
+## A written seal that drops flat out of the air and stamps the floor.
+func stamp(at: Vector3, radius: float, c: Color, wait: float) -> void:
+	var n := mark(radius, c, 0)
+	mat(n).set_shader_parameter("sign_hue", c.lightened(0.5))
+	_for(n, at + Vector3(0, 4.6, 0), wait + 0.4)
+	var t := n.create_tween()
+	t.tween_property(mat(n), "shader_parameter/fade", 1.0, wait * 0.5).from(0.0)
+	t.parallel().tween_property(n, "scale", Vector3.ONE, wait * 0.6).from(Vector3.ONE * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(n, "rotation:y", TAU * 0.5, wait)
+	t.parallel().tween_property(n, "global_position:y", 0.12, 0.16).set_delay(maxf(wait - 0.16, 0.0)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(mat(n), "shader_parameter/fade", 0.0, 0.35)
 
 
 ## The floor gives way: cracks, stones in the air and a skirt of dust.
@@ -396,15 +546,17 @@ static func bubble(radius: float, c: Color) -> MeshInstance3D:
 
 
 ## An arrow that points along -Z: shaft, broad head, three feathers.
-static func arrow() -> ArrayMesh:
-	if _cache.has("arrow"):
-		return _cache["arrow"]
+## A great one is thicker and dull, made to stand in the floor in dozens.
+static func arrow(great := false) -> ArrayMesh:
+	var id := "great_arrow" if great else "arrow"
+	if _cache.has(id):
+		return _cache[id]
 	var mesh := ArrayMesh.new()
 	var lay := Basis(Vector3.RIGHT, -PI / 2)
 	for part: Array in [[0.016, 0.016, 0.95, 0.0, Color(0.42, 0.28, 0.16), 0.0], [0.0, 0.055, 0.20, -0.56, Color(0.75, 0.78, 0.80), 0.8]]:
 		var c := CylinderMesh.new()
-		c.top_radius = part[0]
-		c.bottom_radius = part[1]
+		c.top_radius = part[0] * (1.5 if great else 1.0)
+		c.bottom_radius = part[1] * (1.5 if great else 1.0)
 		c.height = part[2]
 		c.radial_segments = 6
 		c.rings = 1
@@ -425,13 +577,15 @@ static func arrow() -> ArrayMesh:
 			f.add_vertex(v)
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.45, 0.62, 0.22)
-	fm.emission_enabled = true
+	if great:
+		fm.albedo_color = Color(0.20, 0.27, 0.13)
+	fm.emission_enabled = not great
 	fm.emission = Color(0.45, 0.70, 0.22)
 	fm.emission_energy_multiplier = 0.6
 	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	f.set_material(fm)
 	f.commit(mesh)
-	_cache["arrow"] = mesh
+	_cache[id] = mesh
 	return mesh
 
 

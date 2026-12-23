@@ -699,6 +699,12 @@ func _on_event(what: String, d: Dictionary) -> void:
 				_settle()
 		"zone":
 			var z: World.Zone = d.zone
+			if z.ability.id == "thornstorm":
+				# Every wave is in the air before it lands, and stays where it fell.
+				for i in z.ability.strikes:
+					fx.volley(Vector3(z.pos.x, 0.0, z.pos.y), z.ability.radius, 15, z.ability.delay + i * World.PULSE, 0.9 + (z.ability.strikes - i) * World.PULSE, i * 1.3)
+			elif z.ability.id == "unmaking_word":
+				fx.stamp(Vector3(z.pos.x, 0.0, z.pos.y), z.ability.radius * 0.94, HUE["ruinscribe"], z.ability.delay)
 			var by := world.unit(z.owner)
 			var mode: int = {"thornwright": 1, "colossus": 4, "chainbound": 5, "lanternkeeper": 6}.get(by.key if by else "", 0)
 			# The rim is the team's, the sign inside is the champion's. Our own
@@ -915,19 +921,42 @@ func _on_begin(u: Unit, a: Ability) -> void:
 		v.add_child(p)
 		p.global_position = v.muzzle()
 		get_tree().create_timer(a.windup, false).timeout.connect(p.queue_free)
+	if u.is_champion() and a == u.kit[4]:
+		fx.gather(v, hue, a.windup)
 	if u.key == "ruinscribe" and not a.basic and a.windup >= 0.2:
 		# The clause is written in the air before it is spoken.
-		var wide := {"unmaking_word": 1.7, "unmaking_lance": 1.15}.get(a.id, 0.8) as float
-		var seal := Fx.mark(wide, Color(hue, 0.9), 0)
-		Fx.mat(seal).set_shader_parameter("sign_hue", hue.lightened(0.3))
-		seal.rotation.x = PI / 2
-		seal.position = Vector3(0, 1.35, 0) + Vector3(0, 0, 1.1)
-		v.figure.add_child(seal)
+		# Small, and held out in front of the staff hand, so it is a thing they
+		# make and not a hoop they stand in. Letters fly in and are swallowed.
+		var wide := {"unmaking_word": 0.85, "unmaking_lance": 0.62}.get(a.id, 0.45) as float
+		var seal := Fx.mark(wide, Color(hue, 0.95), 0)
+		Fx.mat(seal).set_shader_parameter("sign_hue", hue.lightened(0.45))
+		add_child(seal)
+		var letters: Array[MeshInstance3D] = []
+		for i in 5:
+			var l := MeshInstance3D.new()
+			l.mesh = Fx.glyph()
+			l.material_override = Stage.glow(hue.lightened(0.2), 2.4)
+			l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(l)
+			letters.append(l)
+		var place := func(k: float) -> void:
+			var way := Vector3(u.facing().x, 0, u.facing().y)
+			var at := v.muzzle() + way * 0.55
+			var up := Basis(Vector3.UP.cross(way).normalized(), way, Vector3.UP)
+			var grown := ease(minf(k / 0.7, 1.0), 0.35)
+			seal.global_transform = Transform3D(up.scaled(Vector3.ONE * maxf(grown, 0.05)), at)
+			for i in letters.size():
+				var own := clampf(k * 1.5 - i * 0.12, 0.0, 1.0)
+				var turn := i * TAU / 5.0 + own * 2.6
+				var far := (1.0 - own * own) * 1.9 + 0.05
+				letters[i].global_transform = Transform3D(up.rotated(way, turn * 2.0).scaled(Vector3.ONE * (0.65 * sin(own * PI) + 0.02)), at + (up.x * cos(turn) + up.z * sin(turn)) * far)
+		place.call(0.0)
 		var t := seal.create_tween()
-		t.tween_property(seal, "scale", Vector3.ONE, a.windup * 0.7).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.tween_interval(a.windup * 0.3)
-		t.tween_property(Fx.mat(seal), "shader_parameter/fade", 0.0, 0.18)
+		t.tween_method(place, 0.0, 1.0, a.windup)
+		t.tween_property(Fx.mat(seal), "shader_parameter/fade", 0.0, 0.12)
 		t.tween_callback(seal.queue_free)
+		for l in letters:
+			t.tween_callback(l.queue_free)
 
 
 func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
@@ -954,6 +983,15 @@ func _on_release(u: Unit, a: Ability, dir: Vector2, big: bool) -> void:
 			_trail(v, Color(1.0, 0.45, 0.18))
 			if a.id == "last_debt":
 				fx.flash(chest, hue, 1.8, 5.0, 0.2)
+				fx.curtain(v.position, yaw, a.reach, 1.5, Color(1.0, 0.36, 0.10), Color(1.0, 0.85, 0.5), a.reach / a.speed, 0.9)
+				# The whole line of the rush catches fire behind the runner.
+				for i in 5:
+					var spot := v.position + Vector3(dir.x, 0, dir.y) * (1.2 + i * 2.4)
+					fx.create_tween().tween_callback(func() -> void:
+						if Field.clearance(Vector2(spot.x, spot.z)) < 0.3:
+							return
+						fx.scorch(spot, 1.7, Color(1.0, 0.45, 0.16), 3.0, 0.15)
+						fx.burst(spot, Color(1.0, 0.5, 0.18), 10, 5.0, 0.10, 0.6, Vector3.UP, 40.0, 2.0)).set_delay(0.03 + i * 2.4 / a.speed)
 				if own:
 					shake(0.4)
 		"clear_the_hall":
@@ -1111,9 +1149,9 @@ func _on_burst(z: World.Zone) -> void:
 			fx.flash(at + Vector3(0, 1, 0), hue, 5.0, 8.0, 0.3)
 		"unmaking_word":
 			fx.ring(at, a.radius * 1.2, hue, 0.7)
-			fx.ring(at, a.radius * 0.7, hue.lightened(0.4), 0.45)
-			fx.spikes(at, a.radius, Color(0.38, 0.16, 0.74), 18, 0.7, 3.6, true)
-			fx.beam(at + Vector3(0.2, 15, 0), at, 2.2, hue, 0.7)
+			fx.wall(at, a.radius * 1.15, 3.6, Color(0.42, 0.16, 0.95), Color(0.95, 0.80, 1.0), 0.75)
+			fx.scorch(at, a.radius * 1.12, Color(0.62, 0.30, 1.0), 6.0, 0.25)
+			fx.spikes(at, a.radius * 0.8, Color(0.38, 0.16, 0.74), 16, 0.7, 3.6, true)
 			fx.burst(at, hue, 70, 13.0, 0.22, 0.9, Vector3.UP, 60.0, 7.0)
 			fx.flash(at + Vector3(0, 2, 0), hue, 6.0, 13.0, 0.4)
 			shake(0.85, at)
@@ -1137,6 +1175,8 @@ func _on_burst(z: World.Zone) -> void:
 				c.left = 0.85
 				add_child(c)
 			fx.ring(at, a.radius, hue, 0.6)
+			fx.scorch(at, a.radius * 1.1, hue, 5.0, 0.2)
+			fx.wall(at, a.radius, 1.7, Color(0.85, 0.16, 0.45), Color(1.0, 0.75, 0.85), 0.5)
 			fx.spikes(at, a.radius, Color(0.20, 0.19, 0.22), 16, 0.7, 0.9)
 			fx.burst(at, hue, 60, 10.0, 0.18, 0.8, Vector3.UP, 60.0, 7.0)
 			fx.flash(at + Vector3(0, 1.5, 0), hue, 8.0, 13.0, 0.5)
@@ -1146,14 +1186,17 @@ func _on_burst(z: World.Zone) -> void:
 			fx.dust(at, 16, 1.4, 3.0)
 			fx.burst(at, hue, 16, 5.0, 0.08, 0.5, Vector3.UP, 50.0)
 		"thornstorm":
-			for i in 13:
+			for i in 7:
 				var k := i * 2.399 + z.strikes
-				var r := a.radius * sqrt((i + 0.5) / 13.0)
+				var r := a.radius * sqrt((i + 0.5) / 7.0)
 				var p := at + Vector3(cos(k) * r, 0, sin(k) * r)
-				fx.beam(p + Vector3(-1.5, 9.0, 1.0), p, 0.09, hue, 0.28)
-			fx.spikes(at, a.radius, Color(0.30, 0.22, 0.10), 13, 0.5, 0.7)
-			fx.dust(at, 10, 1.4, 3.0)
-			shake(0.2, at)
+				fx.beam(p + Vector3(-2.2, 10.0, 0), p, 0.10, hue, 0.22)
+				fx.burst(p, Color(0.85, 0.75, 0.5), 5, 5.0, 0.06, 0.35, Vector3.UP, 45.0, 14.0)
+			if z.strikes == a.strikes - 1:
+				fx.scorch(at, a.radius * 1.05, Color(0.45, 0.75, 0.22), 6.0, 0.3)
+			fx.ring(at, a.radius, hue, 0.35)
+			fx.dust(at, 12, 1.5, 4.5)
+			shake(0.32, at)
 		_:
 			fx.ring(at, a.radius, hue, 0.5)
 			fx.dust(at, 26, 2.2, 6.0)
@@ -1172,7 +1215,7 @@ func _light_circle(at: Vector3, radius: float, hue: Color, seconds: float) -> No
 	var lamp := OmniLight3D.new()
 	lamp.light_color = hue
 	lamp.light_energy = 0.0
-	lamp.omni_range = radius * 1.8
+	lamp.omni_range = radius * 1.35
 	lamp.position.y = 1.6
 	n.add_child(lamp)
 	var motes := Fx.particles("spark", 34, 1.1, 0.09, hue, 1.6)
@@ -1210,11 +1253,18 @@ func _on_nova(u: Unit, a: Ability) -> void:
 	var hue: Color = HUE[u.key]
 	fx.ring(v.position, a.radius, hue, 0.6)
 	if a.id == "returning_flame":
-		fx.ring(v.position, a.radius * 0.55, hue.lightened(0.4), 0.4)
-		fx.beam(v.position + Vector3(0.1, 16, 0), v.position, 0.5, hue, 0.6)
-		fx.burst(v.position, hue, 70, 9.0, 0.13, 1.2, Vector3.UP, 80.0, -3.0)
-		fx.flash(v.chest(), hue, 4.0, 14.0, 0.7)
-		shake(0.4, v.position)
+		# The fire comes back as a wall that rolls over friend and foe alike.
+		var warm := Color(1.0, 0.42, 0.10)
+		var white := Color(1.0, 0.86, 0.50)
+		fx.wall(v.position, a.radius, 2.7, warm, white, 0.95)
+		fx.wall(v.position, a.radius * 0.62, 1.5, warm, white, 0.7)
+		fx.scorch(v.position, a.radius * 1.08, warm, 6.0, 0.75)
+		fx.burst(v.position, hue, 70, 13.0, 0.13, 1.3, Vector3.UP, 85.0, -2.0)
+		fx.flash(v.chest(), warm, 5.0, 18.0, 0.8)
+		for f in world.champions:
+			if f.team == u.team and f.alive and f.pos.distance_to(u.pos) < a.radius:
+				fx.lift(views[f.id], hue, 46, 1.2)
+		shake(0.6, v.position)
 	elif a.id == "threshold":
 		var ahead := Vector3(u.facing().x, 0, u.facing().y)
 		var front := v.position + ahead * 1.5
@@ -1228,6 +1278,7 @@ func _on_nova(u: Unit, a: Ability) -> void:
 			kick(Vector2(0, -0.9))
 	elif a.id == "last_door":
 		fx.shatter(v.position, 2.2, hue)
+		fx.scorch(v.position, a.radius * 1.15, hue, 5.0, 0.18, 1.0)
 		fx.palisade(v.position, a.radius * 0.82, 15, 1.5, hue)
 		fx.burst(v.position, hue, 50, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
 		# Dust along the ring of doors, never over the man in the middle.

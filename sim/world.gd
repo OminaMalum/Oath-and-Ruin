@@ -14,6 +14,8 @@ const COLOSSUS_FIRST := 150.0
 const COLOSSUS_AGAIN := 200.0
 const FONT_EVERY := 40.0
 const LAST_HOUR := 420.0
+## Seconds between the pulses of a spell that strikes more than once.
+const PULSE := 0.42
 ## An ember falls on one flank, then the other. Whoever holds the ground takes it.
 const EMBER_FIRST := 70.0
 const EMBER_EVERY := 115.0
@@ -1009,7 +1011,7 @@ func _step_zones() -> void:
 				if f.team == z.team and f.alive and f.pos.distance_to(z.pos) <= a.radius + f.radius:
 					mend(src, f, a.heal * _growth(src))
 		if z.strikes > 0:
-			z.t = 0.42
+			z.t = PULSE
 		elif a.linger > 0.0:
 			z.linger = a.linger
 		else:
