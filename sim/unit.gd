@@ -103,7 +103,7 @@ var streak := 0
 var hurt_t := 99.0
 ## Seconds since this unit last began an attack or ability.
 var calm_t := 99.0
-## Out of a fight a champion breaks into a run: 0 at rest, up to 0.35, or 0.8 leaving home.
+## Out of a fight a champion breaks into a run: 0 at rest, up to 0.45, or 0.8 leaving home.
 var run := 0.0
 var launch_t := 0.0
 ## An ember burns for this champion's team: harder blows, quicker abilities.

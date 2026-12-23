@@ -10,6 +10,7 @@ uniform vec3 high : source_color = vec3(0.95, 0.52, 0.12);
 uniform float use_texture = 0.0;
 uniform float sway = 0.12;
 uniform float tall = 7.0;
+uniform float ball = 0.75;  // how far a crown is lit as one round mass; ivy on a wall is not
 varying float h;
 varying float r;
 void vertex() {
@@ -19,7 +20,7 @@ void vertex() {
 	h = clamp(VERTEX.y / tall, 0.0, 1.0);
 	float w = sin(TIME * 1.1 + at.x * 0.25 + at.z * 0.2) + 0.5 * sin(TIME * 2.7 + at.x * 1.3 + at.y);
 	VERTEX += vec3(w, 0.25 * sin(TIME * 2.1 + at.z), w * 0.6) * sway * h * h;
-	NORMAL = normalize(mix(NORMAL, normalize(vec3(VERTEX.x, VERTEX.y - tall * 0.45, VERTEX.z)), 0.75));
+	NORMAL = normalize(mix(NORMAL, normalize(vec3(VERTEX.x, VERTEX.y - tall * 0.45, VERTEX.z)), ball));
 }
 void fragment() {
 	if (!IN_SHADOW_PASS) { step_aside((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD); }

@@ -458,6 +458,20 @@ func gather(on: Node3D, c: Color, seconds: float, wide := 3.2) -> void:
 	u.tween_property(mat(r), "shader_parameter/fade", 1.0, seconds).from(0.15)
 
 
+## A small light that leaves one body and flies in an arc to another.
+func mote(from: Vector3, to: UnitView, c: Color, seconds := 0.42) -> void:
+	var p := particles("spark", 26, 0.32, 0.26, c, 3.0)
+	p.local_coords = false
+	(p.process_material as ParticleProcessMaterial).gravity = Vector3.ZERO
+	_for(p, from, seconds + 0.45)
+	var side := Vector3(randf_range(-1, 1), 1.3, randf_range(-1, 1)) * 1.1
+	var t := p.create_tween()
+	t.tween_method(func(k: float) -> void:
+		if is_instance_valid(to):
+			p.global_position = from.lerp(to.chest(), k) + side * sin(k * PI), 0.0, 1.0, seconds).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	t.tween_property(p, "emitting", false, 0.0)
+
+
 ## A written seal that drops flat out of the air and stamps the floor.
 func stamp(at: Vector3, radius: float, c: Color, wait: float) -> void:
 	var n := mark(radius, c, 0)

@@ -24,8 +24,8 @@ void fragment() {
 	ROUGHNESS = 0.95;
 	// Cracks open along the turn of the brush, few at first.
 	float n = texture(brush, UV * 0.33 + 0.17).g;
-	float width = mix(0.0, 0.055, wound);
-	float crack = 1.0 - smoothstep(width * 0.5, width + 0.004, abs(n - 0.5));
+	float width = mix(0.004, 0.024, wound);
+	float crack = 1.0 - smoothstep(width * 0.5, width + 0.004, abs(n - 0.42));
 	crack *= step(0.02, wound);
 	float beat = 0.75 + 0.25 * sin(TIME * mix(1.6, 7.0, wound) + UV.y * 5.0);
 	ALBEDO = mix(c, vec3(0.02), crack);

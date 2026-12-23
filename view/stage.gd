@@ -21,7 +21,7 @@ const HOURS := [
 		"zenith": Color(0.23, 0.38, 0.55), "middle": Color(0.60, 0.68, 0.72), "horizon": Color(0.98, 0.80, 0.58), "cloud_lit": Color(1.0, 0.90, 0.78), "cloud_dark": Color(0.50, 0.50, 0.60), "exposure": 1.0, "fire": 1.0},
 	{"name": "Dusk", "tilt": -23.0, "sun": Color(1.0, 0.68, 0.46), "power": 2.1, "fill": Color(0.60, 0.58, 0.78), "fill_power": 0.70, "fog": Color(0.70, 0.46, 0.46),
 		"zenith": Color(0.13, 0.15, 0.36), "middle": Color(0.52, 0.36, 0.52), "horizon": Color(1.0, 0.55, 0.30), "cloud_lit": Color(1.0, 0.58, 0.44), "cloud_dark": Color(0.30, 0.24, 0.42), "exposure": 1.05, "fire": 1.7},
-	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 0.72, "fog": Color(0.22, 0.27, 0.29),
+	{"name": "Night", "tilt": -44.0, "sun": Color(0.86, 0.95, 0.96), "power": 1.0, "fill": Color(0.56, 0.62, 0.70), "fill_power": 1.0, "fog": Color(0.22, 0.27, 0.29),
 		"zenith": Color(0.03, 0.065, 0.11), "middle": Color(0.09, 0.15, 0.19), "horizon": Color(0.27, 0.36, 0.38), "cloud_lit": Color(0.40, 0.46, 0.48), "cloud_dark": Color(0.07, 0.095, 0.11), "exposure": 1.06, "fire": 3.0},
 ]
 
@@ -36,6 +36,7 @@ func _ready() -> void:
 	_ground()
 	_walls()
 	_landmarks()
+	_beacons()
 	_plants()
 	_skyline()
 	_crows()
@@ -194,7 +195,9 @@ static func _material(name: String, owner_name: String) -> Material:
 		"Mushrooms":
 			return _plain("mushrooms.jpg")
 		"MI_Vine":
-			return leaf("leaf_vine.png", Color(0.30, 0.09, 0.04), Color(0.55, 0.36, 0.08), 3.0, 0.03)
+			var ivy := leaf("leaf_vine.png", Color(0.25, 0.27, 0.10), Color(0.46, 0.42, 0.14), 3.0, 0.03)
+			ivy.set_shader_parameter("ball", 0.0)
+			return ivy
 		"MI_Trim_Metal":
 			return _plain("metal.jpg", Color(0.8, 0.75, 0.7), 0.5, 0.6)
 		"MI_Banner":
@@ -207,8 +210,11 @@ static func _material(name: String, owner_name: String) -> Material:
 ## Queues a piece; _flush draws all of one kind in one patch of ground together.
 ## Patches keep what is behind the camera, or far away, cheap.
 func put(name: String, at: Vector3, turn := 0.0, size := Vector3.ONE, distant := false) -> void:
-	var patch := 30.0 if name.begins_with("Grass") else 90.0
-	var key := "%s|%d|%d|%s" % [name, floori(at.x / patch), roundi(at.z / patch), "far" if distant else ""]
+	var grass := name.begins_with("Grass")
+	var patch := 18.0 if grass else 90.0
+	# Two blades in three are only drawn close by; far off the ground carries it.
+	var kept := "far" if distant else ("near" if grass and _rng.randf() < 0.66 else "")
+	var key := "%s|%d|%d|%s" % [name, floori(at.x / patch), roundi(at.z / patch), kept]
 	if not _batches.has(key):
 		_batches[key] = []
 	_batches[key].append(Transform3D(Basis(Vector3.UP, turn).scaled_local(size), at))
@@ -238,6 +244,7 @@ func _flush() -> void:
 		var small := name.begins_with("Grass") or name.begins_with("Pebble") or name.begins_with("Flower") or name.begins_with("Plant") or name.begins_with("Mush") or name.begins_with("Fern")
 		if small:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.set_meta("share", 0.55 if key.ends_with("near") else 1.0)
 			_grass.append(node)
 		if name.begins_with("ridge") or key.ends_with("far"):
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -375,7 +382,7 @@ func apply_quality() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_blur = 1.3
 	for g in _grass:
-		g.visibility_range_end = [26.0, 42.0, 60.0, 90.0][q]
+		g.visibility_range_end = [26.0, 42.0, 60.0, 90.0][q] * float(g.get_meta("share"))
 		g.visibility_range_end_margin = 4.0
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	if DisplayServer.get_name() == "headless":
@@ -574,6 +581,52 @@ func _landmarks() -> void:
 			put(p[0], Vector3(p[1], 0, p[2] * s), p[3] if s > 0 else PI - p[3], Vector3.ONE * 1.25)
 
 
+## One thing on each side that can be seen from anywhere on that side: water that
+## falls behind the Font, and dead giants that stand over the Colossus's flank.
+func _beacons() -> void:
+	put("bridge", Vector3(-43.5, -1.5, 0), PI / 2, Vector3(1.0, 1.25, 1.2))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ACROSS := 6
+	const DOWN := 14
+	for i in ACROSS + 1:
+		for j in DOWN + 1:
+			var v := float(j) / DOWN
+			var x := float(i) / ACROSS
+			st.set_uv(Vector2(x, v))
+			st.set_normal(Vector3(1, 0.2, 0).normalized())
+			st.add_vertex(Vector3(4.2 * sqrt(v) + 0.5 * sin(x * PI), 17.4 * (1.0 - v * v), (x - 0.5) * lerpf(6.0, 7.6, v)))
+	for i in ACROSS:
+		for j in DOWN:
+			var k := i * (DOWN + 1) + j
+			for q: int in [k, k + 1, k + DOWN + 1, k + 1, k + DOWN + 2, k + DOWN + 1]:
+				st.add_index(q)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://view/shaders/fall.gdshader")
+	m.set_shader_parameter("brush", tex("brush.jpg"))
+	var fall := MeshInstance3D.new()
+	fall.mesh = st.commit()
+	fall.material_override = m
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fall.position = Vector3(-41.6, 0.4, 0)
+	add_child(fall)
+	var mist := Fx.particles("dust", 14, 2.6, 5.0, Color(0.75, 0.92, 0.92, 0.20), 1.0)
+	var pm := mist.process_material as ParticleProcessMaterial
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(1.0, 0.3, 3.4)
+	pm.gravity = Vector3(0.4, 0.3, 0)
+	mist.position = Vector3(-37.0, 1.4, 0)
+	add_child(mist)
+	for s: float in [1.0, -1.0]:
+		var at := Vector3(38.0, -2.5, 33.0 * s)
+		var giant := _carved("colossus", at, PI / 2 - 0.45 * s, 6.6)
+		giant.shade(false)
+		if s < 0:
+			# This one is sinking.
+			giant.position.y = -4.5
+			giant.rotation.z = 0.32
+
+
 func banner(at: Vector3, turn: float, team: int, size: Vector2) -> void:
 	var n := cloth(team, size)
 	n.position = at
@@ -604,10 +657,15 @@ static func cloth(team: int, size: Vector2) -> MeshInstance3D:
 
 func _statue(who: String, at: Vector3, turn: float) -> void:
 	put("plinth", at, 0.0, Vector3(1.0, 1.35, 1.0))
+	_carved(who, at + Vector3(0, 3.05, 0), turn, 1.55)
+
+
+## A figure cut from the same pale stone as the walls, held in one pose.
+func _carved(who: String, at: Vector3, turn: float, size: float) -> Figure:
 	var f := Figure.make(who, 0, false)
-	f.position = at + Vector3(0, 3.05, 0)
+	f.position = at
 	f.rotation.y = turn
-	f.scale = Vector3.ONE * 1.55
+	f.scale = Vector3.ONE * size
 	add_child(f)
 	var rock := StandardMaterial3D.new()
 	rock.albedo_texture = tex("plaster.jpg")
@@ -618,8 +676,17 @@ func _statue(who: String, at: Vector3, turn: float) -> void:
 	rock.roughness = 0.95
 	for m in f.meshes:
 		for i in m.mesh.get_surface_count():
+			# A dead giant keeps its own weathered stone; only its lights are out.
+			var own := m.mesh.surface_get_material(i).resource_name
+			if who == "colossus" and (own.begins_with("stone") or own.begins_with("moss")):
+				var cold := m.get_surface_override_material(i).duplicate()
+				if cold is ShaderMaterial:
+					cold.set_shader_parameter("wound", 0.0)
+				m.set_surface_override_material(i, cold)
+				continue
 			m.set_surface_override_material(i, rock)
 	f.freeze_soon()
+	return f
 
 
 # --- Plants -----------------------------------------------------------------
@@ -643,13 +710,16 @@ func _plants() -> void:
 				break
 		if close or (absf(p.x) > 9.0 and absf(p.x) < 13.5 and absf(absf(p.y) - 25.0) < 3.5):
 			continue
+		# Nothing grows before the falls or the giants.
+		if (p.x < -34.0 and absf(p.y) < 9.0) or (p.x > 26.0 and p.x < 50.0 and absf(absf(p.y) - 31.0) < 11.0):
+			continue
 		planted.append(p)
 		var kind: String = trees[_rng.randi() % trees.size()]
 		if out > 14.0 and _rng.randf() < 0.5:
 			kind = "Pine_1" if _rng.randf() < 0.5 else "Pine_3"
 		var s := _rng.randf_range(0.62, 0.8) if inner else _rng.randf_range(1.0, 1.7)
 		put(kind, Vector3(p.x, rise(p.x, p.y) - 0.15, p.y), _rng.randf() * TAU, Vector3(s, s * _rng.randf_range(0.9, 1.15), s), out > 14.0)
-	for t: Array in [["TwistedTree_1", 47.5, 0.5, 1.25], ["TwistedTree_4", -41.0, 3.0, 1.0], ["TwistedTree_1", 26.0, 90.0, 1.1], ["TwistedTree_4", -26.0, 91.0, 1.1], ["TwistedTree_4", 27.0, -91.0, 1.1], ["TwistedTree_1", -26.0, -90.0, 1.1]]:
+	for t: Array in [["TwistedTree_1", 47.5, 0.5, 1.25], ["TwistedTree_4", -42.0, 17.0, 1.0], ["TwistedTree_1", 26.0, 90.0, 1.1], ["TwistedTree_4", -26.0, 91.0, 1.1], ["TwistedTree_4", 27.0, -91.0, 1.1], ["TwistedTree_1", -26.0, -90.0, 1.1]]:
 		put(t[0], Vector3(t[1], rise(t[1], t[2]) - 0.5, t[2]), t[1], Vector3.ONE * float(t[3]))
 	for i in 420:
 		var p := Vector2(_rng.randf_range(-44, 44), _rng.randf_range(-82, 82))

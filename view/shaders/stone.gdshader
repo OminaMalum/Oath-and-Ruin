@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "step_aside.gdshaderinc"
+#include "night.gdshaderinc"
 // Carved and laid stone. UVs are already in metres (see tools/blender/stage_kit.py).
 // COLOR.r is painted shade, COLOR.g is how much moss likes this spot.
 uniform sampler2D albedo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -32,6 +33,8 @@ void fragment() {
 	c *= mix(0.35, 1.32, COLOR.r);
 	float m = smoothstep(0.32, 0.62, COLOR.g * 0.9 + (small - 0.5) * 0.45 + max(wn.y, 0.0) * 0.12) * moss_amount;
 	ALBEDO = mix(c, moss * mix(0.55, 1.2, small), m * 0.85);
+	// The moon must not turn pale walls into the brightest thing in a fight.
+	ALBEDO *= 1.0 - 0.30 * night;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.9;
 	ROUGHNESS = mix(0.82, 1.0, m);

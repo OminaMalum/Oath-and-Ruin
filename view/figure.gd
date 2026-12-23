@@ -34,6 +34,7 @@ var team := 0
 var skeleton: Skeleton3D
 var posture: Posture
 var meshes: Array[MeshInstance3D] = []
+var _shades: Array[MeshInstance3D] = []
 var _ghost := false
 var arrow: MeshInstance3D
 
@@ -63,6 +64,7 @@ func _build(full: bool) -> void:
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * SCALE[key]
 	add_child(model)
+	var plain: ShadeSet = load("res://assets/figures/%s.shade.res" % key)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		meshes.append(m)
@@ -70,6 +72,8 @@ func _build(full: bool) -> void:
 		if String(m.name).begins_with("Arrow"):
 			arrow = m
 			m.visible = false
+		else:
+			_shade(m, plain.bodies.get(String(m.name)))
 	if key == "lanternkeeper" and full:
 		_light_lantern()
 	_clips = load("res://assets/figures/%s.clips.res" % key)
@@ -91,6 +95,27 @@ func _build(full: bool) -> void:
 	posture.archer = key == "thornwright"
 	skeleton.add_child(posture)
 	_hang_cloth(full)
+
+
+func shade(on: bool) -> void:
+	for s in _shades:
+		s.visible = on
+
+
+## The body itself casts nothing: a plain stand in with one surface does it, so
+## a crowd's shadows cost a few draws and not hundreds.
+func _shade(m: MeshInstance3D, body: Mesh) -> void:
+	if body == null:
+		return
+	var s := MeshInstance3D.new()
+	s.mesh = body
+	s.skin = m.skin
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	s.transform = m.transform
+	m.get_parent().add_child(s)
+	s.skeleton = s.get_path_to(skeleton)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shades.append(s)
 
 
 # --- Materials --------------------------------------------------------------
@@ -274,7 +299,7 @@ func ghost(on: bool) -> void:
 	_ghost = on
 	for m in meshes:
 		m.material_override = _outline(team) if on else null
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	shade(not on)
 
 
 static func _outline(side: int) -> ShaderMaterial:

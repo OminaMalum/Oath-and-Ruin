@@ -13,9 +13,11 @@ const WAVE_EVERY := 24.0
 const COLOSSUS_FIRST := 150.0
 const COLOSSUS_AGAIN := 200.0
 const FONT_EVERY := 40.0
-const LAST_HOUR := 420.0
+const LAST_HOUR := 345.0
 ## Seconds between the pulses of a spell that strikes more than once.
 const PULSE := 0.42
+## What a Lanternkeeper's spark on a champion gives back to a friend.
+const SHARED_LIGHT := 17.0
 ## An ember falls on one flank, then the other. Whoever holds the ground takes it.
 const EMBER_FIRST := 70.0
 const EMBER_EVERY := 115.0
@@ -260,7 +262,7 @@ func _stride(u: Unit) -> void:
 		u.launch_t = 4.0
 	var want := 0.0
 	if minf(u.hurt_t, u.calm_t) > 3.0:
-		want = 0.8 if u.launch_t > 0.0 else 0.35
+		want = 0.8 if u.launch_t > 0.0 else 0.45
 	u.run = move_toward(u.run, want, DT * 0.6) if want > 0.0 else 0.0
 
 
@@ -546,6 +548,18 @@ func mend(by: Unit, f: Unit, amount: float) -> void:
 	f.hp += amount
 	by.healed += amount
 	event.emit("heal", {"unit": f, "by": by, "amount": amount})
+
+
+## A spark that lands sends its light on to the friend who needs it most.
+func _share_light(by: Unit, t: Unit) -> void:
+	var worst: Unit = null
+	for f in champions:
+		if f.team == by.team and f.alive and f.hp < f.max_hp - 1.0 and f.pos.distance_to(by.pos) < 12.0:
+			if worst == null or f.hp / f.max_hp < worst.hp / worst.max_hp:
+				worst = f
+	if worst:
+		event.emit("light", {"from": t, "unit": worst, "by": by})
+		mend(by, worst, (SHARED_LIGHT if t.is_champion() else SHARED_LIGHT * 0.5) * _growth(by))
 
 
 func give_shield(u: Unit, amount: float, seconds: float) -> void:
@@ -1088,6 +1102,8 @@ func _strike(src: Unit, t: Unit, a: Ability, power: float, dir: Vector2, big := 
 	_hurt(src, t, amount, a, big)
 	if not t.alive or t.is_structure():
 		return
+	if a.tag == "share_light":
+		_share_light(src, t)
 	var firm := t.kind == Unit.Kind.COLOSSUS
 	if a.stun > 0.0 and not firm:
 		t.stun_t = maxf(t.stun_t, a.stun)
@@ -1243,7 +1259,9 @@ func _champion_down(src: Unit, t: Unit) -> void:
 	# Bringing down someone who was running away with it pays more.
 	var bounty := 45.0 * minf(t.streak, 6.0)
 	t.streak = 0
-	t.respawn = minf(4.0 + time / 60.0 * 1.0 + t.level * 0.35, 20.0) if not practice else 2.0
+	# A side that has lost towers walks further, so it waits less.
+	var lost: int = towers[t.team].filter(func(w: Unit) -> bool: return not w.alive).size() if not practice else 0
+	t.respawn = maxf(minf(4.0 + time / 60.0 * 0.85 + t.level * 0.3, 18.0) - 1.25 * lost, 4.0) if not practice else 2.0
 	t.stun_t = 0.0
 	t.burn_t = 0.0
 	var killer := src if src and src.is_champion() else null
@@ -1289,11 +1307,21 @@ func _surge(u: Unit) -> void:
 	event.emit("surge", {"unit": u})
 
 
+## Where the fallen rise: beside their outer tower while it stands and no foe is
+## near it, else at home. Losing it costs the whole team its short road back.
+func rise_at(u: Unit) -> Vector2:
+	if not practice:
+		var t: Unit = towers[u.team][0]
+		if t.alive and not champions.any(func(c: Unit) -> bool: return c.alive and c.team != u.team and c.pos.distance_to(t.pos) < 19.0):
+			return Field.push_out(t.pos + Vector2(-signf(t.pos.x) * (2.6 + u.id % 3 * 1.4), 3.2 * side_of(u.team)), u.radius + 0.1)
+	return u.home
+
+
 func _revive(u: Unit) -> void:
 	u.alive = true
-	u.pos = u.home
+	u.pos = rise_at(u)
 	u.last_pos = u.pos
-	u.face(-u.home)
+	u.face(Vector2(0, -side_of(u.team)))
 	u.hp = u.max_hp
 	u.shield = 0.0
 	u.hurt_t = 99.0

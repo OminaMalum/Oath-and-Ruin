@@ -755,6 +755,8 @@ func _on_event(what: String, d: Dictionary) -> void:
 			sounds.at("stun", views[d.unit.id].position, -8.0)
 			if d.unit == me:
 				shake(0.5)
+		"light":
+			fx.mote(views[d.from.id].chest(), views[d.unit.id], HUE.lanternkeeper)
 		"heal":
 			var v: UnitView = views[d.unit.id]
 			if d.amount > 100.0:

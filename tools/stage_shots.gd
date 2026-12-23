@@ -9,6 +9,10 @@ const VIEWS := {
 	"court": [Vector3(19, 2.6, 8), Vector3(32, 2.0, -3)],
 	"font": [Vector3(-17, 2.6, -7), Vector3(-29, 1.5, 2)],
 	"flank": [Vector3(-20, 2.6, 38), Vector3(-20, 1.6, 18)],
+	"west": [Vector3(-20, 4.0, 40), Vector3(-26, 4.0, 10)],
+	"west_far": [Vector3(-20, 4.0, -40), Vector3(-26, 4.0, -10)],
+	"east": [Vector3(20, 4.0, 8), Vector3(26, 5.0, 25)],
+	"east_far": [Vector3(20, 4.0, -8), Vector3(26, 5.0, -25)],
 	"top": [Vector3(-70, 95, 70), Vector3(0, 0, 0)],
 }
 
