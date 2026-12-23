@@ -176,7 +176,7 @@ func warm() -> void:
 	volley(at, 2.0, 3, 0.1, 0.1, 0.0)
 	stamp(at, 1.0, GOLD, 0.2)
 	door(at, 0.0, 0.1, GOLD)
-	_for(bubble(1.0, GOLD), at, 0.5)
+	_for(plates(1.0, 1.0, GOLD), at, 0.5)
 	_for(streak(1.0, 0.1, GOLD), at, 0.5)
 	for m: Mesh in [arrow(), glyph()]:
 		var n := MeshInstance3D.new()
@@ -530,17 +530,25 @@ func beam(a: Vector3, b: Vector3, width: float, c: Color, seconds := 0.3) -> voi
 	n.create_tween().tween_property(n.material_override, "shader_parameter/fade", 0.0, seconds).from(1.0)
 
 
-static func bubble(radius: float, c: Color) -> MeshInstance3D:
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.4
-	s.radial_segments = 32
-	s.rings = 16
-	var m := shader("bubble")
-	m.set_shader_parameter("tint", c)
-	s.material = m
+## Three plates of light that circle a guarded body, open enough to see the fight through.
+static func plates(radius: float, tall: float, c: Color) -> MeshInstance3D:
+	if not _cache.has("plates"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		const STEPS := 6
+		for i in 3:
+			for j in STEPS:
+				for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+					var u := (j + q.x) / STEPS
+					var a := i * TAU / 3.0 + (u - 0.5) * 1.15
+					st.set_uv(Vector2(u, q.y))
+					st.add_vertex(Vector3(sin(a), q.y - 0.5, cos(a)))
+		_cache["plates"] = st.commit()
 	var n := MeshInstance3D.new()
-	n.mesh = s
+	n.mesh = _cache["plates"]
+	n.scale = Vector3(radius, tall, radius)
+	n.material_override = shader("guard")
+	(n.material_override as ShaderMaterial).set_shader_parameter("tint", c)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 

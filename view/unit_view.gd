@@ -232,8 +232,8 @@ func _status(delta: float) -> void:
 			figure.stop_act()
 		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
-		var b := Fx.bubble(0.95 if u.kind != Unit.Kind.COLOSSUS else 2.0, Color(1.0, 0.86, 0.5, 0.12 if mine else 0.24))
-		b.position.y = height * 0.5
+		var b := Fx.plates(0.82, 0.62, Color(1.0, 0.80, 0.42, 0.45 if mine else 0.65))
+		b.position.y = height * 0.56
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:
 		var m := Fx.mark(0.9, Color(0.8, 0.6, 1.0, 0.6) if u.inscribed_t > 0.0 else Color(0.7, 0.95, 0.4, 0.6), 0)

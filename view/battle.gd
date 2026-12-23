@@ -22,6 +22,7 @@ var autoplay := false
 var fx: Fx
 var sounds: Sounds
 var hud: Hud
+var _tower := 0.0  ## 1 beside the Colossus: the eye steps back to fit it in.
 var _close := 0.0  ## 1 with a foe right in front of you.
 var camera: Camera3D
 var views := {}
@@ -389,6 +390,8 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 		arm = 12.0
 	elif not me.alive:
 		arm = 7.5
+	else:
+		arm += 2.6 * _tower
 	var turn := Basis(Vector3.UP, _yaw)
 	var tilt := turn * Basis(Vector3.RIGHT, _pitch)
 	# The eye looks over the right shoulder, less so with a wall at that side.
@@ -397,7 +400,7 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out) < 0.25:
 		out -= 0.1
 	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-5.0 * delta))
-	var pivot := focus + Vector3(0, PIVOT.y + 0.4 * _close, 0) + turn * Vector3(_side, 0, 0)
+	var pivot := focus + Vector3(0, PIVOT.y + 0.4 * _close + 0.7 * _tower, 0) + turn * Vector3(_side, 0, 0)
 	# The arm shortens for a wall, but never so far that you lose sight of
 	# yourself. A wall still in the way then goes (step_aside.gdshaderinc).
 	if _over < 0.0 and not opening:
@@ -446,6 +449,9 @@ func _see_through(eye: Vector3, focus: Vector3) -> void:
 		var off := (body - to * share)
 		var wide := v.u.radius + (0.55 if share < 0.55 else 0.3)
 		v.figure.ghost(live and body.length() < to.length() - 0.5 and share < 0.86 and Vector2(off.x, off.z).length() < wide and absf(off.y) < v.height * 0.5 + 0.35)
+	var giant := boss()
+	var big := giant != null and giant.alive and boss_near() and giant.pos.distance_to(me.pos) < 12.0
+	_tower = move_toward(_tower, 1.0 if big else 0.0, get_process_delta_time() * 1.4)
 	_close = move_toward(_close, near, get_process_delta_time() * 2.5)
 
 

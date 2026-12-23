@@ -5,7 +5,7 @@ extends Node3D
 
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
-const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.9}
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.6}
 ## idle, walk, run and, for champions, the sprint outside a fight.
 const GAIT := {
 	"oathwarden": ["Stance", "Walk", "Run", "Sprint"],
@@ -144,7 +144,7 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 	if key == "colossus" and kind == "stone":
 		var body := ShaderMaterial.new()
 		body.shader = load("res://view/shaders/colossus.gdshader")
-		for pair: Array in [["stone", "rubble.jpg"], ["stone_n", "rubble_n.jpg"], ["brush", "brush.jpg"]]:
+		for pair: Array in [["stone_n", "plaster_n.jpg"], ["brush", "brush.jpg"]]:
 			body.set_shader_parameter(pair[0], Stage.tex(pair[1]))
 		body.set_shader_parameter("light", PACT if team == 2 else GLOW[team])
 		return body
@@ -191,8 +191,7 @@ func _tune(m: StandardMaterial3D, kind: String) -> Material:
 			_surface(m, "metal", 1.6)
 			m.albedo_color = Color(m.albedo_color * 0.9, 1.0)
 		"moss":
-			m.albedo_texture = Stage.tex("brush.jpg")
-			m.albedo_color = Color(0.20, 0.23, 0.07)
+			m.albedo_color = Color(0.17, 0.20, 0.07)
 			m.normal_enabled = true
 			m.normal_texture = Stage.tex("plaster_n.jpg")
 			m.normal_scale = 1.2

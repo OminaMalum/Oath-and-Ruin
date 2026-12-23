@@ -1,30 +1,34 @@
 shader_type spatial;
-// The Colossus: dark field stone with the pact's light in its seams. The light
-// spreads and quickens as it is worn down, so its health can be read off its body.
+// The Colossus: great blocks of weathered stone, kept plain so its shape is what
+// is read. As it is worn down the pact splits the blocks open from inside.
 
-uniform sampler2D stone : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D brush : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec3 light : source_color = vec3(0.5, 0.25, 1.0);
 uniform float wound = 0.0;
+varying vec3 up;
+
+void vertex() {
+	up = (MODEL_NORMAL_MATRIX * NORMAL);
+}
 
 void fragment() {
-	vec2 uv = UV * 0.8;
-	vec3 c = pow(texture(stone, uv).rgb, vec3(2.2));  // by hand, so every renderer agrees
-	// The mortar is the only warm part of the painting.
-	float seam = smoothstep(0.42, 0.55, (c.r - c.b) / max(c.r, 0.01));
-	float lum = dot(c, vec3(0.3, 0.6, 0.1));
-	float worn = texture(brush, UV * 0.6).g;
-	ALBEDO = mix(vec3(0.39, 0.36, 0.33) * min(lum, 0.3) * 4.0, vec3(0.05, 0.045, 0.06), seam) * mix(0.7, 1.15, worn);
-	NORMAL_MAP = texture(stone_n, uv).rgb;
-	NORMAL_MAP_DEPTH = 1.2;
+	float broad = texture(brush, UV * 0.22).g;
+	float fine = texture(brush, UV * 1.1 + 0.4).g;
+	// Tops are bleached by the sky, undersides are dark: every block has a lid.
+	float lid = smoothstep(-0.7, 0.9, normalize(up).y);
+	vec3 c = mix(vec3(0.17, 0.155, 0.165), vec3(0.47, 0.44, 0.39), lid);
+	c *= mix(0.72, 1.12, broad) * mix(0.88, 1.06, fine);
+	NORMAL_MAP = texture(stone_n, UV * 0.55).rgb;
+	NORMAL_MAP_DEPTH = 0.35;
 	ROUGHNESS = 0.95;
+	// Cracks open along the turn of the brush, few at first.
+	float n = texture(brush, UV * 0.33 + 0.17).g;
+	float width = mix(0.0, 0.055, wound);
+	float crack = 1.0 - smoothstep(width * 0.5, width + 0.004, abs(n - 0.5));
+	crack *= step(0.02, wound);
 	float beat = 0.75 + 0.25 * sin(TIME * mix(1.6, 7.0, wound) + UV.y * 5.0);
-	float reach = smoothstep(0.62 - wound * 0.5, 0.85 - wound * 0.35, texture(brush, UV * 0.23 + 0.3).g + 0.12 * sin(TIME * 0.7 + UV.x * 3.0));
-	// Light only escapes along the rim of each stone, as a thin bright vein.
-	vec3 soft = pow(textureLod(stone, uv, 4.6).rgb, vec3(2.2));
-	float edge = smoothstep(0.40, 0.58, (soft.r - soft.b) / max(soft.r, 0.01));
-	float vein = smoothstep(0.15, 0.9, 1.0 - abs(2.0 * edge - 1.0));
-	EMISSION = light * (vein + seam * 0.12) * mix(0.05, 1.0, reach) * beat * mix(1.2, 2.6, wound);
-	RIM = 0.1;
+	ALBEDO = mix(c, vec3(0.02), crack);
+	EMISSION = light * crack * beat * mix(1.2, 2.8, wound);
+	RIM = 0.15;
 }

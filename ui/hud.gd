@@ -414,15 +414,15 @@ func _boss(s: Vector2) -> void:
 	var u := battle.boss()
 	var part := clampf(u.hp / u.max_hp, 0.0, 1.0)
 	_boss_slow = part if part > _boss_slow else lerpf(_boss_slow, part, 0.06)
-	var r := Rect2(s.x * 0.5 - 310, 140, 620, 20)
+	var r := Rect2(s.x * 0.5 - 310, 112, 620, 34)
 	var c := Look.side(u.team)
 	Look.plate(_face, r.grow(5), Look.PANEL, Color(c, 0.7), 8)
-	_face.draw_rect(Rect2(r.position, Vector2(620 * _boss_slow, 20)), Color(1, 1, 1, 0.55))
-	_face.draw_rect(Rect2(r.position, Vector2(620 * part, 20)), c)
-	_face.draw_rect(Rect2(r.position, Vector2(620 * part, 7)), Color(1, 1, 1, 0.2))
+	_face.draw_rect(Rect2(r.position, Vector2(620 * _boss_slow, 34)), Color(1, 1, 1, 0.55))
+	_face.draw_rect(Rect2(r.position, Vector2(620 * part, 34)), c)
+	_face.draw_rect(Rect2(r.position, Vector2(620 * part, 10)), Color(1, 1, 1, 0.2))
 	for i in [1, 2, 3]:
-		_face.draw_line(r.position + Vector2(155 * i, 0), r.position + Vector2(155 * i, 20), Color(0, 0, 0, 0.5), 2.0)
-	Look.text(_face, Look.title, Vector2(s.x * 0.5, 128), u.label, 32, Look.IVORY, 1)
+		_face.draw_line(r.position + Vector2(155 * i, 0), r.position + Vector2(155 * i, 34), Color(0, 0, 0, 0.5), 2.0)
+	Look.text(_face, Look.bold, Vector2(s.x * 0.5, r.position.y + 26), u.label, 26, Look.IVORY, 1)
 
 
 ## One line that always says what to do next.
@@ -586,8 +586,9 @@ func _banner(s: Vector2) -> void:
 	if _call.t > _call["for"] or not battle.me.alive:
 		return
 	var k := clampf(float(_call.t) * 5.0, 0.0, 1.0) * clampf((float(_call["for"]) - float(_call.t)) * 3.0, 0.0, 1.0)
-	var top := 218.0 if battle.boss_near() else 196.0
-	if not _call.loud:
+	var top := 186.0 if battle.boss_near() else 196.0
+	# Small beside the Colossus, whose head is right where the big words go.
+	if not _call.loud or battle.boss_near():
 		var line: String = _call.title + (".  " + _call.sub if _call.sub else "")
 		var wide := Look.width(Look.bold, line, 28) + 60
 		Look.plate(_face, Rect2(s.x / 2 - wide / 2, top - 30, wide, 50), Color(0.055, 0.07, 0.08, 0.8 * k), Color(_call.c, 0.5 * k), 8)

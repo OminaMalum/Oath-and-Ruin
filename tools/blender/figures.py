@@ -969,30 +969,54 @@ def colossus():
             v.co = Vector((c.x * size[0], c.y * size[1], c.z * size[2])) * k + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * min(size) * .055
         bm.transform(Matrix.Translation(at) @ Euler([rad(a) for a in rot]).to_matrix().to_4x4()); bm.to_mesh(me); bm.free()
         return f.add(me, mat, bone, bevel=min(size) * .05, smooth=25)
-    rock((0, .02, 1.36), (.62, .42, .36), "spine_03"); rock((0, -.17, 1.38), (.40, .14, .26), "spine_03", (8, 0, 0))
-    rock((0, .01, 1.13), (.40, .32, .18), "spine_01"); rock((0, .01, .97), (.44, .34, .18), "pelvis"); rock((0, .20, 1.44), (.46, .24, .34), "spine_03", (-10, 0, 0))
-    # A shrine arch stands on its back.
-    for s in (1, -1): rock((s * .17, .25, 1.74), (.09, .11, .42), "spine_03", (0, 0, 0), cut=.05)
-    f.tube([(.17 * math.cos(t), .25, 1.93 + .17 * math.sin(t)) for t in [rad(i * 18) for i in range(11)]], .052, "stone", "spine_03", seg=6)
-    f.gem((0, .25, 1.80), .065, .14, "glow", "spine_03")
-    # Head: a cracked helm of stone with one long glowing sight, and antlers.
-    rock((0, -.12, 1.60), (.25, .27, .27), "Head"); rock((0, -.24, 1.53), (.18, .08, .13), "Head")
-    f.box((0, -.262, 1.625), (.17, .02, .03), "glow", "Head", bevel=.006)
+    # Three masses are read from across the court: a chest like a gatehouse, a
+    # helm, and two fists. Everything between them is thin and lit from inside.
+    rock((0, .05, 1.43), (.86, .56, .50), "spine_03", (-5, 0, 0), cut=.10)
+    # The shrine it was cut from: an arched niche with the pact burning in it.
+    # It is on the back, because that is the side its own team walks behind.
+    # The beast stoops, so the shrine is cut leaning and stands upright in play.
+    lean = Euler((rad(-46), 0, 0)); M = lean.to_matrix()
+    def on(x, up, out): return Vector((0, .20, 1.24)) + M @ Vector((x, out, up))
+    rock(on(0, 0, -.02), (.62, .26, .56), "spine_03", (-46, 0, 0), cut=.06)
+    f.box(on(0, .0, .11), (.34, .03, .36), "void", "spine_03", rot=lean, bevel=.004)
+    f.tube([on(.19 * math.cos(t), .08 + .19 * math.sin(t), .13) for t in [rad(i * 18) for i in range(11)]], .045, "stone", "spine_03", seg=6)
+    for s in (1, -1): f.box(on(s * .19, -.05, .13), (.09, .09, .27), "stone", "spine_03", rot=lean, bevel=.012)
+    f.box(on(0, -.20, .14), (.52, .13, .06), "stone", "spine_03", rot=lean, bevel=.012)
+    f.ball(on(0, .02, .13), .085, "glow", "spine_03", scale=(.75, 1.2, 1.2), sub=2)
+    seal(f, "spine_03", Matrix.Translation((0, -.245, 1.36)), .13, "glow")
+    # The waist is a column of light held between two slabs.
+    f.ball((0, .02, 1.04), .13, "glow", "spine_01", scale=(1.1, 1, .8), sub=2)
+    rock((0, .02, .93), (.46, .36, .20), "pelvis", cut=.10)
+    # Helm: one tall block with a brow, a long sight and a broken crest.
+    f.ball((0, -.10, 1.66), .10, "glow", "neck_01", sub=2)
+    rock((0, -.20, 1.80), (.36, .38, .34), "Head", (6, 0, 0), cut=.10)
+    rock((0, -.40, 1.90), (.40, .10, .10), "Head", (12, 0, 0), cut=.05)
+    rock((0, -.38, 1.70), (.24, .10, .12), "Head", (-8, 0, 0), cut=.08)
+    f.box((0, -.392, 1.815), (.27, .03, .035), "glow", "Head", bevel=.006)
     for s in (1, -1):
-        base = Vector((s * .10, -.08, 1.70))
-        trunk = [base, base + Vector((s * .13, .02, .12)), base + Vector((s * .25, -.02, .30)), base + Vector((s * .24, -.08, .52)), base + Vector((s * .17, -.12, .66))]
-        f.tube(trunk, [.035, .032, .026, .018, .004], "bone", "Head", seg=7)
-        for i, d in ((1, (.12, -.12, .05)), (2, (.16, -.06, .10)), (2, (.02, -.16, .12)), (3, (.12, -.02, .14))):
-            p = trunk[i]; f.tube([p, p + Vector((s * d[0] * .6, d[1] * .5, d[2] * .5)), p + Vector((s * d[0], d[1], d[2] * 1.3))], [.02, .014, .002], "bone", "Head", seg=6)
+        base = Vector((s * .15, -.16, 1.93))
+        trunk = [base, base + Vector((s * .15, .02, .10)), base + Vector((s * .30, -.02, .27)), base + Vector((s * .30, -.08, .50)), base + Vector((s * .22, -.12, .68))]
+        f.tube(trunk, [.050, .046, .038, .026, .005], "bone", "Head", seg=7)
+        for i, d in ((1, (.16, -.12, .06)), (2, (.20, -.06, .12)), (3, (.14, -.02, .16))):
+            p = trunk[i]; f.tube([p, p + Vector((s * d[0] * .6, d[1] * .5, d[2] * .5)), p + Vector((s * d[0], d[1], d[2] * 1.3))], [.028, .020, .003], "bone", "Head", seg=6)
     for s, sd in sides():
-        rock((s * .33, .04, 1.44), (.28, .30, .28), "upperarm_" + sd); rock((s * .47, .06, 1.42), (.20, .19, .19), "upperarm_" + sd)
-        rock((s * .62, .05, 1.42), (.26, .24, .24), "lowerarm_" + sd); rock((s * .83, .02, 1.41), (.22, .24, .22), "hand_" + sd)
-        f.loft([(s * .555, .05, 1.42, .135, .135), (s * .575, .05, 1.42, .135, .135)], "gold", "lowerarm_" + sd, axis="x", seg=12, thick=.014, caps=False)
-        rock((s * .13, .0, .74), (.22, .25, .36), "thigh_" + sd); rock((s * .12, .02, .33), (.24, .27, .40), "calf_" + sd); rock((s * .12, -.08, .50), (.17, .12, .16), "calf_" + sd); rock((s * .12, -.03, .07), (.25, .38, .15), "foot_" + sd)
-        for at, r, b in (((s * .33, .04, 1.585), .10, "upperarm_" + sd), ((s * .62, .06, 1.545), .07, "lowerarm_" + sd)):
-            f.ball(at, r, "moss", b, scale=(1.35, 1.2, .35), sub=2)
-    f.ball((.04, .22, 1.61), .13, "moss", "spine_03", scale=(1.4, .9, .3)); f.ball((0, -.1, 1.735), .09, "moss", "Head", scale=(1.1, 1.1, .3))
-    seal(f, "spine_03", Matrix.Translation((0, -.25, 1.38)), .10, "glow")
+        # A roof of stone on each shoulder, moss where the rain sits.
+        rock((s * .42, .05, 1.56), (.34, .44, .20), "upperarm_" + sd, (0, s * 14, 0), cut=.08)
+        f.ball((s * .42, .06, 1.665), .15, "moss", "upperarm_" + sd, scale=(1.1, 1.25, .22), sub=2)
+        f.ball((s * .40, .05, 1.42), .115, "glow", "upperarm_" + sd, sub=2)
+        rock((s * .49, .05, 1.42), (.17, .20, .20), "upperarm_" + sd, cut=.08)
+        f.ball((s * .575, .05, 1.42), .085, "glow", "lowerarm_" + sd, sub=2)
+        rock((s * .69, .05, 1.42), (.22, .30, .30), "lowerarm_" + sd, cut=.08)
+        f.loft([(s * .765, .05, 1.42, .175, .175), (s * .80, .05, 1.42, .175, .175)], "gold", "lowerarm_" + sd, axis="x", seg=12, thick=.02, caps=False)
+        # The fist: one block, with knuckles cut into its end.
+        rock((s * .95, .04, 1.42), (.32, .42, .40), "hand_" + sd, cut=.10)
+        for k in range(3): rock((s * 1.10, -.09 + k * .13, 1.42), (.09, .115, .34), "hand_" + sd, cut=.06)
+        f.ball((s * .13, .0, .80), .10, "glow", "thigh_" + sd, sub=2)
+        rock((s * .15, .0, .66), (.24, .28, .22), "thigh_" + sd, cut=.08)
+        f.ball((s * .14, .0, .52), .085, "glow", "calf_" + sd, sub=2)
+        rock((s * .15, .0, .30), (.30, .34, .36), "calf_" + sd, cut=.08)
+        rock((s * .15, -.05, .065), (.34, .46, .13), "foot_" + sd, cut=.06)
+    f.ball((.10, .22, 1.69), .20, "moss", "spine_03", scale=(1.4, .7, .20), sub=2)
     f.sheet([((-.13, -.16, 1.02), (-.15, -.20, .80), (-.16, -.20, .52)), ((.13, -.16, 1.02), (.15, -.20, .80), (.16, -.20, .52))], "team", "tabf", "pelvis", links=3, rows=7, trim="gold", across=6, hem=.06)
     # Stone and moss are textured in game: lay UVs from the three sides, in metres.
     for o in f.gear:
