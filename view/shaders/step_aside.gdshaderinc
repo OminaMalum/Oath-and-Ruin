@@ -40,6 +40,12 @@ float whole_piece(mat4 model, vec3 eye, vec4 box) {
 	vec2 a = vec2(dot(off, model[0].xyz), dot(off, model[2].xyz)) / size;
 	vec2 d = vec2(dot(to, model[0].xyz), dot(to, model[2].xyz)) / size + vec2(0.0001);
 	float gate = box.w - 1.0;
+	// A post or a column right beside the lens is only a dark slab: it goes too.
+	if (off.y < box.z && (gate > 0.1 || box.x < 1.5)) {
+		vec2 mid = gate > 0.1 ? vec2((box.x + gate) * 0.5, 0.0) : vec2(0.0);
+		vec2 h = (gate > 0.1 ? vec2((box.x - gate) * 0.5, box.y) : box.xy) + vec2(1.1);
+		if (all(lessThan(abs(vec2(abs(a.x), a.y) - mid), h))) { return 1.0; }
+	}
 	if (gate < 0.1) {
 		return _through(a, d, 0.0, box.xy + vec2(0.8, 0.15), off.y, to.y, box.z) ? 1.0 : 0.0;
 	}

@@ -9,7 +9,7 @@ uniform float fill = 0.0;
 uniform float fade = 1.0;
 uniform float radius = 3.0;
 uniform sampler2D brush : repeat_enable;
-float band(float d, float at, float w) { return 1.0 - smoothstep(w, w + 0.03 / 1.0, abs(d - at)); }
+float band(float d, float at, float w) { return 1.0 - smoothstep(w, w + min(0.03, w), abs(d - at)); }
 float hash(float n) { return fract(sin(n * 78.233) * 43758.5); }
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0 * radius * 1.06;
@@ -21,13 +21,13 @@ void fragment() {
 	if (mode == 2) {
 		float w = mix(0.8, 0.15, fill) * radius * 0.12;
 		float at = fill * radius;
-		w = min(w, at * 0.16);  // It is a ring from the first moment, never a disc.
+		w = min(min(w, 0.22), at * 0.16);  // It is a ring from the first moment, never a disc.
 		ink = smoothstep(at - w * 2.2, at, d) * (1.0 - smoothstep(at, at + 0.08, d)) * (0.6 + n * 0.7);
 		glow = ink;
 	} else {
 		// The edge says exactly where it lands. Inside stays nearly clear, so
 		// the bodies standing in it can still be read.
-		float edge = band(d, radius - 0.07, 0.055);
+		float edge = band(d, radius - min(0.07, radius * 0.06), min(0.055, radius * 0.028));
 		float inside = 1.0 - smoothstep(radius - 0.05, radius, d);
 		float skirt = smoothstep(radius * 0.72, radius, d) * inside;
 		ink = edge;

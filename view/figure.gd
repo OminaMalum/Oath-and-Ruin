@@ -5,7 +5,7 @@ extends Node3D
 
 const TEAM: Array[Color] = [Color(0.03, 0.27, 0.30), Color(0.46, 0.06, 0.045), Color(0.30, 0.27, 0.20)]
 const GLOW: Array[Color] = [Color(0.25, 0.95, 0.9), Color(1.0, 0.36, 0.16), Color(0.75, 0.6, 1.0)]
-const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.92, "acolyte": 0.92, "colossus": 2.6}
+const SCALE := {"oathwarden": 1.16, "ruinscribe": 1.1, "thornwright": 1.1, "lanternkeeper": 1.1, "ashrunner": 1.08, "chainbound": 1.12, "soldier": 0.90, "acolyte": 0.84, "colossus": 2.6}
 ## idle, walk, run and, for champions, the sprint outside a fight.
 const GAIT := {
 	"oathwarden": ["Stance", "Walk", "Run", "Sprint"],
@@ -298,16 +298,18 @@ func ghost(on: bool) -> void:
 		return
 	_ghost = on
 	for m in meshes:
-		m.material_override = _outline(team) if on else null
+		m.material_override = _outline(team, key == "colossus") if on else null
 	shade(not on)
 
 
-static func _outline(side: int) -> ShaderMaterial:
-	var id := "outline:%d" % side
+static func _outline(side: int, giant: bool) -> ShaderMaterial:
+	var id := "outline:%d%s" % [side, giant]
 	if not _mats.has(id):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://view/shaders/outline.gdshader")
-		m.set_shader_parameter("hue", GLOW[side])
+		m.set_shader_parameter("hue", GLOW[side] if side < 2 else PACT)
+		# A giant's outline fills the screen, so there is much less of it.
+		m.set_shader_parameter("power", 0.3 if giant else 1.0)
 		_mats[id] = m
 	return _mats[id]
 

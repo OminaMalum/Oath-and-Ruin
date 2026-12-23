@@ -52,5 +52,5 @@ void fragment() {
 	RIM_TINT = 0.4;
 	// By night a cold edge and a little fill keep the shape apart from the dark.
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = (mix(vec3(0.55, 0.66, 0.85), side, 0.5) * edge * 0.55 + c * 0.07) * night;
+	EMISSION = (mix(vec3(0.55, 0.66, 0.85), side, 0.5) * edge * 0.55 + c * 0.20 + vec3(0.030, 0.036, 0.046) * k) * night;
 }

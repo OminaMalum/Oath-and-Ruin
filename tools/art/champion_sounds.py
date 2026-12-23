@@ -167,14 +167,15 @@ def hall(x, seconds=0.5, wet=0.2, dark=2600):
     return out
 
 
-def save(name, x, loud=0.8, drive=1.4):
+def save(name, x, loud=0.8, drive=1.4, seamless=False):
     x = cut(x, 32)
     x = np.tanh(x / np.abs(x).max() * drive)
     # Cut the silence off the end, then fade the last breath.
     live = np.nonzero(np.abs(x) > 0.004)[0]
     x = x[: live[-1] + 1]
     fade = min(int(0.03 * RATE), x.size // 3)
-    x[-fade:] *= np.linspace(1, 0, fade)
+    if not seamless:
+        x[-fade:] *= np.linspace(1, 0, fade)
     x = x / np.abs(x).max() * loud
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1)
@@ -339,7 +340,18 @@ def colossus():
     save("colossus_slam", hall(mix((0, 1.8, thump(1.2, 34, 6, 5)), (0, 1.1, cut(click(0.5, 13), 50, 1500)), (0, 0.8, grit(0.9, 90, rock, 2.2))), 1.3, 0.28), drive=2.2)
 
 
-ALL = [oathwarden, ruinscribe, thornwright, lanternkeeper, ashrunner, chainbound, colossus]
+def blows():
+    """The weight under every blow the player lands or takes: felt more than heard."""
+    takes("blow_light", lambda: mix((0, 1.2, thump(0.17, rng.uniform(74, 84), 3.5, 24)), (0, 0.35, cut(click(0.04, 120), 120, 1400))), loud=0.7)
+    takes("blow_heavy", lambda: mix((0, 1.5, thump(0.42, rng.uniform(44, 50), 5, 10)), (0, 0.5, cut(click(0.12, 40), 70, 1100))), loud=0.85, drive=1.8)
+    # The falls behind the Font: a loop with no seam to hear.
+    n = air(6.6, [(0, 420), (3, 520), (6.6, 420)], 1.3, [(0, 1), (6.6, 1)]) + 0.5 * air(6.6, [(0, 1900), (6.6, 1900)], 0.9, [(0, 1), (6.6, 1)])
+    lap = int(0.6 * RATE); ramp = np.linspace(0, 1, lap)
+    n[:lap] = n[:lap] * ramp + n[-lap:] * (1 - ramp)
+    save("falls", n[:-lap], loud=0.5, drive=1.0, seamless=True)
+
+
+ALL = [blows, oathwarden, ruinscribe, thornwright, lanternkeeper, ashrunner, chainbound, colossus]
 if __name__ == "__main__":
     for make in ALL:
         if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:

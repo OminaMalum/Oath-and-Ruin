@@ -56,7 +56,7 @@ static func bank(name: String) -> AudioStream:
 
 ## Reads every sound these champions can make, so the first blow of a match does not wait on the disk.
 static func warm(keys: Array) -> void:
-	var names := ["swing", "hit_bolt", "hit_melee", "stun", "shield", "dash", "heal", "stone_hit_", "colossus_step_", "death_champion", "death_minion", "chain_pull", "clause", "seam", "tower_fall"]
+	var names := ["swing", "hit_bolt", "hit_melee", "stun", "shield", "dash", "heal", "stone_hit_", "blow_light_", "blow_heavy_", "colossus_step_", "death_champion", "death_minion", "chain_pull", "clause", "seam", "tower_fall"]
 	for key: String in keys:
 		names.append(key + "_hit_")
 		for a in Kits.abilities(key):
@@ -125,6 +125,11 @@ func ear(name: String, db := 0.0, pitch := 1.0) -> void:
 			p.pitch_scale = pitch
 			p.play()
 			return
+
+
+func level(name: String, db: float) -> void:
+	if _loops.has(name):
+		_loops[name].volume_db = db
 
 
 func loop(name: String, db := 0.0) -> void:

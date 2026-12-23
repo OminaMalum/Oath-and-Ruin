@@ -11,6 +11,7 @@ var figure: Figure
 var mine := false
 var fx: Fx
 var sounds: Sounds
+var _aside := false
 var height := 2.0
 
 var _yaw := 0.0
@@ -103,6 +104,15 @@ func _build_structure() -> void:
 			b.position = Vector3(sin(a) * 1.5, 5.4, cos(a) * 1.5)
 			b.rotation.y = a
 			add_child(b)
+
+
+## A tower by the lens leaves only its shadow, so it never fills half the screen.
+func step_aside(on: bool) -> void:
+	if on == _aside:
+		return
+	_aside = on
+	for part: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func show_ring(on: bool) -> void:
@@ -232,7 +242,7 @@ func _status(delta: float) -> void:
 			figure.stop_act()
 		_stunned = held
 	_bubble = _keep(_bubble, u.shield > 0.0, func() -> Node3D:
-		var b := Fx.plates(0.82, 0.62, Color(1.0, 0.80, 0.42, 0.45 if mine else 0.65))
+		var b := Fx.plates(0.74, 0.46, Color(1.0, 0.80, 0.42, 0.26 if mine else 0.6))
 		b.position.y = height * 0.56
 		return b)
 	_mark = _keep(_mark, u.inscribed_t > 0.0 or u.quarry > 0, func() -> Node3D:

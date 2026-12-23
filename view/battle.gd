@@ -44,6 +44,7 @@ var _yaw := 0.0
 var _pitch := START_PITCH
 var _arm := ARM
 var _side := PIVOT.x
+var _left_eye := false  ## The eye has moved to the left shoulder, away from a wall.
 var _snap := false
 var _heat := 0.0  ## Rises with blows between champions near the player.
 var _fighting := false
@@ -102,6 +103,7 @@ func _ready() -> void:
 	hud.battle = self
 	add_child(hud)
 	sounds.loop("amb_wind", -20.0)
+	sounds.loop("falls", -60.0)
 	_leaves()
 	fx.warm()
 	Sounds.warm(world.champions.map(func(u: Unit) -> String: return u.key))
@@ -397,10 +399,19 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	# The eye looks over the right shoulder, less so with a wall at that side.
 	# With a foe within reach it swings wider, so your own back never hides them.
 	var out := lerpf(PIVOT.x, BESIDE, _close)
-	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out) < 0.25:
+	var open_right := _shoulder_room(focus, out)
+	if _left_eye:
+		_left_eye = open_right < 1.3
+	else:
+		_left_eye = open_right < 0.7 and _shoulder_room(focus, -out) > open_right + 0.6
+	var hand := -1.0 if _left_eye else 1.0
+	while out > 0.1 and Field.clearance(Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out * hand) < 0.25:
 		out -= 0.1
-	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-5.0 * delta))
-	var pivot := focus + Vector3(0, PIVOT.y + 0.4 * _close + 0.7 * _tower, 0) + turn * Vector3(_side, 0, 0)
+	out *= hand
+	_side = out if _snap else lerpf(_side, out, 1.0 - exp(-4.0 * delta))
+	# The eye rises with the length of the arm, so your feet stay above the bar
+	# of abilities whether a wall has pushed the eye close or a giant sent it back.
+	var pivot := focus + Vector3(0, PIVOT.y * clampf(_arm / ARM, 0.72, 1.45), 0) + turn * Vector3(_side, 0, 0)
 	# The arm shortens for a wall, but never so far that you lose sight of
 	# yourself. A wall still in the way then goes (step_aside.gdshaderinc).
 	if _over < 0.0 and not opening:
@@ -419,9 +430,20 @@ func _frame_camera(delta: float, _alpha: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var k := _shake * _shake
 	camera.position = pos
+	sounds.level("falls", -14.0 - pos.distance_to(Vector3(-37.0, 3.0, 0.0)) * 0.75)
 	camera.basis = tilt * Basis.from_euler(Vector3(sin(t * 47.0) * 0.022 * k + _punch * 0.012 * Settings.shake + _kick.y * 0.35, sin(t * 53.0 + 1.0) * 0.022 * k - _kick.x * 0.30, sin(t * 41.0 + 2.0) * 0.016 * k - _kick.x * 0.25))
 	var want := Settings.fov + (6.0 if me.dash_left > 0.0 else 9.0 * me.run) - (4.0 if aiming >= 0 else 0.0)
 	camera.fov = lerpf(camera.fov, want, 1.0 - exp(-10.0 * delta))
+
+
+## How much air there is along the line of sight over one shoulder.
+func _shoulder_room(focus: Vector3, out: float) -> float:
+	var at := Vector2(focus.x, focus.z) + Vector2(cos(_yaw), -sin(_yaw)) * out
+	var ahead := Vector2(-sin(_yaw), -cos(_yaw))
+	var room := 9.0
+	for far: float in [-3.5, -1.8, 0.0, 1.8, 3.5]:
+		room = minf(room, Field.clearance(at + ahead * far))
+	return room
 
 
 ## The longest arm, up to `want`, that does not reach through a wall.
@@ -434,6 +456,11 @@ func _see_through(eye: Vector3, focus: Vector3) -> void:
 	var ahead := Vector2(-sin(_yaw), -cos(_yaw))
 	for u in world.units:
 		var v: UnitView = views[u.id]
+		if u.kind == Unit.Kind.TOWER:
+			var axis := Vector2(v.position.x, v.position.z)
+			var lens := Vector2(eye.x, eye.z)
+			var on_line := Geometry2D.get_closest_point_to_segment(axis, lens, Vector2(focus.x, focus.z))
+			v.step_aside(live and (axis.distance_to(lens) < 3.6 or (on_line.distance_to(axis) < 1.5 and on_line.distance_to(Vector2(focus.x, focus.z)) > 0.9)))
 		if v.figure == null:
 			continue
 		var gap := v.position - focus
@@ -448,6 +475,12 @@ func _see_through(eye: Vector3, focus: Vector3) -> void:
 		var share := clampf(body.dot(to) / to.length_squared(), 0.0, 1.0)
 		var off := (body - to * share)
 		var wide := v.u.radius + (0.55 if share < 0.55 else 0.3)
+		if u.kind == Unit.Kind.COLOSSUS:
+			# Anything this big between the two, or right by the lens, is in the way.
+			var line := Geometry3D.get_closest_point_to_segment(v.position + Vector3(0, 2.0, 0), eye, focus + Vector3(0, 1.6, 0))
+			var gone := line.distance_to(focus) > 2.4 and Vector2(line.x - v.position.x, line.z - v.position.z).length() < 2.7
+			v.figure.ghost(live and gone)
+			continue
 		v.figure.ghost(live and body.length() < to.length() - 0.5 and share < 0.86 and Vector2(off.x, off.z).length() < wide and absf(off.y) < v.height * 0.5 + 0.35)
 	var giant := boss()
 	var big := giant != null and giant.alive and boss_near() and giant.pos.distance_to(me.pos) < 12.0
@@ -1361,6 +1394,9 @@ func _on_hit(d: Dictionary) -> void:
 		fx.flash(at, Color(1.0, 0.5, 0.25), 2.6, 7.0, 0.22)
 	var loud := 0.0 if by == me or v.u == me else -9.0
 	sounds.cue(Cues.hit(by, a, v.u), at, loud)
+	if (by == me or v.u == me) and not v.u.is_structure():
+		# Under every blow of yours, or on you, there is weight you feel more than hear.
+		sounds.at("blow_heavy_" if heavy else "blow_light_", at, -3.0 if heavy else -8.0)
 	if v.u == me:
 		shake(clampf(float(d.amount) / me.max_hp * 4.0, 0.08, 0.7))
 
