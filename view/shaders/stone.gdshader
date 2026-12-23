@@ -23,6 +23,7 @@ void vertex() {
 void fragment() {
 	if (!IN_SHADOW_PASS) {
 		if (gone > 0.5) { discard; }
+		clear_lens(VERTEX, FRAGCOORD.xy);
 		if (solid < 0.5) { step_aside(world, CAMERA_POSITION_WORLD); }
 	}
 	vec3 c = texture(albedo, UV).rgb;

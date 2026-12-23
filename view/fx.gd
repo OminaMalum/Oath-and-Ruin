@@ -621,6 +621,16 @@ static func _thin_by_lens(m: StandardMaterial3D) -> void:
 	m.distance_fade_max_distance = 7.5
 
 
+## The light of a flying letter. One that passes the lens thins out before it can
+## white out the screen.
+static func ink(c: Color, power: float) -> StandardMaterial3D:
+	var m := Stage.glow(c, power).duplicate() as StandardMaterial3D
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	m.distance_fade_min_distance = 2.8
+	m.distance_fade_max_distance = 6.5
+	return m
+
+
 ## A flat, broken piece of a letter with a sharp front.
 static func glyph() -> ArrayMesh:
 	if _cache.has("glyph"):

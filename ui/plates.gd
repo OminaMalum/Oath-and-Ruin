@@ -41,11 +41,11 @@ func hit(d: Dictionary) -> void:
 			return
 	var v: UnitView = battle.views.get(u.id)
 	if v:
-		_numbers.append({"id": u.id, "at": v.chest() + Vector3(0, 0.5, 0), "amount": d.amount, "t": 0.0, "mine": by == battle.me,
+		_numbers.append({"id": u.id, "at": v.chest() + Vector3(0, 0.1, 0), "amount": d.amount, "t": 0.0, "mine": by == battle.me,
 			"big": u.is_champion() and (d.big or (d.ability and not d.ability.basic)), "small": not u.is_champion(), "x": _side(by == battle.me)})
 
 
-## Numbers rise beside a body, never over it: yours to the right, theirs to the
+## Numbers rise beside a body, never over it, and stop short of its name: yours to the right, theirs to the
 ## left. Close ones fan out so they do not cover each other.
 func _side(right: bool) -> float:
 	_fan = (_fan + 1) % 3
@@ -67,7 +67,7 @@ func killed() -> void:
 
 
 func _draw() -> void:
-	if battle.world.winner >= 0:
+	if battle.world.winner >= 0 or not (battle.me.alive or battle.watcher):
 		return
 	var cam := battle.camera
 	var eye := battle.views[battle.me.id] as UnitView
@@ -99,7 +99,7 @@ func _draw() -> void:
 		if cam.is_position_behind(n.at):
 			continue
 		var k: float = n.t
-		var p := cam.unproject_position(n.at) + Vector2(n.x * Settings.hud, -70.0 * (1.0 - pow(1.0 - k, 3.0)))
+		var p := cam.unproject_position(n.at) + Vector2(n.x * Settings.hud, -48.0 * (1.0 - pow(1.0 - k, 3.0)))
 		var size := int((44 if n.big else (22 if n.get("small", false) else 31)) * Settings.hud * (1.0 + maxf(0.0, 0.12 - k) * 4.0))
 		var c := Color(1.0, 0.93, 0.72) if n.mine else Color(1.0, 0.38, 0.26)
 		if n.big and n.mine:
@@ -118,6 +118,7 @@ func _champions(list: Array[Dictionary]) -> void:
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.far < b.far)
 	var taken: Array[Rect2] = []
 	var kept := {}
+	var words := battle.hud.spoken_for() if battle.hud else Rect2()
 	for e in list:
 		var k: float = e.k
 		var box := Rect2(e.at + Vector2(-100, -46) * k, Vector2(176, 52) * k)
@@ -129,11 +130,19 @@ func _champions(list: Array[Dictionary]) -> void:
 		taken.append(free)
 		var id: int = e.u.id
 		kept[id] = lerpf(_raise.get(id, 0.0), free.position.y - box.position.y, 1.0 - exp(-12.0 * _step))
-		_bar(e.u, e.at + Vector2(0, kept[id]), k)
+		var at: Vector2 = e.at + Vector2(0, kept[id])
+		# A name is given up before the words in front of it are, the bar never.
+		var name_at := Rect2(at + Vector2(-90, -44) * k, Vector2(180, 30) * k)
+		_bar(e.u, at, k, not name_at.intersects(words) and _near_enough(e.far, taken.size()))
 	_raise = kept
 
 
-func _bar(u: Unit, at: Vector2, k: float) -> void:
+## In a crowd only the two nearest champions are named. The rest are bars.
+func _near_enough(far: float, place: int) -> bool:
+	return place <= 2 or far < 9.0
+
+
+func _bar(u: Unit, at: Vector2, k: float, named := true) -> void:
 	var champion := u.is_champion()
 	var w := (128.0 if champion else (150.0 if u.is_structure() or u.kind == Unit.Kind.COLOSSUS else 58.0)) * k
 	var h := (13.0 if champion or u.is_structure() or u.kind == Unit.Kind.COLOSSUS else 6.0) * k
@@ -167,7 +176,8 @@ func _bar(u: Unit, at: Vector2, k: float) -> void:
 		draw_circle(badge, 15 * k, Look.INK)
 		draw_arc(badge, 15 * k, 0, TAU, 24, c, 2.0, true)
 		Look.text(self, Look.bold, badge + Vector2(0, 7 * k), str(u.level), int(20 * k), Look.IVORY, 1, false)
-		Look.text(self, Look.bold, at + Vector2(0, -h - 8 * k), u.label, int(21 * k), Look.IVORY, 1)
+		if named:
+			Look.text(self, Look.bold, at + Vector2(0, -h - 8 * k), u.label, int(21 * k), Look.IVORY, 1)
 		if u.quarry > 0:
 			for i in u.quarry:
 				draw_circle(at + Vector2((i - 1) * 16, 14 * k), 5 * k, Battle.HUE.thornwright)

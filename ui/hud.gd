@@ -284,9 +284,9 @@ func _paint() -> void:
 		_blow_marks(s)
 		if _aimed_t < 1.6 and not battle.watcher:
 			var warn := "The tower is aiming at you"
-			var wide := Look.width(Look.bold, warn, 30) + 56
-			Look.plate(_face, Rect2(s.x / 2 - wide / 2, s.y * 0.30, wide, 54), Look.INK, Look.RUIN, 10, 2.0)
-			Look.text(_face, Look.bold, Vector2(s.x / 2, s.y * 0.30 + 38), warn, 30, Look.IVORY, 1, false)
+			var r := Rect2(Vector2(s.x / 2, 286.0) - Vector2(Look.width(Look.bold, warn, 25) / 2 + 22, 0), Vector2(Look.width(Look.bold, warn, 25) + 44, 44))
+			Look.plate(_face, r, Look.INK, Look.RUIN, 10, 2.0)
+			Look.text(_face, Look.bold, Vector2(s.x / 2, r.position.y + 31), warn, 25, Look.IVORY, 1, false)
 	_offer(s)
 	_banner(s)
 	if not Settings.taught and not battle.autoplay and battle.world.time >= 5.0 and battle.me.alive and (_lesson < 5 or battle.me.offers.size() > 0):
@@ -582,6 +582,17 @@ func _band(r: Rect2, a: float) -> void:
 		_face.draw_polygon(PackedVector2Array([r.position + Vector2(x, 0), r.position + Vector2(x + m, 0), r.position + Vector2(x + m, r.size.y), r.position + Vector2(x, r.size.y)]), PackedColorArray([near, far, far, near]))
 
 
+## Where words from the game itself are up right now, in screen pixels: names in
+## the world make room for them.
+func spoken_for() -> Rect2:
+	var k := Settings.hud
+	if _aimed_t < 1.6:
+		return Rect2((_face.size.x - 400.0) * 0.5 * k, 280.0 * k, 400.0 * k, 56.0 * k)
+	if _call.t > _call["for"] or battle.boss_near():
+		return Rect2()
+	return Rect2((_face.size.x - 640.0) * 0.5 * k, 150.0 * k, 640.0 * k, 120.0 * k)
+
+
 func _banner(s: Vector2) -> void:
 	if _call.t > _call["for"] or not battle.me.alive or Input.is_action_pressed("board"):
 		return
@@ -591,6 +602,13 @@ func _banner(s: Vector2) -> void:
 	if not _call.loud or battle.boss_near():
 		var line: String = _call.title + (".  " + _call.sub if _call.sub else "")
 		var wide := Look.width(Look.bold, line, 28) + 60
+		# Too long for the gap between the goal and the kills: it takes two lines.
+		if wide > 800.0:
+			wide = maxf(Look.width(Look.bold, _call.title, 28), Look.width(Look.body, _call.sub, 25)) + 60
+			Look.plate(_face, Rect2(s.x / 2 - wide / 2, top - 30, wide, 84), Color(0.055, 0.07, 0.08, 0.8 * k), Color(_call.c, 0.5 * k), 8)
+			Look.text(_face, Look.bold, Vector2(s.x / 2, top + 5), _call.title, 28, Color(_call.c, k), 1, false)
+			Look.text(_face, Look.body, Vector2(s.x / 2, top + 39), _call.sub, 25, Color(Look.IVORY, k), 1, false)
+			return
 		Look.plate(_face, Rect2(s.x / 2 - wide / 2, top - 30, wide, 50), Color(0.055, 0.07, 0.08, 0.8 * k), Color(_call.c, 0.5 * k), 8)
 		Look.text(_face, Look.bold, Vector2(s.x / 2, top + 5), line, 28, Color(_call.c, k), 1, false)
 		return

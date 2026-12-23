@@ -122,12 +122,13 @@ func _archer() -> void:
 	_turn("Head", Quaternion(Vector3.UP, deg_to_rad(32.0) * bow))
 	var aim := Quaternion(Vector3.RIGHT, -pitch) * Vector3.BACK
 	var head := sk.get_bone_global_pose(_bone("Head")).origin
-	var grip := head + Vector3(0.20, -0.12, 0) + aim * 0.62
+	# Held out past her own shoulder, because the player only ever sees her back.
+	var grip := head + Vector3(0.52, -0.10, 0) + aim * 0.46
 	var chin := head + Vector3(-0.03, -0.02, 0.13)
 	_reach("upperarm_l", "lowerarm_l", "hand_l", grip, Vector3(0.6, -1.0, 0.0), bow)
-	# In the rest pose the arm lies along +X and the bow's limbs along Z. The bow is
-	# held at a slant, so both its ends show past the body from behind.
-	var up := (Vector3.UP + Vector3(-0.62, 0, 0)).slide(aim).normalized()
+	# In the rest pose the arm lies along +X and the bow's limbs along Z. It
+	# stands nearly upright, so the whole curve is clear of her body.
+	var up := (Vector3.UP + Vector3(0.10, 0, 0)).slide(aim).normalized()
 	var frame := Basis(aim, up.cross(aim).normalized() * -1.0, up).orthonormalized()
 	if frame.determinant() < 0.0:
 		frame = Basis(aim, up.cross(aim).normalized(), up)

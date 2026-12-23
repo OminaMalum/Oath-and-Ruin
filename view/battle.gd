@@ -662,7 +662,7 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 	elif b.ability.id == "arcane_bolt":
 		# A shard of a broken word, turning as it flies.
 		body.mesh = Fx.glyph()
-		body.material_override = Stage.glow(hue, 1.5)
+		body.material_override = Fx.ink(hue, 1.5)
 		body.scale = Vector3.ONE * (1.5 if big else 1.0)
 		body.create_tween().set_loops().tween_property(body, "rotation:z", TAU, 0.5).from(0.0)
 	elif b.ability.id == "unmaking_lance":
@@ -671,7 +671,7 @@ func _make_bolt(b: World.Bolt, big: bool) -> void:
 		for i in 4:
 			var letter := MeshInstance3D.new()
 			letter.mesh = Fx.glyph()
-			letter.material_override = Stage.glow(hue, 1.7 - i * 0.25)
+			letter.material_override = Fx.ink(hue, 1.7 - i * 0.25)
 			letter.scale = Vector3(1.0, 1.0, 1.9 if i == 0 else 1.0) * (2.1 - i * 0.38) * (1.3 if big else 1.0)
 			letter.position.z = i * 0.85
 			letter.rotation.z = i * 1.3
@@ -1021,7 +1021,7 @@ func _on_begin(u: Unit, a: Ability) -> void:
 		for i in 5:
 			var l := MeshInstance3D.new()
 			l.mesh = Fx.glyph()
-			l.material_override = Stage.glow(hue.lightened(0.2), 2.4)
+			l.material_override = Fx.ink(hue.lightened(0.2), 2.4)
 			l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(l)
 			letters.append(l)

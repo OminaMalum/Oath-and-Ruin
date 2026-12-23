@@ -548,19 +548,19 @@ def thornwright():
     f.emblem(cape, .13, .84, .125)
     f.shell([(1.49, .01, .08, .115, .11), (1.45, .015, .075, .165, .125), (1.395, .02, .07, .20, .135)], "team", "spine_03", nu=36, nv=10, thick=.014, etch="b", band=.044)
     f.ball((-.075, -.045, 1.445), .028, "gold", "spine_03", scale=(1, .6, 1)); f.gem((-.075, -.066, 1.445), .013, .019, "glow", "spine_03")
-    # Quiver across the back with bright fletching.
+    # Quiver slung low behind the right hip: clear of the bow when she turns side on.
     n = len(f.gear)
-    f.loft([(-.26, 0, 0, .05, .045), (-.235, 0, 0, .058, .052)], "darkleather", "spine_03", seg=20, bevel=.006)
-    f.shell([(.23, 0, 0, .076, .068), (.20, 0, 0, .071, .063), (0, 0, 0, .066, .059), (-.25, 0, 0, .058, .052)], "leather", "spine_03", nu=24, nv=22, etch="tb", band=.060)
-    for z in (-.18, .02, .19): f.loft([(z, 0, 0, .073, .066), (z + .022, 0, 0, .074, .067)], "gold", "spine_03", seg=16, thick=.003)
+    f.loft([(-.26, 0, 0, .05, .045), (-.235, 0, 0, .058, .052)], "darkleather", "pelvis", seg=20, bevel=.006)
+    f.shell([(.23, 0, 0, .076, .068), (.20, 0, 0, .071, .063), (0, 0, 0, .066, .059), (-.25, 0, 0, .058, .052)], "leather", "pelvis", nu=24, nv=22, etch="tb", band=.060)
+    for z in (-.18, .02, .19): f.loft([(z, 0, 0, .073, .066), (z + .022, 0, 0, .074, .067)], "gold", "pelvis", seg=16, thick=.003)
+    f.loft([(.205, 0, 0, .072, .065), (.216, 0, 0, .072, .065)], "void", "pelvis", seg=20)
     rnd = random.Random(4)
     for i in range(7):
         a = i * 2.4; r = .036 * math.sqrt(i / 6); x, y = r * math.cos(a), r * math.sin(a); h = .36 + rnd.uniform(-.03, .04)
-        f.tube([(x, y, .1), (x * 1.3, y * 1.3, h)], .005, "wood", "spine_03", seg=5)
+        f.tube([(x, y, .1), (x * 1.3, y * 1.3, h)], .005, "wood", "pelvis", seg=5)
         for k in range(3):
-            f.prism([(.003, h - .115), (.026, h - .09), (.026, h - .025), (.003, h - .008)], .004, "team", "spine_03", M=Matrix.Translation((x * 1.3, y * 1.3, 0)) @ Matrix.Rotation(k * math.tau / 3 + a, 4, "Z"))
-    for o in f.gear[n:]: o.data.transform(Matrix.Translation((-.105, .225, 1.325)) @ Matrix.Rotation(rad(-30), 4, "Y") @ Matrix.Rotation(rad(6), 4, "X"))
-    f.tube([(-.17, .10, 1.45), (-.09, -.055, 1.40), (.06, -.118, 1.24), (.135, -.02, 1.10), (.09, .12, 1.06)], .013, "leather", "spine_02", seg=6)
+            f.prism([(.003, h - .115), (.026, h - .09), (.026, h - .025), (.003, h - .008)], .004, "team", "pelvis", M=Matrix.Translation((x * 1.3, y * 1.3, 0)) @ Matrix.Rotation(k * math.tau / 3 + a, 4, "Z"))
+    for o in f.gear[n:]: o.data.transform(Matrix.Translation((-.10, .185, 1.00)) @ Matrix.Rotation(rad(-58), 4, "Y") @ Matrix.Rotation(rad(8), 4, "X"))
     # A crown of briar grows through the hood: her outline against any sky.
     for s, _ in sides():
         stem = [Vector((s * x, H.y + y, z)) for x, y, z in ((.050, -.030, 1.735), (.095, -.010, 1.815), (.150, .030, 1.875), (.165, .070, 1.950), (.140, .095, 2.010))]
@@ -606,34 +606,38 @@ def thornwright():
 
     def bow():
         def limb(k):
-            pts = [(0, -.012, k * .05), (0, -.05, k * .20), (0, -.045, k * .38), (0, .03, k * .56), (0, .075, k * .66), (0, .055, k * .74)]
-            f.tube(pts, [.021, .024, .02, .015, .011, .005], "wood", seg=8)
-            f.tube([(0, -.075, k * .18), (.012, -.066, k * .30), (0, -.03, k * .42)], [.004, .009, .003], "moss", seg=5)
-            for z, y in ((.26, -.07), (.40, -.055), (.50, -.02)):
-                f.tube([(0, y + .015, k * z), (0, y - .035, k * (z + .03))], [.009, .001], "bone", seg=5)
-            f.loft([(k * .10, 0, -.03, .027, .027), (k * .125, 0, -.035, .027, .027)], "gold", seg=10)
+            # Pale horn on dark wood, deep in the belly and long in the tip: from
+            # behind her the bow is the one shape that says archer.
+            pts = [(0, -.012, k * .05), (0, -.065, k * .22), (0, -.055, k * .43), (0, .035, k * .64), (0, .095, k * .76), (0, .075, k * .86)]
+            f.tube(pts, [.030, .040, .034, .026, .018, .007], "wood", seg=8)
+            f.tube([(0, y - r, z) for (_, y, z), r in zip(pts[1:], (.026, .022, .016, .010, .004))], [.022, .026, .022, .016, .005], "bone", seg=7)
+            f.tube([(0, -.075, k * .16), (.030, -.066, k * .28), (0, -.036, k * .42), (-.026, -.010, k * .52), (0, .035, k * .62)], [.004, .010, .010, .008, .003], "moss", seg=5)
+            for z, y in ((.26, -.09), (.42, -.075), (.55, -.03), (.66, .025)):
+                f.tube([(0, y + .015, k * z), (0, y - .065, k * (z + .045))], [.014, .001], "bone", seg=5)
+            f.gem((0, -.112, k * .20), .016, .030, "glow")
+            f.loft([(k * .095, 0, -.03, .036, .038), (k * .135, 0, -.035, .037, .040)], "gold", seg=10)
         limb(1); limb(-1)
         f.tube([(0, -.012, -.06), (0, -.012, .06)], .021, "leather", seg=9)
     # Held in the left hand, limbs up and down when the arm points at a target.
     h = fist(f, 1, "l")
     weapon(f, "Weapon", "hand_l", h, bow, aim=(0, -1, 0), roll=rad(90))
     # Each limb bends on a bone of its own, more toward the tip.
-    limbs = [f.chain("limb" + n, "hand_l", [h + Vector((0, k * .08, 0)), h + Vector((0, k * .40, 0))])[0] for n, k in (("u", -1), ("d", 1))]
+    limbs = [f.chain("limb" + n, "hand_l", [h + Vector((0, k * .08, 0)), h + Vector((0, k * .46, 0))])[0] for n, k in (("u", -1), ("d", 1))]
     for o in f.gear:
         if o.get("part") != "Weapon": continue
         both = [o.vertex_groups.new(name=n) for n in limbs]; hold = o.vertex_groups["hand_l"]
         for v in o.data.vertices:
-            d = v.co.y - h.y; w = max(0, min(1, (abs(d) - .08) / .50))
+            d = v.co.y - h.y; w = max(0, min(1, (abs(d) - .08) / .58))
             both[0 if d < 0 else 1].add([v.index], w, "REPLACE"); hold.add([v.index], 1 - w, "REPLACE")
     # The string lives on its own bone so a draw can bend it.
-    top, bot = Vector((h.x - .06, h.y - .72, h.z)), Vector((h.x - .06, h.y + .72, h.z))
+    top, bot = Vector((h.x - .06, h.y - .83, h.z)), Vector((h.x - .06, h.y + .83, h.z))
     mid = (top + bot) / 2
     nm = f.chain("string", "hand_l", [mid, mid + Vector((-.08, 0, 0))])[0]
-    o = f.tube([top, top.lerp(mid, .5), mid, bot.lerp(mid, .5), bot], .0035, "string", seg=5)
+    o = f.tube([top, top.lerp(mid, .5), mid, bot.lerp(mid, .5), bot], .0055, "string", seg=5)
     o["part"] = "Weapon"
     gs, ends = o.vertex_groups.new(name=nm), [o.vertex_groups.new(name=n) for n in limbs]
     for v in o.data.vertices:
-        d = v.co.y - mid.y; w = max(0, 1 - abs(d) / .72); gs.add([v.index], w, "REPLACE"); ends[0 if d < 0 else 1].add([v.index], 1 - w, "REPLACE")
+        d = v.co.y - mid.y; w = max(0, 1 - abs(d) / .83); gs.add([v.index], w, "REPLACE"); ends[0 if d < 0 else 1].add([v.index], 1 - w, "REPLACE")
     n = len(f.gear)
     f.tube([(0, 0, 0), (0, 0, .74)], .0055, "wood", nm, seg=6)
     f.loft([(.72, 0, 0, .014, .006), (.735, 0, 0, .016, .006), (.80, 0, 0, .001, .001)], "steel", nm, seg=4)
