@@ -1366,7 +1366,7 @@ func _on_nova(u: Unit, a: Ability) -> void:
 		fx.shatter(v.position, 2.2, hue)
 		fx.scorch(v.position, a.radius * 1.15, hue, 5.0, 0.18, 1.0)
 		fx.palisade(v.position, a.radius * 0.82, 15, 1.5, hue)
-		fx.burst(v.position, hue, 50, 14.0, 0.2, 0.9, Vector3.UP, 70.0, 9.0)
+		fx.burst(v.position, Color(1.0, 0.62, 0.28), 90, 15.0, 0.06, 0.8, Vector3.UP, 70.0, 14.0)
 		# Dust along the ring of doors, never over the man in the middle.
 		for i in 8:
 			var way := Vector3(sin(i * TAU / 8.0), 0, cos(i * TAU / 8.0))

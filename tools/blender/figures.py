@@ -243,6 +243,16 @@ def oathwarden():
             f.loft([(s * (x - .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97), (s * (x + .006), el.y - (.032 if x > .6 else .002), el.z, r, r * .97)], "gold", lower, axis="x", seg=24, thick=.004, caps=False)
         for i in range(3):
             f.box((s * (.768 + i * .026), ha.y - .012, ha.z + .026 - i * .003), (.030, .098 - i * .006, .020), "steel" if i % 2 else "darksteel", "hand_" + sd, bevel=.007)
+        # Every finger is armoured joint by joint, with a spur on the knuckle.
+        for j, name in enumerate(("index", "middle", "ring", "pinky", "thumb")):
+            for i in range(1, 4):
+                bone = f"{name}_0{i}_{sd}"; a, b = f.at(bone), f.at(f"{name}_0{i + 1}_{sd}" if i < 3 else f"{name}_04_leaf_{sd}")
+                r = (.0162 if name == "thumb" else .0150 if j < 3 else .0135) - .0011 * i
+                go = (b - a).normalized(); a = a - go * .004; b = b + go * (.007 if i < 3 else .016)
+                f.tube([a, a.lerp(b, .25), a.lerp(b, .75), b], [r * 1.10, r * 1.12, r * .98, r * (.98 if i < 3 else .45)], "darksteel" if i % 2 else "steel", bone, seg=9)
+            if name != "thumb":
+                q = f.at(f"{name}_01_{sd}")
+                f.gem((q.x, q.y, q.z + .016), .012, .020, "gold", f"{name}_01_{sd}", seg=6)
         # Tasset: a pointed plate that hangs on the front of the thigh.
         def tasset(u, v, s=s):
             k = u * 2 - 1; a = k * 1.15 * (1 - .55 * v ** 3)

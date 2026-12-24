@@ -1,6 +1,7 @@
 # The champion standard
 
-The Oathwarden sets the bar. No champion ships below it.
+The Oathwarden sets the bar. No champion ships below it. Colors, light, references
+and how each champion should feel to play are in `STYLE.md`.
 
 Look at every change in this order. If a champion fails the first view, the
 others do not matter yet.
@@ -29,7 +30,7 @@ others do not matter yet.
 | 12 | Ornament on every border: embroidery on cloth, engraving on metal, and the emblem on the back | `etch=` and `band=` on sheet, plate and shell; `f.emblem()` |
 | 13 | Hair, fur and feathers are strands, never a slab | 330 plume strands, 620 fur strands |
 | 14 | Nothing pokes through in the fighting stance, seen from behind | `slim_legs()` thins legs under a robe. Never delete them: the robe lifts at a run |
-| 15 | Under 130,000 triangles before level of detail | 116,000. The other five are 32,000 to 65,000 |
+| 15 | Under 130,000 triangles before level of detail | 119,000. The other five are 32,000 to 65,000 |
 
 ## How a champion moves
 
@@ -45,7 +46,7 @@ All six are on baked textures with ornament, wear and an emblem on the back.
 
 | Champion | What would lift it further |
 |---|---|
-| Oathwarden | Finger plates on the gauntlets |
+| Oathwarden | He is the bar now: doors with straps and locks, jointed fingers, a third swing you can see land. Next: heavier folds in the cape |
 | Ruinscribe | Strand hair, a patterned bodice |
 | Thornwright | Carving on the bow, boots of our own instead of the outfit's |
 | Lanternkeeper | Hands and a finer beard |

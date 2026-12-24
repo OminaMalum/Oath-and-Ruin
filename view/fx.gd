@@ -7,6 +7,9 @@ const FIRE := Color(1.0, 0.5, 0.16)
 const GOLD := Color(1.0, 0.78, 0.4)
 
 static var _cache := {}
+static var _doors := {}
+## Held from the start, so the first door of a match does not stutter.
+const DOORS := preload("res://assets/stage/doors.glb")
 
 
 static func shader(name: String) -> ShaderMaterial:
@@ -256,23 +259,32 @@ func sparks(at: Vector3, way: Vector3, c: Color) -> void:
 	burst(at, c.lightened(0.5), 8, 3.0, 0.22, 0.16)
 
 
-## One iron door sunk to chest height, so it never blocks the view: hinge straps, a keyhole with light behind it.
+## A door of the kit in tools/blender/doors.py, glowing where it broke the floor.
+func _old_door(kind: String, c: Color) -> MeshInstance3D:
+	if _doors.is_empty():
+		var kit: Node = DOORS.instantiate()
+		for m: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
+			_doors[String(m.name)] = m.mesh
+		kit.free()
+	var n := MeshInstance3D.new()
+	n.mesh = _doors[kind]
+	var m := shader("door")
+	m.set_shader_parameter("hue", c)
+	m.set_shader_parameter("metal", load("res://assets/figures/surface_metal.png"))
+	m.set_shader_parameter("brush", load("res://assets/figures/brushed.png"))
+	n.material_override = m
+	n.ready.connect(func() -> void: n.create_tween().tween_property(m, "shader_parameter/heat", 0.0, 1.1).from(1.0))
+	return n
+
+
+## The two leaves of Threshold, sunk to chest height so they never block the view.
 func door(at: Vector3, yaw: float, stay: float, c: Color) -> void:
-	var n := Node3D.new()
-	for part: Array in [[Vector3(2.1, 1.35, 0.18), Vector3(0, 0.67, 0), false], [Vector3(2.2, 0.16, 0.27), Vector3(0, 1.12, 0), false], [Vector3(2.2, 0.16, 0.27), Vector3(0, 0.34, 0), false], [Vector3(0.2, 1.4, 0.24), Vector3(-1.0, 0.7, 0), false], [Vector3(0.2, 1.4, 0.24), Vector3(1.0, 0.7, 0), false],
-			[Vector3(0.10, 0.30, 0.21), Vector3(0, 0.62, 0), true], [Vector3(0.18, 0.16, 0.21), Vector3(0, 0.80, 0), true]]:
-		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = part[0]
-		b.material = Stage.glow(c, 1.6) if part[2] else _iron()
-		m.mesh = b
-		m.position = part[1]
-		n.add_child(m)
+	var n := _old_door("door_double", c)
 	n.rotation.y = yaw
-	_sprout(n, at, stay, 1.6, 0.1)
+	_sprout(n, at, stay, 1.7, 0.1)
 
 
-## Slabs of old iron that stand up out of the floor in a ring, then sink.
+## Doors that stand up out of the floor in a ring, no two alike, then sink.
 func palisade(at: Vector3, radius: float, count: int, stay: float, c: Color) -> void:
 	var eye := get_viewport().get_camera_3d()
 	for i in count:
@@ -280,30 +292,10 @@ func palisade(at: Vector3, radius: float, count: int, stay: float, c: Color) -> 
 		# Never a slab right before the lens: the player has to see the way out.
 		if eye and eye.global_position.distance_to(at + Vector3(sin(a) * radius, 2.0, cos(a) * radius)) < 4.5:
 			continue
-		var n := Node3D.new()
-		var tall := randf_range(1.7, 2.5)
-		for part: Array in [[Vector3(1.15, tall, 0.16), Vector3(0, tall * 0.5, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.72, 0), false], [Vector3(1.22, 0.14, 0.22), Vector3(0, tall * 0.28, 0), false], [Vector3(0.10, 0.34, 0.18), Vector3(0, tall * 0.5, 0), true]]:
-			var m := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = part[0]
-			b.material = Stage.glow(c, 3.0) if part[2] else _iron()
-			m.mesh = b
-			m.position = part[1]
-			n.add_child(m)
-		n.rotation = Vector3(randf_range(-0.10, 0.10), a, randf_range(-0.08, 0.08))
-		_sprout(n, at + Vector3(sin(a), 0, cos(a)) * radius, stay + randf() * 0.25, tall + 0.2, 0.09 + 0.05 * randf())
-
-
-static func _iron() -> StandardMaterial3D:
-	if not _cache.has("iron"):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://assets/figures/surface_metal.png")
-		m.albedo_color = Color(0.52, 0.49, 0.47)
-		m.metallic = 0.35
-		m.roughness = 0.55
-		m.uv1_triplanar = true
-		_cache["iron"] = m
-	return _cache["iron"]
+		var n := _old_door(["door_whole", "door_torn", "door_barred", "door_whole", "door_barred"][i % 5], c)
+		n.scale = Vector3.ONE * randf_range(0.80, 0.98)
+		n.rotation = Vector3(randf_range(-0.10, 0.10), a + randf_range(-0.12, 0.12), randf_range(-0.09, 0.09))
+		_sprout(n, at + Vector3(sin(a), 0, cos(a)) * radius, stay + randf() * 0.25, 2.9, 0.09 + 0.05 * randf())
 
 
 ## Ground that stays broken for a while. A furrow runs along yaw, a star does not care.
