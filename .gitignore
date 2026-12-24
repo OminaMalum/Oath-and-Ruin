@@ -2,3 +2,7 @@
 build/
 *.import~
 /android/
+build/
+*.translation
+ASSET_MANIFEST.csv.import
+__pycache__/

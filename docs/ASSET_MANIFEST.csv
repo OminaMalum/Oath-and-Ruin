@@ -1,0 +1,23 @@
+path,what,source,licence,made with
+assets/figures/*.glb,"Nine figures: Quaternius bodies and outfits, with armour, robes, cloaks and weapons of our own","https://quaternius.itch.io (Universal Base Characters, Modular Outfits Fantasy)","CC0 base, own work on top",tools/blender/figures.py
+assets/figures/*.jpg,"Outfit, skin and hair textures, recoloured",https://quaternius.itch.io,CC0,tools/blender/figures.py
+assets/figures/*.clips.res,Animation clips retargeted to each figure,https://quaternius.itch.io (Universal Animation Library 1 and 2),CC0,tools/bake_clips.gd
+assets/figures/*.moves.res,"Hand posed moves: stances, runs, attacks, abilities, staggers. The legs of the runs come from the Quaternius clips",own (legs of the runs: https://quaternius.itch.io),own and CC0,tools/moves.gd and tools/smith.gd
+assets/figures/brushed.png,Brushed metal roughness,own,own,script
+assets/stage/kit.glb,"Cathedral ruin kit: walls, arches, columns, spires, towers, core",own,own,tools/blender/stage_kit.py
+assets/stage/nature.glb,"Trees, plants, rocks, vines and props","https://quaternius.itch.io (Stylized Nature MegaKit, Fantasy Props MegaKit)",CC0,tools/blender/nature.py
+assets/stage/tex/*,"Stone, bark, leaf, wood and metal textures",https://quaternius.itch.io,CC0,"copied, resized"
+assets/sounds/*.wav,"All sounds, synthesized by our own scripts (tools/art/champion_sounds.py for the champions, tools/art/chain_sounds.py for chains)",own,own,"script, no samples and no AI"
+assets/ui/logo_*.png,"PactFall logo, lettered in Forum",own,own,script
+"assets/ui/icons/*.svg, icon.svg","53 ability and vow icons, app icon",own,own,tools/art/icons.py
+assets/fonts/forum.woff2,Forum (titles),https://www.npmjs.com/package/@fontsource/forum,SIL OFL 1.1,licenses/FORUM_OFL.txt
+assets/fonts/atkinson*.woff2,Atkinson Hyperlegible (all reading text),https://www.npmjs.com/package/@fontsource/atkinson-hyperlegible,SIL OFL 1.1,licenses/ATKINSON_OFL.txt
+assets/music/menu.ogg,"Fantasy Orchestral Theme by Joth, 2016. Menu",https://opengameart.org/content/fantasy-orchestral-theme,CC0,"trimmed, levelled, ogg"
+assets/music/calm.ogg,"Lament for a Warrior's Soul by RandomMind, 2018. Between fights",https://opengameart.org/content/fantasy-lament-for-a-warriors-soul,CC0,"trimmed, levelled, ogg"
+assets/music/fight.ogg,"Determined Pursuit by Emma_MA, 2017. Fights",https://opengameart.org/content/determined-pursuit-epic-orchestra-loop,CC0,"levelled, ogg"
+assets/music/victory.ogg,"Medieval: Victory Theme by RandomMind, 2021",https://opengameart.org/content/medieval-victory-theme,CC0,"trimmed, levelled, ogg"
+assets/music/defeat.ogg,"Medieval: Defeat Theme by RandomMind, 2021",https://opengameart.org/content/medieval-defeat-theme,CC0,"trimmed, levelled, ogg"
+assets/ui/portraits/*.png,"Champion portraits, rendered from our own figures",own,own,"no AI",tools/portraits.gd
+assets/figures/surface_*.png,"Cloth, brocade, leather and metal surfaces, made from seeded noise in a script",own,own,"no AI",tools/art/surfaces.py
+tools/art/ornament/*.png,"Vine border and PactFall emblem used for embroidery and engraving, drawn by a script",own,own,"no AI",tools/art/ornament.py
+assets/figures/*_mask.png and *_nrm.png,"Soft shadow, worn edges, ornament and relief, baked from our own models",own,own,"no AI, Blender Cycles",tools/blender/bake.py
